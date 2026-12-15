@@ -5,9 +5,10 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
-- **Moving to its own repository, `callis11/ticker-mini`.** Andrew, Dec 15: "Let's branch this off as new idea",
-  then picked "Its own GitHub repo". Until he creates the empty repository, this folder still sits in
-  `callis11/bar-ticker` as `mini/`; bar-ticker's `HANDOFF.md` has the steps of the move.
+- **This is the Mini's own repository, `callis11/ticker-mini`, since Dec 15, 2026 (about 8:50 am).** Andrew:
+  "Let's branch this off as new idea", then picked "Its own GitHub repo"; he created the empty repository and
+  the `mini/` folder of `callis11/bar-ticker` was moved here with its history (`git subtree split`). bar-ticker
+  keeps only a pointer, `mini/MOVED.md`. **Mini changes go here, never into bar-ticker.**
 - **v1.0 is written and tested on a desk computer only. Nothing has run on a real board.** The board had not
   arrived as of Dec 14 (Micro Center said 5 to 7 business days).
 - Layout since Dec 15: `board/` holds exactly the 11 files that go on the board; `test/` is the desk-computer
@@ -72,7 +73,7 @@ before it is called working, and this file updated after every change.
 ## Testing without the board
 `test/run.sh` (needs a MicroPython unix build; instructions at the top of the file). It runs the real program
 from `board/` against `test/shim/` (fake PicoGraphics using Pimoroni's real font tables, fake board, small PNG reader) and
-`test/fake_server.py` (stand-in ESPN / Open-Meteo built from one real recorded ESPN page). Dec 14 results:
+`test/fake_server.py` (stand-in ESPN / Open-Meteo built from one real recorded ESPN page). Run again from this repository on Dec 15 after the move: all five stages pass. Dec 14 results:
 all five stages pass; ~28 frames a second; about 180 KB in use on the 64-bit desk build (roughly half that on the
 board); with a 220 KB desk heap two score fetches ran out of memory, with 150 KB it would not start.
 
@@ -85,7 +86,10 @@ the logo combiner address, ESPN over plain http.
 Updates over Wi-Fi for gift units (now: plug into a computer and copy files); opponent colour on team-page
 games (shown grey); MLB/NBA alert wording; a second pair of panels for 256x64.
 
-## While this folder is still inside bar-ticker
-The bar Pi's updater (`pi/update.sh`) skips its restart when a pull only touched `mini/`, `alerts/` or the
-top-level `HANDOFF.md`, so pushes here do not disturb the bar ticker. Once this is its own repository the Pi
-never sees it at all.
+## What still links this to bar-ticker
+- Nothing at run time. The bar's Pi never pulls this repository, so pushes here cannot restart or change the
+  bar ticker.
+- `board/trivia.txt` was made from bar-ticker's `trivia.json` (355 questions on Dec 14). New questions added
+  there do not arrive here by themselves; convert again when Andrew wants them (one line per question,
+  `CATEGORY|question|answer`, plain ASCII).
+- A chat that needs both must have both repositories in its session.
