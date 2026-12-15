@@ -17,15 +17,21 @@ before it is called working, and this file updated after every change.
   is never repeated on the bottom line. With weather on the bottom of every screen, Mix stops giving weather a
   turn on top. Defaults keep the look he approved (scores under games only, taking turns).
 - **Demo site: `demo/index.html`**, meant for <https://callis11.github.io/ticker-mini/> (the root `index.html`
-  forwards there; `.nojekyll` makes GitHub Pages serve the files as they are). It redraws the screens in the
-  browser from a JavaScript copy of `board/tk_screens.py` with Pimoroni's real font tables, loads the real
-  `board/page.html` into a frame and answers its requests from a pretend board, and reads the real
-  `board/trivia.txt`. Sample games that move on by themselves; "My team scores" button. **The JavaScript screens
-  are a second copy: change `tk_screens.py` and `demo/index.html` together.** `test/t_demo.js` (stage 6 of
-  `run.sh`) opens the demo and compares nine scenes with the real program's frames dot for dot; all nine match.
-  Logos in the demo are asked for from ESPN in the visitor's browser, with the same address the board uses, so
-  the demo is also the first real check of that address: from this workspace ESPN cannot be reached, so
-  **whether logos actually appear is unknown until Andrew looks.** No logo files are in the repository.
+  forwards there; `.nojekyll` makes GitHub Pages serve the files as they are). **It is one self-contained file
+  built by `python3 demo/build.py`** from `demo/demo.src.html` (the screens redrawn in JavaScript with
+  Pimoroni's real font tables, a pretend board, sample games that move on by themselves) plus the real
+  `board/page.html` (its markup, styles and script are copied in and run unchanged, in a shadow root, talking
+  to the pretend board) and the real `board/trivia.txt`. **Run the build again after changing any of those
+  three; `test/run.sh` stage 6 fails if `demo/index.html` is out of date.** The JavaScript screens are a second
+  copy of `board/tk_screens.py`: change both together. `test/t_demo.js` opens the demo and compares nine scenes
+  with the real program's frames dot for dot; all nine match. Logos in the demo are asked for from ESPN in the
+  visitor's browser, with the same address the board uses, so the demo is also the first real check of that
+  address: from this workspace ESPN cannot be reached, so **whether logos actually appear is unknown until
+  Andrew looks.** No logo files are in the repository.
+- **The same file is also published as a Claude artifact** ("Ticker Mini screen demo",
+  <https://claude.ai/artifact/VXL57tBF39xat6yiy5XY1d>, private to Andrew until he shares it), because on
+  Dec 15 at 3:54 pm he could not open the GitHub address (Pages was not on). Artifacts block outside pictures,
+  so that copy always shows colour bars instead of logos. Republish it when the demo changes.
 - **GitHub Pages has to be switched on for the demo address to work** (Settings > Pages > Deploy from a
   branch > main, folder / (root)). **Not on as of Dec 15, 11:50 am:** this chat cannot switch it on (the GitHub
   connection refuses that setting) and the address did not answer; Andrew was asked to do it. Once it is on,
