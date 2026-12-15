@@ -27,7 +27,10 @@ before it is called working, and this file updated after every change.
   the demo is also the first real check of that address: from this workspace ESPN cannot be reached, so
   **whether logos actually appear is unknown until Andrew looks.** No logo files are in the repository.
 - **GitHub Pages has to be switched on for the demo address to work** (Settings > Pages > Deploy from a
-  branch > main, folder / (root)). See the end of this section for whether that has happened.
+  branch > main, folder / (root)). **Not on as of Dec 15, 11:50 am:** this chat cannot switch it on (the GitHub
+  connection refuses that setting) and the address did not answer; Andrew was asked to do it. Once it is on,
+  open the demo and check that team logos appear; if they do not, the logo address needs another look before
+  the first board is loaded.
 - **Still tested on a desk computer only. Nothing has run on a real board.** The board had not
   arrived as of Dec 14 (Micro Center said 5 to 7 business days).
 - Layout since Dec 15: `board/` holds exactly the 11 files that go on the board; `test/` is the desk-computer
