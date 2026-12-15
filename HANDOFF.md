@@ -28,7 +28,7 @@ before it is called working, and this file updated after every change.
   visitor's browser, with the same address the board uses, so the demo is also the first real check of that
   address: from this workspace ESPN cannot be reached, so **whether logos actually appear is unknown until
   Andrew looks.** No logo files are in the repository.
-- **The same file is also published as a Claude artifact** ("Ticker Mini screen demo",
+- **The same file is also published as a Claude artifact** ("Ticker Mini demo", republished Dec 15 about 4:00 pm,
   <https://claude.ai/artifact/VXL57tBF39xat6yiy5XY1d>, private to Andrew until he shares it), because on
   Dec 15 at 3:54 pm he could not open the GitHub address (Pages was not on). Artifacts block outside pictures,
   so that copy always shows colour bars instead of logos. Republish it when the demo changes.
