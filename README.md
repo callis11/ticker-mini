@@ -7,6 +7,9 @@ about 10" x 5"). Everything is set from a phone; nothing to type on the ticker i
 It is a separate program from the bar ticker (`callis11/bar-ticker`), in its own repository since Dec 15, 2026.
 Nothing here runs on the bar's Pi.
 
+**Try it without a board:** <https://callis11.github.io/ticker-mini/> is a demo that draws the same screens and
+has the same phone page (sample scores; needs GitHub Pages switched on for this repository).
+
 ## What it shows
 
 - **Sports**: one game at a time, big (team, record, score, clock), with other scores sliding along the bottom.
@@ -93,6 +96,9 @@ If it comes back to WI-FI SETUP, the name or password was wrong. Do the steps ag
   its team list from ESPN (a few seconds; the two college lists can take a minute or two).
 - **Flash when my team scores** and **Show team logos** switches.
 - **Other scores to show**: which leagues slide along the bottom and fill in between your teams.
+- **Top and bottom**: what the line along the bottom shows (other scores, weather, the clock, or nothing),
+  whether that line stays on every screen or only under games, and whether the top stays on your team's game
+  for as long as they are playing. A game that is on top is never repeated on the bottom.
 - **Weather for**: ZIP code or "Town, State".
 - **Trivia topics**: tap one to switch it off. (LIONS, PISTONS, MSU, TIGERS, RED WINGS and MICHIGAN are in there;
   a friend who follows other teams may want those off.)
@@ -123,7 +129,8 @@ Worth writing on a card: *"Plug it in. Join the Wi-Fi called Ticker-Setup on you
 for ESPN; see `test/`): reading a real recorded ESPN score page in every piece size; a full-size 400,000-character
 score page arriving in ragged chunks; every screen (pictures in `test/out/` after a run); score alerts
 (touchdown, field goal, final); weather and town lookup; trivia; the phone page's every setting, including bad
-input; first-time Wi-Fi setup; the panel test file; running in a small amount of memory.
+input; first-time Wi-Fi setup; the panel test file; running in a small amount of memory; the top-and-bottom choices;
+and the demo site, which is compared dot for dot with what the real program draws.
 
 **Not tested yet, because the board had not arrived:** that these Waveshare panels light up on this board (the
 known risk with the Interstate 75; step 4 finds out in five minutes); joining real Wi-Fi and the setup pop-up;

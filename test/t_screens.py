@@ -12,7 +12,7 @@ g=tk_gfx.Gfx()
 def snap(name):
     g.show(); open(OUT+name+'.raw','wb').write(last[0])
 class App: pass
-app=App(); app.cfg={'logos':True,'town':'Somerset'}; app.off=-5*3600; app.segs=[]; app.seg_w=0; app.scroll=0; app.wx=None; app.boards={}
+app=App(); app.cfg={'logos':True,'town':'Somerset','place':'49282','bot':'scores','bot_all':False,'teams':[],'leagues':['NFL','NBA','NHL','MLB','CFB','CBB']}; app.off=-5*3600; app.segs=[]; app.seg_w=0; app.scroll=0; app.wx=None; app.boards={}
 raw=open(RIG + '/fixtures/nfl_sample.json','rb').read()
 out=[]; w=Walker(tk_data._B[0],tk_data._B[1],tk_data._B[2],tk_data._Sink('NFL',out)); w.feed(raw)
 live=out[0]
@@ -26,11 +26,11 @@ def mk(lg,a,asc,h,hsc,state,detail,ac='0076b6',hc='203731',arec='10-3',hrec='9-4
 now=time.time()
 app.boards={'NFL':[live, mk('NFL','DET','31','TEN','24','post','Final'), mk('NFL','GB','0','CHI','0','pre','',when=now+7200)],
             'NBA':[mk('NBA','DET','102','BOS','99','in','4:12 - 4th','c8102e','007a33')]}
-S.build_strip(g, app, live.id); app.scroll=150
-S.sports(g, app, live); snap('1_sports_live_logos')
-app.cfg['logos']=False; S.sports(g, app, live); snap('2_sports_live_bars')
-fin=mk('NFL','DET','31','TEN','24','post','Final','0076b6','4b92db'); app.scroll=420; S.sports(g, app, fin); snap('3_sports_final')
-pre=mk('CBB','MSU','','MICH','','pre','',  '18453b','00274c','8-2','9-1',now+3*86400,7,12); app.segs=[]; S.sports(g, app, pre); snap('4_sports_pregame_ranked')
+S.build_strip(g, app); app.scroll=150
+S.sports(g, app, live); S.bottom(g, app); snap('1_sports_live_logos')
+app.cfg['logos']=False; S.sports(g, app, live); S.bottom(g, app); snap('2_sports_live_bars')
+fin=mk('NFL','DET','31','TEN','24','post','Final','0076b6','4b92db'); app.scroll=420; S.sports(g, app, fin); S.bottom(g, app); snap('3_sports_final')
+pre=mk('CBB','MSU','','MICH','','pre','',  '18453b','00274c','8-2','9-1',now+3*86400,7,12); app.segs=[]; S.sports(g, app, pre); S.bottom(g, app); snap('4_sports_pregame_ranked')
 app.wx={'temp':28,'feels':19,'code':73,'days':[('MON',73,31,22),('TUE',3,35,25),('WED',61,41,33),('THU',0,38,20),('FRI',95,44,30)],'off':-18000}
 S.weather(g, app); snap('5_weather_snow')
 app.wx={'temp':101,'feels':108,'code':2,'days':[('SAT',2,103,78),('SUN',0,99,75),('MON',80,88,70),('TUE',95,84,66),('WED',3,80,61)],'off':-18000}
@@ -51,5 +51,25 @@ S.alert(g, app, ('FINAL','SPARTANS WIN','MSU 78  MICH 71',tk_data.team_rgb('1845
 S.setup(g, 'Ticker-Setup', '192.168.4.1'); snap('13_setup')
 S.link(g, '192.168.100.157'); snap('14_link_no_qr')
 S.clock(g, app, 'GETTING SCORES'); snap('15_clock')
-g.level=256; S.sports(g, app, live); snap('16_full_bright')
+g.level=256; S.sports(g, app, live); S.bottom(g, app); snap('16_full_bright')
+# --- top and bottom choices
+g.level=150
+app.boards['NFL'][1].a.id='8'; app.cfg['teams']=[['NFL','8','DET','Lions','0076b6','bbbbbb']]
+S.build_strip(g, app); assert not any('DET 31' in x[0] for x in app.segs), 'my team must not repeat on the bottom'
+assert any('DET 102' in x[0] for x in app.segs), 'another league team with the same letters stays'
+app.cfg['teams']=[]; S.build_strip(g, app); app.scroll=150
+app.wx={'temp':28,'feels':19,'code':73,'days':[('MON',73,31,22),('TUE',3,35,25),('WED',61,41,33),('THU',0,38,20),('FRI',95,44,30)],'off':-18000}
+S.weather(g, app, True); S.bottom(g, app); snap('19_weather_with_scores_below')
+short=None
+for i in range(len(tv.offs)):
+    f=open('trivia.txt','rb'); f.seek(tv.offs[i]); p=tuple(str(f.readline(),'utf-8').strip().split('|')); f.close()
+    if len(g.lines(p[1],124))==4: short=p; break
+assert S.trivia_fits(g, short); print('longest question takes', longest[0], 'lines; fits above the bottom line:', S.trivia_fits(g, tuple(longest[1])))
+S.trivia(g, app, short, 3000, 9000, False, True); S.bottom(g, app); snap('20_trivia_with_scores_below')
+S.trivia(g, app, short, 0, 9000, True, True); S.bottom(g, app); snap('21_answer_with_scores_below')
+app.cfg['bot']='weather'; S.build_strip(g, app); app.scroll=140; print('weather line:', [x[0] for x in app.segs])
+S.sports(g, app, live); S.bottom(g, app); snap('22_game_with_weather_below')
+app.cfg['bot']='clock'; S.build_strip(g, app); S.clock(g, app, '', True); S.bottom(g, app); snap('23_clock_with_clock_below')
+app.cfg['bot']='off'; S.build_strip(g, app); assert app.segs==[]
+app.cfg['logos']=False; S.sports(g, app, live, True); snap('24_game_no_bottom_line')
 print('done')

@@ -35,7 +35,8 @@ def _row(g, app, game, s, y, lose):
         g.text(small, ax, y + 11, col, 1, True)
 
 
-def sports(g, app, game):
+def sports(g, app, game, full=False):
+    """One game, big. full = there is no bottom line, so the two teams get the whole height."""
     g.clear()
     g.text(game.lg, 2, 0, GOLD)
     if game.state == "in":
@@ -56,16 +57,16 @@ def sports(g, app, game):
             lh = int(h.score) < int(a.score)
         except ValueError:
             pass
-    _row(g, app, game, a, 9, la)
-    _row(g, app, game, h, 31, lh)
-    strip(g, app)
+    _row(g, app, game, a, 13 if full else 9, la)
+    _row(g, app, game, h, 38 if full else 31, lh)
 
 
-def strip(g, app):
-    """The line of other scores that slides along the bottom."""
+def bottom(g, app):
+    """The bottom line: other scores, the weather or the clock, whichever was picked on the phone page."""
+    g.rect(0, 53, W, 11, (0, 0, 0))
     g.rect(0, 53, W, 1, (40, 40, 40))
     segs = app.segs
-    if not segs:
+    if app.cfg["bot"] == "clock" or not segs:
         t = local(app)
         g.ctext("%s %s %d  %s" % (tk_data.DAYS[t[6]], MONTHS[t[1] - 1], t[2], tk_data.clock_text(t)), 56, GREY)
         return
@@ -79,19 +80,35 @@ def strip(g, app):
             break
 
 
-def build_strip(g, app, skip_id=None):
-    """Work out the bottom line once, whenever new scores arrive."""
+def build_strip(g, app):
+    """Work out the bottom line once, whenever new scores or weather arrive."""
     segs = []
     total = 0
     now = time.time()
-    for lg in tk_data.LEAGUE_ORDER:
-        games = app.boards.get(lg)
+    what = app.cfg["bot"]
+    if what == "weather" and app.wx:
+        wx = app.wx
+        d = wx["days"]
+        parts = [(app.cfg.get("town", "").upper(), GOLD), ("NOW %d  FEELS %d" % (wx["temp"], wx["feels"]), WHITE),
+                 (tk_data.WX.get(wx["code"], ""), WHITE)]
+        if d:
+            parts.append(("HI %d LO %d" % (d[0][2], d[0][3]), GREY))
+        for x in d[1:5]:
+            parts.append(("%s %d/%d" % (x[0], x[2], x[3]), GREY))
+        for txt, c in parts:
+            if txt:
+                w = g.width(txt) + 12
+                segs.append((txt, w, c))
+                total += w
+    mine = [(t[0], t[1]) for t in app.cfg["teams"]]
+    for lg in tk_data.LEAGUE_ORDER if what == "scores" else ():
+        games = app.boards.get(lg) if lg in app.cfg["leagues"] else None
         if not games:
             continue
         first = True
         for gm in games:
-            if gm.id == skip_id:
-                continue
+            if (lg, gm.a.id) in mine or (lg, gm.h.id) in mine:
+                continue                 # my teams' games live on top; do not repeat them down here
             if gm.state == "pre":
                 if gm.when and not (-3600 < gm.when - now < 86400):
                     continue
@@ -116,13 +133,14 @@ def build_strip(g, app, skip_id=None):
 
 
 # ---------------------------------------------------------------- clock (shown when there is nothing else)
-def clock(g, app, note=""):
+def clock(g, app, note="", compact=False):
+    """compact = the bottom line is showing, so stay above it."""
     g.clear()
     t = local(app)
-    g.ctext(tk_data.clock_text(t), 12, WHITE, 3)
-    g.ctext("%s %s %d" % (tk_data.DAYS[t[6]], MONTHS[t[1] - 1], t[2]), 42, GOLD)
+    g.ctext(tk_data.clock_text(t), 4 if compact else 12, WHITE, 3)
+    g.ctext("%s %s %d" % (tk_data.DAYS[t[6]], MONTHS[t[1] - 1], t[2]), 31 if compact else 42, GOLD)
     if note:
-        g.ctext(note, 55, GREY)
+        g.ctext(note, 42 if compact else 55, GREY)
 
 
 # ---------------------------------------------------------------- weather
@@ -160,7 +178,8 @@ def icon(g, kind, x, y, tick=0):
             g.line(x + 13, y + 18, x + 9, y + 23, GOLD)
 
 
-def weather(g, app):
+def weather(g, app, compact=False):
+    """compact = the bottom line is showing: the four-day row gives way to the next two days on one line."""
     g.clear()
     wx = app.wx
     now = tk_data.clock_text(local(app))
@@ -189,6 +208,9 @@ def weather(g, app):
         g.rtext("LO %d" % days[0][3], W - 2, 18, BLUE)
     g.rtext("FEELS %d" % wx["feels"], W - 2, 27, GREY)
     g.text(tk_data.WX.get(wx["code"], ""), 3, 36, WHITE)
+    if compact:
+        g.ctext("   ".join("%s %d/%d" % (d[0], d[2], d[3]) for d in days[1:3]), 45, GREY)
+        return
     g.rect(0, 45, W, 1, (40, 40, 40))
     n = min(4, len(days) - 1)
     for i in range(n):
@@ -201,7 +223,12 @@ def weather(g, app):
 
 
 # ---------------------------------------------------------------- trivia
-def trivia(g, app, q, elapsed, ask_ms, show_answer):
+def trivia_fits(g, q):
+    """Does this question leave room for the bottom line? (Four lines or fewer do.)"""
+    return len(g.lines(q[1], 124)) <= 4
+
+
+def trivia(g, app, q, elapsed, ask_ms, show_answer, compact=False):
     g.clear()
     g.text(q[0][:24], 2, 0, BLUE)
     if not show_answer:
@@ -210,7 +237,7 @@ def trivia(g, app, q, elapsed, ask_ms, show_answer):
             g.text(ln, 2, y, WHITE)
             y += 9
         left = max(0, ask_ms - elapsed)
-        g.rect(0, 61, W * left // ask_ms, 3, GOLD)
+        g.rect(0, 48 if compact else 61, W * left // ask_ms, 3, GOLD)
     else:
         g.text("ANSWER", 2, 11, GREY)
         ans = q[2]

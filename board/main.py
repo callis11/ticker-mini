@@ -14,12 +14,14 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, exists
 
-VERSION = "1.0"
+VERSION = "1.1"
 CFG = "config.json"
 AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
+BOTS = ("scores", "weather", "clock", "off")       # what the bottom line can show
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
            "mode": "mix", "bright": 60, "logos": True, "alerts": True, "teams": [],
+           "bot": "scores", "bot_all": False, "hold": False,
            "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
            "order": "RGB", "panel": "generic"}
 
@@ -99,7 +101,7 @@ class App:
     def state(self):
         c = self.cfg
         return {"v": VERSION, "name": c["name"], "mode": c["mode"], "bright": c["bright"], "logos": c["logos"],
-                "alerts": c["alerts"], "place": c["place"], "town": c["town"], "teams": c["teams"],
+                "alerts": c["alerts"], "bot": c["bot"], "bot_all": c["bot_all"], "hold": c["hold"], "place": c["place"], "town": c["town"], "teams": c["teams"],
                 "leagues": c["leagues"], "all": list(tk_data.LEAGUE_ORDER), "cats": self.trivia.cats,
                 "cats_off": c["cats_off"], "sleep": c["sleep"], "order": c["order"], "ip": self.ip,
                 "busy": list(self.lists)}
@@ -114,9 +116,14 @@ class App:
             if "bright" in d:
                 c["bright"] = max(5, min(100, int(d["bright"])))
                 self.set_bright()
-            for k in ("logos", "alerts"):
+            for k in ("logos", "alerts", "bot_all", "hold"):
                 if k in d:
                     c[k] = bool(d[k])
+                    self.replan = True
+            if d.get("bot") in BOTS:
+                c["bot"] = d["bot"]
+                scr.build_strip(self.g, self)
+                self.replan = True
             if "place" in d:
                 p = str(d["place"]).strip()[:40]
                 if p != c["place"]:
@@ -132,6 +139,7 @@ class App:
                     if isinstance(t, list) and len(t) >= 6 and t[0] in tk_data.LEAGUES and str(t[1]).isdigit():
                         teams.append([t[0], str(t[1]), str(t[2])[:6], str(t[3])[:16], str(t[4])[:6], str(t[5])[:6]])
                 c["teams"] = teams
+                scr.build_strip(self.g, self)
                 self.replan = True
             if "leagues" in d and isinstance(d["leagues"], list):
                 c["leagues"] = [x for x in tk_data.LEAGUE_ORDER if x in d["leagues"]]
@@ -296,6 +304,11 @@ class App:
     def build_plan(self):
         m = self.cfg["mode"]
         plan = []
+        if self.cfg["hold"] and m in ("sports", "mix"):
+            # "stay on my team's game while they play": nothing else takes a turn on top until it ends
+            live = [gm for gm in self.featured()[0] if gm.state == "in"]
+            if live:
+                return [("sports", gm, 7000) for gm in live]
         if m in ("sports", "mix"):
             mine, rest = self.featured()
             if m == "sports":
@@ -310,7 +323,8 @@ class App:
                 for i in range(n):
                     plan.append(("sports", rest[(self.rot + i) % len(rest)], 5000))
                 self.rot += n
-        if m == "weather" or (m == "mix" and self.cfg["place"]):
+        both = self.cfg["bot"] == "weather" and self.cfg["bot_all"]     # weather is already on every screen
+        if m == "weather" or (m == "mix" and self.cfg["place"] and not both):
             plan.append(("weather", None, 8000))
         if m in ("trivia", "mix"):
             q = self.trivia.pick(self.cfg["cats_off"])
@@ -371,23 +385,28 @@ class App:
                     kind, data, dur = self.plan.pop(0)
                     t0 = now
                     el = 0
+                # is the bottom line showing under this screen?
+                low = self.cfg["bot"] != "off" and (kind == "sports" or self.cfg["bot_all"])
                 if kind == "sports":
                     if gen != self.gen:                # fresh scores came in: show the newest numbers
                         gen = self.gen
                         data = self.find(data.id) or data
-                    scr.sports(g, self, data)
-                    self.scroll += 1
+                    scr.sports(g, self, data, not low)
                 elif kind == "weather":
-                    scr.weather(g, self)
-                elif kind == "trivia":
-                    scr.trivia(g, self, data, el, dur, False)
-                elif kind == "answer":
-                    scr.trivia(g, self, data, el, dur, True)
+                    scr.weather(g, self, low)
+                elif kind == "trivia" or kind == "answer":
+                    low = low and scr.trivia_fits(g, data)       # a long question takes the whole screen
+                    scr.trivia(g, self, data, el, dur, kind == "answer", low)
                 elif kind == "alert":
+                    low = False
                     scr.alert(g, self, data, el)
                 else:
-                    scr.clock(g, self, data or "")
-                    wait = 250
+                    scr.clock(g, self, data or "", low)
+                    if not (low and self.segs):
+                        wait = 250
+                if low:
+                    scr.bottom(g, self)
+                    self.scroll += 1
             g.show()
             await asyncio.sleep_ms(wait)
 
@@ -454,6 +473,8 @@ class App:
             if wx:
                 self.wx = wx
                 self.off = wx["off"]
+                if c["bot"] == "weather":
+                    scr.build_strip(self.g, self)
                 if c["off"] != wx["off"]:
                     c["off"] = wx["off"]
                     self.dirty = now

@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ticker Mini demo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#15161a;color:#ececec;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:16px 18px 4px;max-width:1120px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px}
+.note{color:#a4a8b3;font-size:14.5px;margin:4px 0}
+.wrap{max-width:1120px;margin:0 auto;padding:10px 18px 60px;display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:26px;align-items:start}
+.stage{position:sticky;top:10px}
+.frame{background:linear-gradient(135deg,#6a4426,#3f2714 55%,#553519);padding:3.2%;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.07)}
+.frame.oak{background:linear-gradient(135deg,#c79a62,#9c7440 55%,#b88a54)}
+.frame.black{background:linear-gradient(135deg,#2b2b2e,#121214 55%,#222225)}
+canvas{display:block;width:100%;height:auto;background:#000;border-radius:2px;image-rendering:pixelated}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+button.d,select.d{font:inherit;color:#ececec;background:#24262d;border:1px solid #3a3d47;border-radius:10px;padding:9px 13px}
+button.d:active{background:#30333c}
+#status{min-height:1.4em}
+.phone{border:10px solid #2a2c33;border-radius:30px;background:#101114;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.phone iframe{display:block;width:100%;border:0;height:900px}
+.cap{font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:#f5b93a;margin:0 0 8px}
+footer{max-width:1120px;margin:0 auto;padding:0 18px 40px}
+@media (max-width:880px){
+ .wrap{grid-template-columns:1fr;gap:18px;padding:8px 10px 40px}
+ .stage{top:0;z-index:5;background:#15161a;padding:8px 0 6px;margin:0 -2px}
+ .bar .opt{display:none}
+ header{padding:12px 12px 0}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Ticker Mini demo</h1>
+<p class="note">This draws the same screens as the real ticker, dot for dot. Next to it is the real phone control page: tap anything and watch the ticker change. Scores and weather here are made-up samples; the clock is real.</p>
+</header>
+<div class="wrap">
+ <div class="stage">
+  <div class="frame" id="frame"><canvas id="led" width="1024" height="512" aria-label="Simulated ticker screen"></canvas></div>
+  <div class="bar">
+   <button class="d" id="score">My team scores</button>
+   <button class="d" id="pause">Pause</button>
+   <select class="d opt" id="wood" aria-label="Frame"><option value="">Walnut frame</option><option value="oak">Oak frame</option><option value="black">Black frame</option></select>
+  </div>
+  <p class="note" id="status"></p>
+ </div>
+ <div>
+  <p class="cap">The phone page (same one the ticker serves)</p>
+  <div class="phone"><iframe id="phone" title="Ticker phone control page"></iframe></div>
+ </div>
+</div>
+<footer>
+<p class="note">Team logos are loaded from ESPN when this page opens and belong to their teams; they are not stored here. If a logo does not load, the ticker shows a colour bar instead, exactly as the real one does. The team picker here has a short sample list; the real ticker gets every team from ESPN.</p>
+</footer>
+<script>
+"use strict";
+// Fonts: Pimoroni's bitmap8 and bitmap6 tables (pimoroni-pico, MIT licence), the same ones the board draws with.
+var F8={h:8,mw:5,w:"030103050404040103030303020302040403040404040404040401020303030404040404040404040403040404050404040404040504040504040402040203030404040404040404040304040305040404040404040404050404040301030401050404050404040403",d:"00000000005f000000000300030000287c287c28247a2f120066100866003649497c0003000000001c2241000041221c00005438540000103810000080600000001010100000606000000060180601003e41413e00427f400000625149460021494d33001816117f004f494931003c4a493000016119070036494936000649291e003300000000806c00000010284400002828280000442810000002510906003e49555e007e09097e007f494936003e414122007f41413e007f494941007f090901003e414979007f08087f00417f4100003040403f007f081463007f404040007f0204027f7f02047f003e41413e007f090906003e41215e007f09196600464949310001017f01013f40403f007f40201f003f4020403f77080877004748483f0071494543007f410000000106186000417f00000004020400004040400000010100000020545478007f4444380038444428003844447f0038545458007e0909020018a4a47c007f04047800047d4000006080807d007f10284400017f4000007c047804787c040478003844443800fc24241800182424fc007c0804040048545424003e444420003c40407c007c40201c003c4020403c6c10106c001ca0a07c0064544c0000083e4100007f00000000413e080000080408040000000000007e097f49497e242418007e0949360020547854587f24241800087e4941004748483f003844442800020502000000000102000000020100000201020000010201020001000100000205020000804000000000a04000"};
+var F6={h:6,mw:6,w:"030103050505060102020303010301030502040405040505050501010303030406050504050404050403040404050505050505040505050504040402030203030205050405040405040304040405050505050504050505050404040301030301050504050504040403",d:"0000000000002e0000000000060006000000143e143e1400042a3e2a1000221008042200142a2a2c10280600000000001c2200000000221c00000000140814000000081c08000000600000000000080808000000200000000000300c020000001c2222221e00023e00000000322a2a2400002a2a2a1600000e10103e10002e2a2a1200003c2a2a2a1200060222120e00142a2a2a1600042a2a2a1e00240000000000640000000000081422000000141414000000221408000000022a0a0400003c021a2a221e3c1212123e003c2a2a2e10001c22222200003c2222221c003c2a2a2a00003c12121200003c22222a1a003e08083e0000223e220000003022221e00003e080c3200003e20202000003c023c023c003c0202023e001c2222221e003c1212120e001c2222621e003c1212320e00242a2a12000002023e0202001e2020201e000e1020100e003e201e201e003608083600002628281e0000322a2a2600003e2200000000020c30000000223e000000000402040000002020200000000204000000003c1212123e003c2a2a2e10001c22222200003c2222221c003c2a2a2a00003c12121200003c22222a1a003e08083e0000223e220000003022221e00003e080c3200003e20202000003c023c023e003c0202023e001c2222221e003c1212120e001c2222621e003c1212320e00242a2a12000002023e0202001e2020201e000e1020100e003e201e201e003608083600002628281e0000322a2a260000083e220000003e0000000000223e080000000402020000000000000000003c123c2a2a003f1212120e003e0a2a3400003c123c2a2a003f1212120e00083c2a2a00002628281e00001c2222220000020502000000000001020000000002010000000201020000000102010200000100010000000205020000004020100000000028100000"};
+function unhex(s){var a=new Uint8Array(s.length/2);for(var i=0;i<a.length;i++)a[i]=parseInt(s.substr(i*2,2),16);return a}
+[F8,F6].forEach(function(f){f.w=unhex(f.w);f.d=unhex(f.d)});
+
+// ---------------------------------------------------------------- drawing (mirrors board/tk_gfx.py)
+var W=128,H=64;
+var WHITE=[255,255,255],GREY=[140,140,140],DIM=[70,70,70],RED=[255,45,45],GREEN=[70,225,100],GOLD=[255,185,40],BLUE=[90,165,255],ICE=[170,225,255],BLACK=[0,0,0];
+var buf=document.createElement('canvas');buf.width=W;buf.height=H;var bx=buf.getContext('2d',{willReadFrequently:true});
+var g={
+ pen:function(c){bx.fillStyle='rgb('+c[0]+','+c[1]+','+c[2]+')'},
+ rect:function(x,y,w,h,c){if(c)this.pen(c);bx.fillRect(x,y,w,h)},
+ clear:function(){this.rect(0,0,W,H,BLACK)},
+ cw:function(f,c,s){return (c<32||c>127)?0:f.w[c-32]*s},
+ measure:function(t,s,small){var f=small?F6:F8,n=0;for(var i=0;i<t.length;i++)n+=this.cw(f,t.charCodeAt(i),s)+s;return n},
+ width:function(t,s,small){s=s||1;return t?this.measure(t,s,small)-s:0},
+ text:function(t,x,y,c,s,small){s=s||1;var f=small?F6:F8;this.pen(c);var co=0;
+  for(var i=0;i<t.length;i++){var ch=t.charCodeAt(i);
+   if(ch>=32&&ch<=127&&ch!==32){var base=(ch-32)*f.mw,n=f.w[ch-32];
+    for(var cx=0;cx<n;cx++){var col=f.d[base+cx];for(var cy=0;cy<8;cy++)if(col&(1<<cy))bx.fillRect(x+co+cx*s,y+cy*s,s,s)}}
+   co+=this.cw(f,ch,s)+s}},
+ rtext:function(t,xr,y,c,s,small){this.text(t,xr-this.width(t,s,small),y,c,s,small)},
+ ctext:function(t,y,c,s,small,x0,x1){if(x0==null){x0=0;x1=W}this.text(t,x0+Math.floor((x1-x0-this.width(t,s,small))/2),y,c,s,small)},
+ circle:function(x,y,r,c){this.pen(c);var ox=r,oy=0,err=-r;
+  while(ox>=oy){var last=oy;err+=oy;oy++;err+=oy;bx.fillRect(x-ox,y+last,ox*2+1,1);if(last!==0)bx.fillRect(x-ox,y-last,ox*2+1,1);
+   if(err>=0&&ox!==last){bx.fillRect(x-last,y+ox,last*2+1,1);if(ox!==0)bx.fillRect(x-last,y-ox,last*2+1,1);err-=ox;ox--;err-=ox}}},
+ line:function(x1,y1,x2,y2,c){this.pen(c);var dx=Math.abs(x2-x1),dy=-Math.abs(y2-y1),sx=x1<x2?1:-1,sy=y1<y2?1:-1,err=dx+dy;
+  for(;;){bx.fillRect(x1,y1,1,1);if(x1===x2&&y1===y2)break;var e2=2*err;if(e2>=dy){err+=dy;x1+=sx}if(e2<=dx){err+=dx;y1+=sy}}},
+ frame:function(c,t){this.rect(0,0,W,t,c);this.rect(0,H-t,W,t,c);this.rect(0,0,t,H,c);this.rect(W-t,0,t,H,c)},
+ lines:function(s,width,scale,small){var out=[],cur='',me=this;s.split(' ').forEach(function(word){var trial=cur?cur+' '+word:word;
+   if(cur&&me.width(trial,scale,small)>width){out.push(cur);cur=word}else cur=trial});if(cur)out.push(cur);return out},
+ logo:function(lg,s,x,y){var im=logoFor(lg,s);if(!im)return false;bx.drawImage(im,x,y,20,20);return true}
+};
+
+// ---------------------------------------------------------------- logos (asked for from ESPN the same way the board does)
+var LOGO_DIR={NFL:'nfl',NBA:'nba',NHL:'nhl',MLB:'mlb',CFB:'ncaa',CBB:'ncaa'},logos={};
+function logoFor(lg,s){var d=LOGO_DIR[lg],key=d==='ncaa'?s.id:s.abbr.toLowerCase(),k=d+'_'+key,e=logos[k];
+ if(!e){e=logos[k]={ok:false,img:new Image()};var tries=[d+'/500-dark/'+key+'.png',d+'/500/'+key+'.png'];
+  var next=function(){if(!tries.length)return;e.img.src='https://a.espncdn.com/combiner/i?img=/i/teamlogos/'+tries.shift()+'&h=20&w=20'};
+  e.img.onload=function(){e.ok=true;logoCount()};e.img.onerror=next;next()}
+ return e.ok?e.img:null}
+function logoCount(){var n=0;for(var k in logos)if(logos[k].ok)n++;demo.logosSeen=n}
+
+// ---------------------------------------------------------------- data helpers (mirror board/tk_data.py)
+var DAYS=['MON','TUE','WED','THU','FRI','SAT','SUN'],MONTHS=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+var LEAGUE_ORDER=['NFL','NBA','NHL','MLB','CFB','CBB'];
+var WX={0:'CLEAR',1:'MOSTLY CLEAR',2:'PARTLY CLOUDY',3:'CLOUDY',45:'FOG',48:'FOG',51:'DRIZZLE',53:'DRIZZLE',55:'DRIZZLE',61:'LIGHT RAIN',63:'RAIN',65:'HEAVY RAIN',71:'LIGHT SNOW',73:'SNOW',75:'HEAVY SNOW',77:'SNOW',80:'SHOWERS',81:'SHOWERS',82:'HEAVY SHOWERS',85:'SNOW SHOWERS',86:'SNOW SHOWERS',95:'STORMS',96:'STORMS',99:'STORMS'};
+function wxKind(c){if(c===0||c===1)return'sun';if(c===2)return'part';if(c===3||c===45||c===48)return'cloud';if([71,73,75,77,85,86,56,57,66,67].indexOf(c)>=0)return'snow';if(c>=95)return'storm';return'rain'}
+function rgb(h){var v=parseInt(h,16);return isNaN(v)?[200,200,200]:[(v>>16)&255,(v>>8)&255,v&255]}
+function teamRgb(color,alt){var hs=[color,alt];for(var i=0;i<2;i++){if(!hs[i])continue;var c=rgb(hs[i]),m=Math.max(c[0],c[1],c[2]);
+  if(m>=110)return c;if(m>=40){var k=200/m;return[Math.floor(c[0]*k),Math.floor(c[1]*k),Math.floor(c[2]*k)]}}return[200,200,200]}
+function dow(d){return (d.getDay()+6)%7}
+function clockText(d){var h=d.getHours()%12||12,m=d.getMinutes();return h+':'+(m<10?'0':'')+m+' '+(d.getHours()<12?'AM':'PM')}
+function whenText(when,now){if(!when)return'';var t=new Date(when),n=new Date(now),txt=clockText(t);
+ return (t.getFullYear()===n.getFullYear()&&t.getMonth()===n.getMonth()&&t.getDate()===n.getDate())?txt:DAYS[dow(t)]+' '+txt}
+
+// ---------------------------------------------------------------- the screens (mirror board/tk_screens.py line for line)
+var S={
+ row:function(app,game,s,y,lose){var col=teamRgb(s.color,s.alt),x;
+  if(app.cfg.logos&&g.logo(game.lg,s,2,y))x=26;else{g.rect(2,y+1,4,18,col);x=10}
+  var ab=s.abbr.slice(0,4);g.text(ab,x,y+2,lose?GREY:WHITE,2);var ax=x+g.width(ab,2)+4;
+  var sc=game.state!=='pre'?s.score:'',sx=sc?W-2-g.width(sc,2):W;if(sc)g.text(sc,sx,y+2,lose?GREY:WHITE,2);
+  var small=(s.rank<=25?'#'+s.rank+' ':'')+s.rec;if(small&&ax+g.width(small,1,true)<sx-3)g.text(small,ax,y+11,col,1,true)},
+ sports:function(app,game,full){g.clear();g.text(game.lg,2,0,GOLD);
+  if(game.state==='in'){var txt=game.detail.toUpperCase().replace(' - ',' ');g.rtext(txt,W-2,0,GREEN);if((Math.floor(app.ms/600))&1)g.rect(W-8-g.width(txt),2,3,3,RED)}
+  else if(game.state==='post')g.rtext(game.detail.toUpperCase()||'FINAL',W-2,0,GREY);
+  else g.rtext(whenText(game.when,app.now)||game.detail.toUpperCase(),W-2,0,GOLD);
+  var a=game.a,h=game.h,la=false,lh=false;if(game.state==='post'){la=+a.score<+h.score;lh=+h.score<+a.score}
+  this.row(app,game,a,full?13:9,la);this.row(app,game,h,full?38:31,lh)},
+ bottom:function(app){g.rect(0,53,W,11,BLACK);g.rect(0,53,W,1,[40,40,40]);var segs=app.segs;
+  if(app.cfg.bot==='clock'||!segs.length){var t=new Date(app.now);g.ctext(DAYS[dow(t)]+' '+MONTHS[t.getMonth()]+' '+t.getDate()+'  '+clockText(t),56,GREY);return}
+  var x=W-(app.scroll%(app.segW+W));for(var i=0;i<segs.length;i++){var sg=segs[i];if(x+sg[1]>0&&x<W)g.text(sg[0],x,56,sg[2]);x+=sg[1];if(x>=W)break}},
+ buildStrip:function(app){var segs=[],total=0,what=app.cfg.bot,now=app.now;
+  function add(txt,c,pad){var w=g.width(txt)+pad;segs.push([txt,w,c]);total+=w}
+  if(what==='weather'&&app.wx){var wx=app.wx,d=wx.days,parts=[[(app.cfg.town||'').toUpperCase(),GOLD],['NOW '+wx.temp+'  FEELS '+wx.feels,WHITE],[WX[wx.code]||'',WHITE]];
+   if(d.length)parts.push(['HI '+d[0][2]+' LO '+d[0][3],GREY]);d.slice(1,5).forEach(function(x){parts.push([x[0]+' '+x[2]+'/'+x[3],GREY])});
+   parts.forEach(function(p){if(p[0])add(p[0],p[1],12)})}
+  var mine=app.cfg.teams.map(function(t){return t[0]+':'+t[1]});
+  (what==='scores'?LEAGUE_ORDER:[]).forEach(function(lg){var games=app.cfg.leagues.indexOf(lg)>=0?app.boards[lg]:null;if(!games||!games.length)return;var first=true;
+   games.forEach(function(gm){if(segs.length>60)return;if(mine.indexOf(lg+':'+gm.a.id)>=0||mine.indexOf(lg+':'+gm.h.id)>=0)return;var txt,c;
+    if(gm.state==='pre'){if(gm.when&&!(-3600e3<gm.when-now&&gm.when-now<86400e3))return;txt=gm.a.abbr+' @ '+gm.h.abbr+' '+whenText(gm.when,now);c=GREY}
+    else{var tail=gm.state==='post'?'F':gm.detail.toUpperCase().replace(' - ',' ');txt=gm.a.abbr+' '+gm.a.score+'  '+gm.h.abbr+' '+gm.h.score+'  '+tail;c=gm.state==='in'?WHITE:GREY}
+    if(first){add(lg,GOLD,6);first=false}add(txt,c,12)})});
+  app.segs=segs;app.segW=total},
+ clock:function(app,note,compact){g.clear();var t=new Date(app.now);g.ctext(clockText(t),compact?4:12,WHITE,3);
+  g.ctext(DAYS[dow(t)]+' '+MONTHS[t.getMonth()]+' '+t.getDate(),compact?31:42,GOLD);if(note)g.ctext(note,compact?42:55,GREY)},
+ cloud:function(x,y,c){g.circle(x+6,y+6,4,c);g.circle(x+12,y+4,5,c);g.circle(x+17,y+7,3,c);g.rect(x+4,y+6,15,5,c)},
+ icon:function(kind,x,y){var i;
+  if(kind==='sun'||kind==='part'){var sx=kind==='sun'?x+11:x+7,sy=kind==='sun'?y+11:y+7,r=kind==='sun'?6:4;g.circle(sx,sy,r,GOLD);
+   [[0,-1],[1,0],[0,1],[-1,0]].forEach(function(d){g.line(sx+d[0]*(r+2),sy+d[1]*(r+2),sx+d[0]*(r+4),sy+d[1]*(r+4),GOLD)});
+   [[1,-1],[1,1],[-1,1],[-1,-1]].forEach(function(d){g.rect(sx+d[0]*(r+1),sy+d[1]*(r+1),1,1,GOLD);g.rect(sx+d[0]*(r+2),sy+d[1]*(r+2),1,1,GOLD)})}
+  if(kind==='part')this.cloud(x+1,y+8,[210,210,210]);
+  else if(kind!=='sun'){this.cloud(x,y+2,kind==='cloud'?[210,210,210]:GREY);
+   if(kind==='rain')for(i=0;i<3;i++)g.line(x+6+i*5,y+15,x+4+i*5,y+20,BLUE);
+   else if(kind==='snow')for(i=0;i<3;i++){g.rect(x+5+i*5,y+15+(i&1)*2,2,2,WHITE);g.rect(x+3+i*5,y+19-(i&1)*2,1,1,ICE)}
+   else if(kind==='storm'){g.line(x+12,y+13,x+8,y+18,GOLD);g.line(x+8,y+18,x+13,y+18,GOLD);g.line(x+13,y+18,x+9,y+23,GOLD)}}},
+ weather:function(app,compact){g.clear();var wx=app.wx,now=clockText(new Date(app.now));g.rtext(now,W-2,0,GREY);
+  var town=(app.cfg.town||'').toUpperCase(),room=W-10-g.width(now);while(town&&g.width(town)>room)town=town.slice(0,-1);g.text(town,2,0,GOLD);
+  if(!wx){g.ctext(app.cfg.place?'GETTING WEATHER':'SET YOUR TOWN',24,GREY);if(!app.cfg.place)g.ctext('ON THE PHONE PAGE',35,GREY);return}
+  this.icon(wxKind(wx.code),3,11);var temp=String(wx.temp),tc=wx.temp<=32?ICE:wx.temp<85?WHITE:[255,170,60];g.text(temp,31,10,tc,3);
+  var dx=31+g.width(temp,3)+3;g.circle(dx+2,12,2,tc);g.circle(dx+2,12,1,BLACK);var days=wx.days;
+  if(days.length){g.rtext('HI '+days[0][2],W-2,9,[255,170,60]);g.rtext('LO '+days[0][3],W-2,18,BLUE)}
+  g.rtext('FEELS '+wx.feels,W-2,27,GREY);g.text(WX[wx.code]||'',3,36,WHITE);
+  if(compact){g.ctext(days.slice(1,3).map(function(d){return d[0]+' '+d[2]+'/'+d[3]}).join('   '),45,GREY);return}
+  g.rect(0,45,W,1,[40,40,40]);var n=Math.min(4,days.length-1);
+  for(var i=0;i<n;i++){var d=days[i+1],k=wxKind(d[1]),c=(k==='sun'||k==='part')?GOLD:k==='rain'?BLUE:k==='snow'?ICE:GREY,x0=i*32;
+   g.ctext(d[0],47,c,1,false,x0,x0+32);g.ctext(d[2]+'/'+d[3],56,WHITE,1,false,x0,x0+32)}},
+ triviaFits:function(q){return g.lines(q[1],124).length<=4},
+ trivia:function(app,q,el,ask,answer,compact){g.clear();g.text(q[0].slice(0,24),2,0,BLUE);var y;
+  if(!answer){y=9;g.lines(q[1],124).slice(0,5).forEach(function(ln){g.text(ln,2,y,WHITE);y+=9});var left=Math.max(0,ask-el);g.rect(0,compact?48:61,Math.floor(W*left/ask),3,GOLD)}
+  else{g.text('ANSWER',2,11,GREY);var ans=q[2];if(g.width(ans,2)<=124)g.ctext(ans,26,GREEN,2);
+   else{var ls=g.lines(ans,124).slice(0,4);y=34-ls.length*5;ls.forEach(function(ln){g.ctext(ln,y,GREEN);y+=10})}}},
+ alert:function(app,al,el){g.clear();var on=el>1500||((Math.floor(el/250))&1)===0,col=al[3],sc;
+  if(on){g.frame(col,2);sc=g.width(al[0],2)<=118?2:1;g.ctext(al[0],sc===2?7:11,WHITE,sc)}
+  sc=g.width(al[1],2)<=118?2:1;g.ctext(al[1],sc===2?27:31,col,sc);g.ctext(al[2],49,WHITE)},
+ message:function(lines){g.clear();var y=3;lines.forEach(function(l){g.ctext(l[0],y,l[1],1,!!l[2]);y+=l[2]?9:11})}
+};
+
+// ---------------------------------------------------------------- a pretend board: settings, sample games, what shows next
+var MODES=['mix','sports','weather','trivia'],BOTS=['scores','weather','clock','off'];
+function side(id,abbr,name,score,color,alt,rec,rank){return{id:id,abbr:abbr,name:name,score:String(score),color:color,alt:alt,rec:rec||'',rank:rank||99}}
+function game(lg,id,state,a,h,o){o=o||{};return{lg:lg,id:id,state:state,a:a,h:h,detail:o.detail||'',when:o.when||0,per:o.per||0,secs:o.secs||0}}
+var HOUR=3600e3,T0=Date.now();
+var demo={logosSeen:0,paused:false};
+var app={ms:0,now:T0,scroll:0,segs:[],segW:0,alerts:[],seen:{},plan:[],replan:true,rot:0,linkUntil:0,msg:null,msgUntil:0,
+ cfg:{name:'ticker',mode:'mix',bright:60,logos:true,alerts:true,bot:'scores',bot_all:false,hold:false,place:'49282',town:'Somerset',
+  teams:[['NFL','8','DET','Lions','0076b6','bbbbbb'],['NBA','8','DET','Pistons','c8102e','1d42ba'],['CBB','127','MSU','Michigan St','18453b','ffffff']],
+  leagues:LEAGUE_ORDER.slice(),cats_off:[],sleep:null,order:'RGB'},
+ wx:{temp:28,feels:19,code:73,days:[['TUE',73,31,22],['WED',3,35,25],['THU',61,41,33],['FRI',0,38,20],['SAT',71,29,15]]},
+ boards:{
+  NFL:[game('NFL','n1','in',side('9','GB','Packers',14,'204e32','ffb612','9-4'),side('8','DET','Lions',17,'0076b6','bbbbbb','10-3'),{per:3,secs:552}),
+       game('NFL','n2','in',side('3','CHI','Bears',10,'0b1c3a','e64100','6-7'),side('16','MIN','Vikings',13,'4f2683','ffc62f','8-5'),{per:2,secs:130}),
+       game('NFL','n3','post',side('6','DAL','Cowboys',20,'002a5c','b0b7bc','7-6'),side('21','PHI','Eagles',27,'06424d','a5acaf','11-2'),{detail:'Final',when:T0-4*HOUR}),
+       game('NFL','n4','pre',side('12','KC','Chiefs',0,'e31837','ffb612','10-3'),side('2','BUF','Bills',0,'00338d','d50a0a','10-3'),{when:T0+4*HOUR})],
+  NBA:[game('NBA','b1','in',side('8','DET','Pistons',98,'c8102e','1d42ba','16-9'),side('2','BOS','Celtics',95,'007a33','ba9653','18-7'),{per:4,secs:252}),
+       game('NBA','b2','pre',side('13','LAL','Lakers',0,'552583','fdb927','14-11'),side('9','GS','Warriors',0,'1d428a','fdb927','13-12'),{when:T0+5*HOUR})],
+  NHL:[game('NHL','h1','post',side('5','DET','Red Wings',4,'ce1126','ffffff','17-10-3'),side('4','CHI','Blackhawks',2,'cf0a2c','000000','11-16-3'),{detail:'Final',when:T0-3*HOUR})],
+  MLB:[],CFB:[],CBB:[]},
+ teamGames:{CBB127:game('CBB','c1','pre',side('130','MICH','Michigan',0,'00274c','ffcb05','9-1',12),side('127','MSU','Michigan St',0,'18453b','ffffff','8-2',7),{when:T0+50*HOUR})}
+};
+var PERIODS={NFL:[900,4,['1st','2nd','3rd','4th']],NBA:[720,4,['1st','2nd','3rd','4th']],NHL:[1200,3,['1st','2nd','3rd']]};
+function setDetail(gm){if(gm.state!=='in')return;var p=PERIODS[gm.lg];gm.detail=Math.floor(gm.secs/60)+':'+('0'+gm.secs%60).slice(-2)+' - '+p[2][gm.per-1]}
+function allGames(){var out=[];LEAGUE_ORDER.forEach(function(lg){(app.boards[lg]||[]).forEach(function(x){out.push(x)})});return out}
+allGames().forEach(setDetail);
+
+function myGame(t){var gs=app.boards[t[0]]||[];for(var i=0;i<gs.length;i++)if(gs[i].a.id===t[1]||gs[i].h.id===t[1])return gs[i];return app.teamGames[t[0]+t[1]]||null}
+function relevant(gm,mine){if(gm.state==='in'||!gm.when)return true;var d=gm.when-app.now;if(gm.state==='pre')return d>-2*HOUR&&d<(mine?168:18)*HOUR;return -d<20*HOUR}
+function featured(){var mine=[],rest=[],late=[],ids={};
+ app.cfg.teams.forEach(function(t){var gm=myGame(t);if(gm&&!ids[gm.id]&&relevant(gm,true)){mine.push(gm);ids[gm.id]=1}});
+ LEAGUE_ORDER.forEach(function(lg){if(app.cfg.leagues.indexOf(lg)<0)return;(app.boards[lg]||[]).forEach(function(gm){if(ids[gm.id])return;if(gm.state==='in')rest.push(gm);else if(relevant(gm,false))late.push(gm)})});
+ return[mine,rest.concat(late).slice(0,14)]}
+function pickTrivia(){var pool=demo.trivia.filter(function(q){return app.cfg.cats_off.indexOf(q[0])<0});return pool.length?pool[Math.floor(Math.random()*pool.length)]:null}
+function buildPlan(){var m=app.cfg.mode,plan=[],f;
+ if(app.cfg.hold&&(m==='sports'||m==='mix')){var live=featured()[0].filter(function(x){return x.state==='in'});if(live.length)return live.map(function(x){return['sports',x,7000]})}
+ if(m==='sports'||m==='mix'){f=featured();
+  if(m==='sports'){f[0].concat(f[1]).forEach(function(x){plan.push(['sports',x,7000])});if(!plan.length)plan.push(['clock','NO GAMES RIGHT NOW',8000])}
+  else{f[0].forEach(function(x){plan.push(['sports',x,6000])});var n=Math.min(2,f[1].length);for(var i=0;i<n;i++)plan.push(['sports',f[1][(app.rot+i)%f[1].length],5000]);app.rot+=n}}
+ var both=app.cfg.bot==='weather'&&app.cfg.bot_all;
+ if(m==='weather'||(m==='mix'&&app.cfg.place&&!both))plan.push(['weather',null,8000]);
+ if(m==='trivia'||m==='mix'){var q=pickTrivia();if(q){plan.push(['trivia',q,9000]);plan.push(['answer',q,4000])}}
+ if(!plan.length)plan.push(['clock','',6000]);return plan}
+function checkAlerts(){app.cfg.teams.forEach(function(t){var gm=myGame(t);if(!gm)return;var s=gm.a.id===t[1]?gm.a:gm.h.id===t[1]?gm.h:null;if(!s)return;var o=s===gm.a?gm.h:gm.a,sc=+s.score||0,key=gm.id+':'+t[1],old=app.seen[key];
+  app.seen[key]=[old?Math.max(sc,old[0]):sc,gm.state];if(!old||!app.cfg.alerts)return;var col=teamRgb(t[4],t[5]),name=t[3].toUpperCase(),line=s.abbr+' '+s.score+'  '+o.abbr+' '+o.score;
+  if(gm.state==='in'&&sc>old[0]){var d=sc-old[0],lg=t[0],word=null;
+   if(lg==='NFL'||lg==='CFB')word=d>=6?'TOUCHDOWN':d===3?'FIELD GOAL':d===2?'2 POINTS':null;else if(lg==='NHL')word='GOAL';else if(lg==='MLB')word=d===1?'RUN SCORES':d+' RUNS';
+   if(word)app.alerts.push([word,name,line,col])}
+  else if(old[1]==='in'&&gm.state==='post'){var won=sc>(+o.score||0);app.alerts.push(['FINAL',won?name+' WIN':name,line,won?col:GREY])}})}
+function asleep(){var s=app.cfg.sleep;if(!s||s[0]===s[1])return false;var h=new Date(app.now).getHours();return s[0]<s[1]?(s[0]<=h&&h<s[1]):(h>=s[0]||h<s[1])}
+
+// the sample games move on by themselves so there is something to watch
+function scoreFor(gm,s,pts){s.score=String((+s.score||0)+pts);checkAlerts();S.buildStrip(app)}
+function tickGames(){var changed=false;allGames().forEach(function(gm){if(gm.state!=='in')return;gm.secs-=1;
+  if(gm.secs<=0){var p=PERIODS[gm.lg];if(gm.per>=p[1]){if(gm.a.score===gm.h.score){gm.secs=120}else{gm.state='post';gm.detail='Final';gm.when=app.now;changed=true}}else{gm.per++;gm.secs=p[0]}}
+  setDetail(gm);
+  if(gm.state==='in'&&Math.random()<(gm.lg==='NBA'?0.12:0.012)){var s=Math.random()<0.5?gm.a:gm.h;s.score=String((+s.score||0)+(gm.lg==='NFL'?(Math.random()<0.65?7:3):gm.lg==='NBA'?(Math.random()<0.3?3:2):1));changed=true}});
+ if(changed)checkAlerts();S.buildStrip(app)}
+
+// ---------------------------------------------------------------- the phone page talks to this instead of a real board
+var listsAsked={};
+var TEAMLISTS={NFL:"22|ARI|a40227|ffffff|Cardinals|Arizona Cardinals\n1|ATL|a71930|000000|Falcons|Atlanta Falcons\n33|BAL|29126f|000000|Ravens|Baltimore Ravens\n2|BUF|00338d|d50a0a|Bills|Buffalo Bills\n29|CAR|0085ca|000000|Panthers|Carolina Panthers\n3|CHI|0b1c3a|e64100|Bears|Chicago Bears\n4|CIN|fb4f14|000000|Bengals|Cincinnati Bengals\n5|CLE|472a08|ff3c00|Browns|Cleveland Browns\n6|DAL|002a5c|b0b7bc|Cowboys|Dallas Cowboys\n7|DEN|0a2343|fc4c02|Broncos|Denver Broncos\n8|DET|0076b6|bbbbbb|Lions|Detroit Lions\n9|GB|204e32|ffb612|Packers|Green Bay Packers\n34|HOU|00143f|c41230|Texans|Houston Texans\n11|IND|003b75|ffffff|Colts|Indianapolis Colts\n30|JAX|007487|d7a22a|Jaguars|Jacksonville Jaguars\n12|KC|e31837|ffb612|Chiefs|Kansas City Chiefs\n13|LV|000000|a5acaf|Raiders|Las Vegas Raiders\n24|LAC|0080c6|ffc20e|Chargers|Los Angeles Chargers\n14|LAR|003594|ffd100|Rams|Los Angeles Rams\n15|MIA|008e97|fc4c02|Dolphins|Miami Dolphins\n16|MIN|4f2683|ffc62f|Vikings|Minnesota Vikings\n17|NE|002a5c|c60c30|Patriots|New England Patriots\n18|NO|d3bc8d|000000|Saints|New Orleans Saints\n19|NYG|003c7f|c9243f|Giants|New York Giants\n20|NYJ|115740|ffffff|Jets|New York Jets\n21|PHI|06424d|a5acaf|Eagles|Philadelphia Eagles\n23|PIT|000000|ffb612|Steelers|Pittsburgh Steelers\n25|SF|aa0000|b3995d|49ers|San Francisco 49ers\n26|SEA|002a5c|69be28|Seahawks|Seattle Seahawks\n27|TB|bd1c36|3e3a35|Buccaneers|Tampa Bay Buccaneers\n10|TEN|4b92db|002a5c|Titans|Tennessee Titans\n28|WSH|5a1414|ffb612|Commanders|Washington Commanders",NBA:"2|BOS|007a33|ba9653|Celtics|Boston Celtics\n4|CHI|ce1141|000000|Bulls|Chicago Bulls\n5|CLE|860038|bc945c|Cavaliers|Cleveland Cavaliers\n8|DET|c8102e|1d42ba|Pistons|Detroit Pistons\n13|LAL|552583|fdb927|Lakers|Los Angeles Lakers\n15|MIL|00471b|eee1c6|Bucks|Milwaukee Bucks",NHL:"1|BOS|231f20|fdb71a|Bruins|Boston Bruins\n4|CHI|cf0a2c|000000|Blackhawks|Chicago Blackhawks\n5|DET|ce1126|ffffff|Red Wings|Detroit Red Wings",MLB:"16|CHC|0e3386|cc3433|Cubs|Chicago Cubs\n5|CLE|002b5c|e31937|Guardians|Cleveland Guardians\n6|DET|0c2340|fa4616|Tigers|Detroit Tigers",CFB:"127|MSU|18453b|ffffff|Michigan St|Michigan State Spartans\n130|MICH|00274c|ffcb05|Michigan|Michigan Wolverines\n87|ND|062340|c99700|Notre Dame|Notre Dame Fighting Irish\n194|OSU|ce1141|505056|Ohio State|Ohio State Buckeyes",CBB:"127|MSU|18453b|ffffff|Michigan St|Michigan State Spartans\n130|MICH|00274c|ffcb05|Michigan|Michigan Wolverines\n194|OSU|ce1141|505056|Ohio State|Ohio State Buckeyes\n2509|PUR|000000|cfb991|Purdue|Purdue Boilermakers"};
+function state(){var c=app.cfg;return{v:'1.1 demo',name:c.name,mode:c.mode,bright:c.bright,logos:c.logos,alerts:c.alerts,bot:c.bot,bot_all:c.bot_all,hold:c.hold,place:c.place,town:c.town,
+ teams:c.teams,leagues:c.leagues,all:LEAGUE_ORDER,cats:demo.cats,cats_off:c.cats_off,sleep:c.sleep,order:c.order,ip:'192.168.1.50',busy:[]}}
+function apply(d){var c=app.cfg;
+ if(MODES.indexOf(d.mode)>=0){c.mode=d.mode;app.replan=true}
+ if('bright'in d)c.bright=Math.max(5,Math.min(100,parseInt(d.bright,10)||60));
+ ['logos','alerts','bot_all','hold'].forEach(function(k){if(k in d){c[k]=!!d[k];app.replan=true}});
+ if(BOTS.indexOf(d.bot)>=0){c.bot=d.bot;app.replan=true}
+ if('place'in d){var p=String(d.place).trim().slice(0,40);if(p!==c.place){c.place=p;c.town=/^\d+$/.test(p)?(p==='49282'?'Somerset':'ZIP '+p):p.split(',')[0]}}
+ if(Array.isArray(d.teams)){c.teams=d.teams.slice(0,6).filter(function(t){return Array.isArray(t)&&t.length>=6&&LEAGUE_ORDER.indexOf(t[0])>=0}).map(function(t){return t.slice(0,6).map(String)});app.replan=true}
+ if(Array.isArray(d.leagues))c.leagues=LEAGUE_ORDER.filter(function(x){return d.leagues.indexOf(x)>=0});
+ if(Array.isArray(d.cats_off))c.cats_off=d.cats_off.map(String);
+ if('sleep'in d)c.sleep=(Array.isArray(d.sleep)&&d.sleep.length===2)?[d.sleep[0]%24,d.sleep[1]%24]:null;
+ if(d.order)c.order=d.order;
+ S.buildStrip(app)}
+function action(a){
+ if(a==='alert'){var t=app.cfg.teams[0]||['NFL','0','TEAM','YOUR TEAM','ffb81c',''];app.alerts.push([(t[0]==='NFL'||t[0]==='CFB')?'TOUCHDOWN':'SCORE',t[3].toUpperCase(),'TEST ALERT',teamRgb(t[4],t[5])])}
+ else if(a==='link')app.linkUntil=app.ms+15000;
+ else if(a==='restart'){app.msg=[['TICKER MINI',GOLD],['STARTING',GREY]];app.msgUntil=app.ms+2500}
+ else if(a==='forget'){app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['Ticker-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000}
+ else return false;return true}
+function reply(x){return Promise.resolve({ok:true,json:function(){return Promise.resolve(JSON.parse(JSON.stringify(x)))},text:function(){return Promise.resolve(String(x))}})}
+window.MiniBoard={handle:function(url,opts){var path=String(url),body={};try{if(opts&&opts.body)body=JSON.parse(opts.body)}catch(e){}
+ if(path==='/s')return reply(state());
+ if(path==='/set'){apply(body);return reply(state())}
+ if(path.indexOf('/teams?lg=')===0){var lg=path.slice(10);if(!TEAMLISTS[lg])return reply('NO');if(!listsAsked[lg]){listsAsked[lg]=1;return reply('WAIT')}return reply(TEAMLISTS[lg])}
+ if(path==='/do')return reply({ok:action(String(body.a||''))});
+ return reply('not found')}};
+
+// ---------------------------------------------------------------- putting the picture on the page
+var led=document.getElementById('led'),lx=led.getContext('2d');
+function present(){var Z=led.width/W;lx.imageSmoothingEnabled=false;lx.fillStyle='#000';lx.fillRect(0,0,led.width,led.height);
+ lx.globalAlpha=0.30+0.70*Math.pow(app.cfg.bright/100,0.8);lx.drawImage(buf,0,0,led.width,led.height);lx.globalAlpha=1;
+ lx.fillStyle='rgba(0,0,0,.55)';for(var i=0;i<=W;i++)lx.fillRect(i*Z-1,0,2,led.height);for(var j=0;j<=H;j++)lx.fillRect(0,j*Z-1,led.width,2)}
+var cur={kind:null,data:null,dur:0,t0:0},lastSec=0,lastT=0;
+function frame(ts){requestAnimationFrame(frame);if(demo.paused||!demo.trivia)return;if(ts-lastT<31)return;lastT=ts;
+ app.ms=ts;app.now=Date.now();var sec=Math.floor(ts/1000);if(sec!==lastSec){lastSec=sec;tickGames()}
+ var status='';
+ if(app.msg&&app.ms<app.msgUntil)S.message(app.msg);
+ else if(app.ms<app.linkUntil)S.message([['PHONE CONTROL',GOLD],['ON YOUR PHONE OPEN',GREY],['192.168.1.50',WHITE],['(SAME WI-FI AS TICKER)',GREY]]);
+ else if(asleep()){g.clear();cur.kind=null;status='Asleep: the screen is dark during the sleep hours you set.'}
+ else{app.msg=null;
+  if(app.alerts.length&&cur.kind!=='alert')cur={kind:'alert',data:app.alerts.shift(),dur:5000,t0:ts};
+  var el=ts-cur.t0;
+  if(!cur.kind||el>=cur.dur||(app.replan&&cur.kind!=='alert')){if(app.replan||!app.plan.length){app.plan=buildPlan();app.replan=false}var p=app.plan.shift();cur={kind:p[0],data:p[1],dur:p[2],t0:ts};el=0}
+  var k=cur.kind,low=app.cfg.bot!=='off'&&(k==='sports'||app.cfg.bot_all);
+  if(k==='sports')S.sports(app,cur.data,!low);
+  else if(k==='weather')S.weather(app,low);
+  else if(k==='trivia'||k==='answer'){low=low&&S.triviaFits(cur.data);S.trivia(app,cur.data,el,cur.dur,k==='answer',low)}
+  else if(k==='alert'){low=false;S.alert(app,cur.data,el)}
+  else S.clock(app,cur.data||'',low);
+  if(low){S.bottom(app);app.scroll++}}
+ present();
+ var st=document.getElementById('status');if(st.textContent!==status)st.textContent=status}
+
+document.getElementById('score').onclick=function(){var done=false;app.cfg.teams.forEach(function(t){if(done)return;var gm=myGame(t);if(gm&&gm.state==='in'){var s=gm.a.id===t[1]?gm.a:gm.h;scoreFor(gm,s,gm.lg==='NFL'?7:gm.lg==='NHL'?1:gm.lg==='NBA'?3:1);if(gm.lg==='NBA')app.alerts.push(['SCORE',t[3].toUpperCase(),s.abbr+' '+s.score+'  '+(s===gm.a?gm.h:gm.a).abbr+' '+(s===gm.a?gm.h:gm.a).score,teamRgb(t[4],t[5])]);done=true}});
+ if(!done)action('alert')};
+document.getElementById('pause').onclick=function(){demo.paused=!demo.paused;this.textContent=demo.paused?'Play':'Pause'};
+document.getElementById('wood').onchange=function(){document.getElementById('frame').className='frame '+this.value};
+
+// real trivia questions and the real phone page come straight from the board folder
+function start(triviaText,pageHtml){
+ demo.trivia=triviaText.split('\n').map(function(l){return l.split('|')}).filter(function(p){return p.length>=3});
+ demo.cats=[];demo.trivia.forEach(function(q){if(demo.cats.indexOf(q[0])<0)demo.cats.push(q[0])});
+ allGames().forEach(function(){});checkAlerts();S.buildStrip(app);
+ var fr=document.getElementById('phone');
+ if(pageHtml){fr.srcdoc=pageHtml.replace('<head>','<head><script>window.fetch=function(u,o){return parent.MiniBoard.handle(u,o)};<\/script>');
+  fr.onload=function(){var fit=function(){try{fr.style.height=Math.max(600,fr.contentDocument.documentElement.scrollHeight+8)+'px'}catch(e){}};fit();setInterval(fit,700)}}
+ requestAnimationFrame(frame)}
+var FALLBACK='LIONS|Calvin Johnson set the single-season receiving yards record in 2012. How many yards?|1,964 yards\nSCIENCE|What planet is known as the Red Planet?|Mars\nMICHIGAN|What is the capital of Michigan?|Lansing';
+Promise.all([fetch('../board/trivia.txt').then(function(r){return r.ok?r.text():FALLBACK}).catch(function(){return FALLBACK}),
+             fetch('../board/page.html').then(function(r){return r.ok?r.text():''}).catch(function(){return''})]).then(function(a){start(a[0],a[1])});
+
+// for the automatic check that this page draws exactly what the real program draws (test/t_demo.js)
+window.MiniDemo={app:app,S:S,g:g,pixels:function(){return Array.prototype.slice.call(bx.getImageData(0,0,W,H).data)},demo:demo,side:side,game:game,teamRgb:teamRgb};
+</script>
+</body>
+</html>

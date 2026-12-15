@@ -24,6 +24,10 @@ input[type=range]{width:100%;height:36px}.note{color:#a9adb8;font-size:15px;marg
 <label class="row"><b>Flash when my team scores</b><input class="sw" type="checkbox" id="alerts"></label>
 <label class="row"><b>Show team logos</b><input class="sw" type="checkbox" id="logos"></label>
 <h2>Other scores to show</h2><div id="leagues"></div>
+<h2>Top and bottom</h2>
+<p class="note">The big top part takes turns. Pick what the line along the bottom shows:</p><div id="bots"></div>
+<label class="row"><b>Keep the bottom line on every screen</b><input class="sw" type="checkbox" id="bot_all"></label>
+<label class="row"><b>Stay on my team's game while they play</b><input class="sw" type="checkbox" id="hold"></label>
 <h2>Weather for</h2><div style="display:flex;gap:8px"><input type="text" id="place" placeholder="ZIP code or Town, State"><button class="btn" id="psave">Save</button></div>
 <p class="note" id="town"></p>
 <h2>Trivia topics</h2><div id="cats"></div>
@@ -46,7 +50,8 @@ function hr(h){return (h%12||12)+(h<12?' AM':' PM')}
 function draw(){
  $('ver').textContent='v'+S.v;
  var m=$('modes');m.innerHTML='';M.forEach(function(x){var b=el('button','big'+(S.mode==x[0]?' on':''));b.appendChild(el('span','',x[1]));b.appendChild(document.createTextNode(x[2]));b.onclick=function(){send({mode:x[0]})};m.appendChild(b)});
- $('br').value=S.bright;$('logos').checked=S.logos;$('alerts').checked=S.alerts;
+ $('br').value=S.bright;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('hold').checked=S.hold;
+ var bb=$('bots');bb.innerHTML='';[['scores','Other scores'],['weather','Weather'],['clock','Clock'],['off','Nothing']].forEach(function(x){var b=el('button','chip'+(S.bot==x[0]?' on':''),x[1]);b.onclick=function(){send({bot:x[0]})};bb.appendChild(b)});
  var t=$('teams');t.innerHTML='';S.teams.forEach(function(x,i){var r=el('div','row');var d=el('span','dot');d.style.background='#'+(x[4]||'888');r.appendChild(d);r.appendChild(el('b','',x[3]+' ('+x[0]+')'));var b=el('button','x','✕');b.onclick=function(){var a=S.teams.slice();a.splice(i,1);send({teams:a})};r.appendChild(b);t.appendChild(r)});
  if(!S.teams.length)t.appendChild(el('p','note','No teams yet.'));
  $('add').hidden=S.teams.length>=6;
@@ -58,7 +63,7 @@ function draw(){
  var o=$('order');if(!o.options.length)['RGB','RBG','GRB','GBR','BRG','BGR'].forEach(function(v){var e=el('option','','Color setting '+v);e.value=v;o.appendChild(e)});o.value=S.order;
 }
 $('br').onchange=function(){send({bright:+this.value})};
-$('logos').onchange=function(){send({logos:this.checked})};$('alerts').onchange=function(){send({alerts:this.checked})};
+$('logos').onchange=function(){send({logos:this.checked})};$('bot_all').onchange=function(){send({bot_all:this.checked})};$('hold').onchange=function(){send({hold:this.checked})};$('alerts').onchange=function(){send({alerts:this.checked})};
 $('psave').onclick=function(){send({place:$('place').value}).then(function(){setTimeout(load,6000);setTimeout(load,15000)})};
 $('s0').onchange=$('s1').onchange=function(){send({sleep:[+$('s0').value,+$('s1').value]})};
 $('order').onchange=function(){send({order:this.value}).then(function(){msg('Saved. Press Restart to see it.')})};

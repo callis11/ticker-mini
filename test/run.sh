@@ -20,6 +20,7 @@ for name, col in (("nfl_sf", (200, 30, 40, 255)), ("nfl_lar", (30, 80, 200, 255)
 PY
 echo "== 1. page reader on a real ESPN page"; "$MP" "$RIG/t_walk.py"
 echo "== 2. every screen";                    "$MP" "$RIG/t_screens.py"
+echo "== 2b. top and bottom choices";       rm -f config.json; "$MP" "$RIG/t_plan.py"
 echo "== 3. panel test file";                 rm -f config.json; "$MP" "$RIG/t_panel.py" || true
 echo "== 4. first-time Wi-Fi setup";          rm -f config.json; "$MP" "$RIG/t_setup.py"
 echo "== 5. the whole program for ${SECS:=140} seconds against a stand-in ESPN (small memory: ${HEAP:=400k})"
@@ -28,5 +29,8 @@ echo '{"ssid": "HomeWiFi", "pw": "secret-pw", "place": "49282", "mode": "mix", "
 python3 "$RIG/fake_server.py" > "$RIG/out/server.log" 2>&1 & SRV=$!
 trap 'kill $SRV 2>/dev/null' EXIT; sleep 2
 "$MP" -X heapsize=$HEAP "$RIG/t_run.py" $SECS 2>&1 | grep -v "clock not set"
+echo "== 6. the demo site draws the same dots as the real program"
+if command -v node >/dev/null && node -e "require('playwright')" 2>/dev/null; then node "$RIG/t_demo.js"; else echo "skipped (needs node with playwright)"; fi
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_a.png" 1_ 2_ 3_ 4_ 5_ 6_ 7_ 8_ 9_ 10_
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_b.png" 11_ 12_ 13_ 14_ 15_ 16_ 17_ 18_
+python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_c.png" 19_ 20_ 21_ 22_ 23_ 24_

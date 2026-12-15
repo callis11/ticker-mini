@@ -9,7 +9,26 @@ before it is called working, and this file updated after every change.
   "Let's branch this off as new idea", then picked "Its own GitHub repo"; he created the empty repository and
   the `mini/` folder of `callis11/bar-ticker` was moved here with its history (`git subtree split`). bar-ticker
   keeps only a pointer, `mini/MOVED.md`. **Mini changes go here, never into bar-ticker.**
-- **v1.0 is written and tested on a desk computer only. Nothing has run on a real board.** The board had not
+- **v1.1 and a demo site (Dec 15, about 11:40 am).** Andrew, about the demo: "Thought add logos and stuff also
+  change what stays on top vs bottom". Read the way his bar ticker does it (top row / bottom row). New settings,
+  on the phone page under "Top and bottom": `bot` = what the bottom line shows (`scores`, `weather`, `clock`,
+  `off`); `bot_all` = keep that line on every screen, not only under games (weather and trivia then use a
+  shorter layout; the clock too); `hold` = stay on my team's game while it is live. A game of one of "my teams"
+  is never repeated on the bottom line. With weather on the bottom of every screen, Mix stops giving weather a
+  turn on top. Defaults keep the look he approved (scores under games only, taking turns).
+- **Demo site: `demo/index.html`**, meant for <https://callis11.github.io/ticker-mini/> (the root `index.html`
+  forwards there; `.nojekyll` makes GitHub Pages serve the files as they are). It redraws the screens in the
+  browser from a JavaScript copy of `board/tk_screens.py` with Pimoroni's real font tables, loads the real
+  `board/page.html` into a frame and answers its requests from a pretend board, and reads the real
+  `board/trivia.txt`. Sample games that move on by themselves; "My team scores" button. **The JavaScript screens
+  are a second copy: change `tk_screens.py` and `demo/index.html` together.** `test/t_demo.js` (stage 6 of
+  `run.sh`) opens the demo and compares nine scenes with the real program's frames dot for dot; all nine match.
+  Logos in the demo are asked for from ESPN in the visitor's browser, with the same address the board uses, so
+  the demo is also the first real check of that address: from this workspace ESPN cannot be reached, so
+  **whether logos actually appear is unknown until Andrew looks.** No logo files are in the repository.
+- **GitHub Pages has to be switched on for the demo address to work** (Settings > Pages > Deploy from a
+  branch > main, folder / (root)). See the end of this section for whether that has happened.
+- **Still tested on a desk computer only. Nothing has run on a real board.** The board had not
   arrived as of Dec 14 (Micro Center said 5 to 7 business days).
 - Layout since Dec 15: `board/` holds exactly the 11 files that go on the board; `test/` is the desk-computer
   test rig; `README.md` is the guide.
@@ -46,6 +65,8 @@ before it is called working, and this file updated after every change.
 | `page.html`, `setup.html` | The phone pages (no outside files) |
 | `trivia.txt` | `CATEGORY|question|answer` per line, made from bar-ticker's `trivia.json` (355 lines). Regenerate if trivia.json changes |
 | `panel_test.py` | Standalone panel check; A = next colour order, BOOT = other panel chip; saves into `config.json` |
+
+Outside `board/`: `demo/index.html` (the demo site, see above), `index.html` (forwards to it), `test/` (the rig).
 
 ## Where data comes from
 - League scores: `site.api.espn.com/apis/site/v2/sports/<sport>/<league>/scoreboard` (college = ESPN's default
