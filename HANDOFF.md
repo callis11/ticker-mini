@@ -37,6 +37,15 @@ before it is called working, and this file updated after every change.
   connection refuses that setting) and the address did not answer; Andrew was asked to do it. Once it is on,
   open the demo and check that team logos appear; if they do not, the logo address needs another look before
   the first board is loaded.
+- **v1.2 (Dec 17, 2026, late evening): safety for gifting, and moving house.** Andrew asked "Is this safe do we have
+  to worry about hacking" and then for the password changes. Setup Wi-Fi now WPA2 with an 8-digit key made once per
+  ticker (`cfg["ap_key"]`) and shown only on its screen; the setup page asks for a 4-digit PIN (`cfg["pin"]`);
+  every phone-page request except the page itself needs header `X-Pin` (wrong PIN: 1 s delay, 10 misses lock it 5
+  minutes); BOOT shows address + PIN; Restart asks first. Andrew: if it moves to a house without its Wi-Fi, it
+  should go back to the setup Wi-Fi with a screen saying so: it shows **NO WI-FI FOUND** (red) plus the
+  Ticker-Setup name and key, keeps teams/settings, and retries the old Wi-Fi every 5 minutes only when nobody
+  has used the setup page for 3 minutes. Tests: `t_setup.py`, `t_pin.py`, `t_move.py` (stages 4-4c). Not yet
+  tried on the real board.
 - **Real board, Dec 17, 2026: the panel test passed.** Andrew's photo of `board/panel_test.py` running on his two
   Waveshare P2 64x64 panels shows the full outline on both panels, RED/GREEN/BLUE in the right colours (default
   RGB order, generic panel setting), LEFT/RIGHT on the correct panels and the moving dot. The board had been in

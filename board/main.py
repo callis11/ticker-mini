@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, exists
 
-VERSION = "1.1"
+VERSION = "1.2"
 CFG = "config.json"
 AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -23,7 +23,7 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            "mode": "mix", "bright": 60, "logos": True, "alerts": True, "teams": [],
            "bot": "scores", "bot_all": False, "hold": False,
            "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
-           "order": "RGB", "panel": "generic"}
+           "order": "RGB", "panel": "generic", "pin": "", "ap_key": ""}
 
 
 def load_cfg():
@@ -69,6 +69,7 @@ class App:
         self.ip = None
         self.setup = False
         self.ap_pw = ""
+        self.lost = False
         self.nets = []
         self.msg = [("TICKER MINI", GOLD, False), ("STARTING", GREY, False)]
         self.link_until = 0
@@ -186,7 +187,11 @@ class App:
         if not ssid:
             return False
         self.cfg["ssid"] = ssid
+        pin = str(d.get("pin", "")).strip()
+        if len(pin) != 4 or not pin.isdigit():
+            return False
         self.cfg["pw"] = str(d.get("pw", ""))[:64]
+        self.cfg["pin"] = pin
         place = str(d.get("place", "")).strip()[:40]
         if place:
             self.apply({"place": place})
@@ -356,19 +361,19 @@ class App:
             b = g.button(1) or g.button(2)
             if a and not btn[0]:                       # button A on the board: next mode
                 self.apply({"mode": MODES[(MODES.index(self.cfg["mode"]) + 1) % len(MODES)]})
-            if b and not btn[1]:                       # the other buttons: show the phone address
+            if b and not btn[1]:                       # the other buttons: show the phone address and PIN
                 self.link_until = time.ticks_add(now, 15000)
             btn[0] = a
             btn[1] = b
             wait = 30
             if self.setup:
-                scr.setup(g, AP_NAME, self.ip or "192.168.4.1", self.ap_pw)
+                scr.setup(g, AP_NAME, self.ip or "192.168.4.1", self.ap_pw, self.lost)
                 wait = 250
             elif self.msg:
                 scr.message(g, self.msg)
                 wait = 250
             elif self.ip and time.ticks_diff(self.link_until, now) > 0:
-                scr.link(g, self.ip)
+                scr.link(g, self.ip, self.cfg.get("pin", ""))
                 wait = 250
             elif self.asleep():
                 g.clear()
@@ -414,8 +419,15 @@ class App:
     async def setup_mode(self, retry):
         """No Wi-Fi yet (or it would not join): the ticker makes its own network with a setup page."""
         self.nets = tk_net.wifi_scan()
-        self.ip, self.ap_pw = tk_net.ap_start(AP_NAME)
+        if len(self.cfg.get("ap_key") or "") < 8:
+            # a password for the setup Wi-Fi, made once per ticker and shown only on its own screen
+            import random
+            self.cfg["ap_key"] = "".join(str(random.randint(0, 9)) for _ in range(8))
+            save_cfg(self.cfg)
+        self.ap_pw = self.cfg["ap_key"]
+        self.ip = tk_net.ap_start(AP_NAME, self.ap_pw)
         self.setup = True
+        self.lost = retry           # there was a saved Wi-Fi, it just isn't here
         self.msg = None
         await asyncio.start_server(self.web.handle, "0.0.0.0", self.port)
         asyncio.create_task(tk_net.captive_dns(self.ip))
@@ -423,7 +435,9 @@ class App:
         while True:
             await asyncio.sleep(5)
             t += 5
-            if retry and t >= 300:      # the router may just have been slow to start: try again
+            # The saved Wi-Fi would not join. Maybe its router was just slow to start after a power cut,
+            # so every 5 minutes try it again, but never while someone is using the setup page.
+            if retry and t >= 300 and time.time() - self.web.last > 180:
                 reset()
 
     async def data(self):

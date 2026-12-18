@@ -23,6 +23,8 @@ echo "== 2. every screen";                    "$MP" "$RIG/t_screens.py"
 echo "== 2b. top and bottom choices";       rm -f config.json; "$MP" "$RIG/t_plan.py"
 echo "== 3. panel test file";                 rm -f config.json; "$MP" "$RIG/t_panel.py" || true
 echo "== 4. first-time Wi-Fi setup";          rm -f config.json; "$MP" "$RIG/t_setup.py"
+echo "== 4b. phone-page PIN";                  rm -f config.json; "$MP" "$RIG/t_pin.py"
+echo "== 4c. moved to a house without its Wi-Fi"; rm -f config.json; "$MP" "$RIG/t_move.py" | head -3
 echo "== 5. the whole program for ${SECS:=140} seconds against a stand-in ESPN (small memory: ${HEAP:=400k})"
 rm -rf logos teams; mkdir -p logos
 echo '{"ssid": "HomeWiFi", "pw": "secret-pw", "place": "49282", "mode": "mix", "teams": [["NFL","8","DET","Lions","0076b6","bbbbbb"],["CBB","127","MSU","Michigan St","18453b","ffffff"]]}' > config.json

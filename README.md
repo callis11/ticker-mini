@@ -78,13 +78,16 @@ What works is saved; the real program uses it by itself. Press the red **Stop** 
 
 Unplug and plug back in. The program starts by itself and the screen says **WI-FI SETUP**.
 
-1. On a phone, join the Wi-Fi called **Ticker-Setup**.
+1. On a phone, join the Wi-Fi called **Ticker-Setup**. Its password is on the ticker's screen (8 digits, made
+   for this ticker only).
 2. A setup page should pop up. If it does not, open a browser and go to **192.168.4.1**.
-3. Pick the home Wi-Fi, type its password, add a ZIP code for weather, press **Save and connect**.
+3. Pick the home Wi-Fi, type its password, add a ZIP code for weather, pick a **4-digit PIN** for the phone
+   page, press **Save and connect**.
 4. Put the phone back on the home Wi-Fi.
 
 The ticker restarts, joins the Wi-Fi and shows a short address (numbers like 192.168.1.50) for 12 seconds.
-Open that address on the phone. That page is the remote control; add it to the home screen.
+Open that address on the phone and enter the PIN. That page is the remote control; add it to the home screen.
+Forgot the PIN? Press **BOOT** on the back of the ticker: the screen shows the address and the PIN.
 
 If it comes back to WI-FI SETUP, the name or password was wrong. Do the steps again.
 
@@ -107,10 +110,27 @@ If it comes back to WI-FI SETUP, the name or password was wrong. Do the steps ag
 
 Buttons on the board itself: **A** steps through the four modes, **BOOT** shows the phone address for 15 seconds.
 
+## Moving it to another house
+
+Plug it in at the new place. It tries the Wi-Fi it knows for about a minute, then the screen says
+**NO WI-FI FOUND** with the Ticker-Setup Wi-Fi and its password. Do step 5 again with the new Wi-Fi.
+Teams and other settings are kept. Every 5 minutes it tries the old Wi-Fi again (in case that router was just
+slow to start), but never while someone is using the setup page.
+
+## Safety
+
+- The setup Wi-Fi is locked with a password that only the ticker's own screen shows.
+- The phone page needs the PIN. After 10 wrong tries it locks for 5 minutes. "Change Wi-Fi" and "Restart" ask
+  first.
+- Nothing can reach it from the internet; it only fetches scores and weather.
+- The home Wi-Fi password is stored on the board itself, so anyone who takes the ticker and plugs it into a
+  computer could read it (as with most smart gadgets). A guest Wi-Fi network avoids that.
+
 ## Giving one as a gift
 
 Do steps 1 to 4 yourself. Leave step 5 for your friend: all they need is a phone and their Wi-Fi password.
-Worth writing on a card: *"Plug it in. Join the Wi-Fi called Ticker-Setup on your phone and follow the page."*
+Worth writing on a card: *"Plug it in. On your phone, join the Wi-Fi called Ticker-Setup with the password on the
+screen, and follow the page."*
 
 ## If something is off
 

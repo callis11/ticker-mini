@@ -19,7 +19,10 @@ async def phone():
     a = await req("GET / HTTP/1.1\r\nHost: x\r\n\r\n"); print("setup page ->", a.split("\r\n")[0], "Set up your ticker" in a)
     a = await req("GET /scan HTTP/1.1\r\nHost: x\r\n\r\n"); print("wifi list ->", a.split("\r\n\r\n")[1])
     a = await req("GET /s HTTP/1.1\r\nHost: x\r\n\r\n"); print("settings page while in setup ->", a.split("\r\n")[0])
-    body = json.dumps({"ssid": "Home WiFi", "pw": "p@ss word", "place": "49282"})
+    print("setup Wi-Fi password made and shown on screen:", len(app.ap_pw) == 8 and app.ap_pw.isdigit())
+    bad = json.dumps({"ssid": "Home WiFi", "pw": "p@ss word", "place": "49282", "pin": "12a"})
+    a = await req("POST /wifi HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n%s" % (len(bad), bad)); print("save with a bad PIN ->", a.split("\r\n\r\n")[1])
+    body = json.dumps({"ssid": "Home WiFi", "pw": "p@ss word", "place": "49282", "pin": "4821"})
     a = await req("POST /wifi HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n%s" % (len(body), body)); print("save ->", a.split("\r\n\r\n")[1])
     await asyncio.sleep(3)
 async def go():
@@ -33,4 +36,5 @@ try:
 except SystemExit:
     pass
 c = json.load(open("config.json"))
-print("restart asked for:", len(machine.resets) >= 1, "| saved:", c["ssid"], "/", c["pw"], "/", c["place"])
+print("restart asked for:", len(machine.resets) >= 1, "| saved:", c["ssid"], "/", c["pw"], "/", c["place"], "/ PIN", c["pin"], "/ setup key kept:", c["ap_key"] == app.ap_pw)
+assert c["pin"] == "4821" and c["ssid"] == "Home WiFi"

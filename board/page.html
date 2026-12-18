@@ -13,6 +13,9 @@ input[type=text],select{background:#1c1e24;border:2px solid #2c2f38;border-radiu
 input[type=range]{width:100%;height:36px}.note{color:#a9adb8;font-size:15px;margin:6px 0}.sw{width:26px;height:26px}
 .list{max-height:330px;overflow:auto;border-radius:14px}.dot{width:14px;height:14px;border-radius:50%;flex:none}
 </style></head><body><main>
+<div id="pinbox" hidden><h1>Enter the ticker's PIN</h1><p class="note">It's the 4-digit PIN picked during setup. Forgot it? Press the BOOT button on the back of the ticker: the screen shows it.</p>
+<div style="display:flex;gap:8px"><input type="text" id="pinin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digits"><button class="btn" id="pingo">OK</button></div><p class="note" id="pinmsg"></p></div>
+<div id="main" hidden>
 <h1>Ticker <small id="ver" class="note"></small></h1>
 <div class="grid" id="modes"></div>
 <h2>Brightness</h2><input type="range" id="br" min="5" max="100" step="5">
@@ -39,13 +42,18 @@ input[type=range]{width:100%;height:36px}.note{color:#a9adb8;font-size:15px;marg
 <select id="order"></select>
 <p style="margin-top:12px"><button class="btn q" data-a="restart">Restart</button> <button class="btn q" data-a="forget">Change Wi-Fi</button></p>
 <p class="note" id="msg"></p>
+</div>
 </main><script>
 var S=null,LG={NFL:'NFL',NBA:'NBA',NHL:'NHL',MLB:'MLB',CFB:'College football',CBB:'College basketball'};
 var M=[['mix','\u{1F500}','Mix'],['sports','\u{1F3C8}','Sports'],['weather','⛅','Weather'],['trivia','❓','Trivia']];
 function $(i){return document.getElementById(i)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function msg(t){$('msg').textContent=t}
-function send(o){return fetch('/set',{method:'POST',body:JSON.stringify(o)}).then(function(r){return r.json()}).then(function(j){S=j;draw()}).catch(function(){msg('Could not reach the ticker. Is your phone on the same Wi-Fi?')})}
+var PIN='';try{PIN=localStorage.getItem('tickerPin')||''}catch(e){}
+function api(u,o){o=o||{};o.headers={'X-Pin':PIN};return fetch(u,o).then(function(r){if(r.status==403){return r.text().then(function(t){askPin(t=='LOCKED'?'Too many wrong tries. Wait 5 minutes, then try again.':(PIN?'That PIN is not right.':''));throw 'pin'})}return r})}
+function askPin(why){$('main').hidden=true;$('pinbox').hidden=false;$('pinmsg').textContent=why||'';$('pinin').focus()}
+$('pingo').onclick=function(){PIN=$('pinin').value.trim();try{localStorage.setItem('tickerPin',PIN)}catch(e){}$('pinbox').hidden=true;load()};
+function send(o){return api('/set',{method:'POST',body:JSON.stringify(o)}).then(function(r){return r.json()}).then(function(j){S=j;draw()}).catch(function(e){if(e!='pin')msg('Could not reach the ticker. Is your phone on the same Wi-Fi?')})}
 function hr(h){return (h%12||12)+(h<12?' AM':' PM')}
 function draw(){
  $('ver').textContent='v'+S.v;
@@ -69,10 +77,11 @@ $('s0').onchange=$('s1').onchange=function(){send({sleep:[+$('s0').value,+$('s1'
 $('order').onchange=function(){send({order:this.value}).then(function(){msg('Saved. Press Restart to see it.')})};
 Array.prototype.forEach.call(document.querySelectorAll('[data-a]'),function(b){b.onclick=function(){var a=b.getAttribute('data-a');
  if(a=='forget'&&!confirm('Forget this Wi-Fi? The ticker will restart in setup mode.'))return;
- fetch('/do',{method:'POST',body:JSON.stringify({a:a})}).then(function(){msg(a=='restart'||a=='forget'?'Restarting…':'Look at the ticker.')})}});
+ if(a=='restart'&&!confirm('Restart the ticker?'))return;
+ api('/do',{method:'POST',body:JSON.stringify({a:a})}).then(function(){msg(a=='restart'||a=='forget'?'Restarting…':'Look at the ticker.')})}});
 $('add').onclick=function(){$('pick').hidden=false;var l=$('lgs');l.innerHTML='';S.all.forEach(function(g){var b=el('button','chip',LG[g]);b.onclick=function(){list(g)};l.appendChild(b)})};
 function list(g){$('tl').innerHTML='';$('find').hidden=true;$('pmsg').textContent='Getting the '+LG[g]+' teams…';
- fetch('/teams?lg='+g).then(function(r){return r.text()}).then(function(t){
+ api('/teams?lg='+g).then(function(r){return r.text()}).then(function(t){
   if(t=='WAIT'){$('pmsg').textContent='Getting the '+LG[g]+' teams from ESPN. First time only — colleges can take a minute or two…';setTimeout(function(){if(!$('pick').hidden)list(g)},4000);return}
   var rows=t.split('\n').filter(function(x){return x}).map(function(x){return x.split('|')});
   $('pmsg').textContent=rows.length+' teams';var f=$('find');f.hidden=rows.length<40;f.value='';
@@ -80,6 +89,6 @@ function list(g){$('tl').innerHTML='';$('find').hidden=true;$('pmsg').textConten
    var r=el('button','row');r.style.width='100%';r.style.border='0';r.style.textAlign='left';var d=el('span','dot');d.style.background='#'+(x[2]||'888');r.appendChild(d);r.appendChild(el('b','',x[5]));
    r.onclick=function(){$('pick').hidden=true;send({teams:S.teams.concat([[g,x[0],x[1],x[4],x[2],x[3]]])})};box.appendChild(r)})}
   f.oninput=show;show()}).catch(function(){$('pmsg').textContent='Could not reach the ticker.'})}
-function load(){fetch('/s').then(function(r){return r.json()}).then(function(j){S=j;draw()}).catch(function(){msg('Could not reach the ticker. Is your phone on the same Wi-Fi?')})}
+function load(){api('/s').then(function(r){return r.json()}).then(function(j){S=j;$('main').hidden=false;draw()}).catch(function(e){if(e!='pin')msg('Could not reach the ticker. Is your phone on the same Wi-Fi?')})}
 load();
 </script></body></html>

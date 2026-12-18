@@ -160,19 +160,15 @@ def wifi_scan():
     return sorted(best, key=lambda k: -best[k])[:12]
 
 
-def ap_start(name):
-    """Start the ticker's own little Wi-Fi network for first-time setup. Returns (address, password or "")."""
+def ap_start(name, pw):
+    """Start the ticker's own little Wi-Fi network for first-time setup, locked with a password (WPA2) that
+    only the ticker's own screen shows. Returns its address."""
     if network is None:
-        return "127.0.0.1", ""
+        return "127.0.0.1"
     ap = network.WLAN(network.AP_IF)
-    pw = ""
-    try:
-        ap.config(essid=name, security=0)      # open network, like most gadgets' setup mode
-    except Exception:
-        pw = "ticker123"                       # this firmware insists on a password: show it on the screen
-        ap.config(essid=name, password=pw)
+    ap.config(essid=name, password=pw)
     ap.active(True)
-    return ap.ifconfig()[0], pw
+    return ap.ifconfig()[0]
 
 
 async def captive_dns(ip):

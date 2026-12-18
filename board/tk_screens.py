@@ -276,13 +276,15 @@ def message(g, lines):
         y += 9 if small else 11
 
 
-def setup(g, name, ip, pw=""):
-    message(g, [("WI-FI SETUP", GOLD, False), ("PHONE: JOIN THIS WI-FI", GREY, False), (name, WHITE, False),
+def setup(g, name, ip, pw="", lost=False):
+    """First-time setup, or lost=True when the saved Wi-Fi can't be found (the ticker moved house)."""
+    message(g, [("NO WI-FI FOUND" if lost else "WI-FI SETUP", RED if lost else GOLD, False),
+                ("PHONE: JOIN THIS WI-FI", GREY, False), (name, WHITE, False),
                 ("PASSWORD " + pw if pw else "THEN OPEN", GREY, False), (ip, WHITE, False)])
 
 
-def link(g, ip):
-    """How to reach the control page: the address, plus a code to scan when the board can draw one."""
+def link(g, ip, pin=""):
+    """How to reach the control page: the address and PIN, plus a code to scan when the board can draw one."""
     g.clear()
     url = "http://" + ip
     drew = False
@@ -303,12 +305,14 @@ def link(g, ip):
     except Exception:
         pass
     if drew:
-        g.text("PHONE", 3, 6, GOLD)
-        g.text("CONTROL", 3, 16, GOLD)
-        g.text("SCAN OR OPEN", 3, 30, GREY)
+        g.text("PHONE", 3, 2, GOLD)
+        g.text("CONTROL", 3, 11, GOLD)
+        g.text("SCAN OR OPEN", 3, 23, GREY)
         cut = ip.find(".", ip.find(".") + 1) + 1
-        g.text(ip[:cut], 3, 42, WHITE)
-        g.text(ip[cut:], 3, 52, WHITE)
+        g.text(ip[:cut], 3, 33, WHITE)
+        g.text(ip[cut:], 3, 42, WHITE)
+        if pin:
+            g.text("PIN " + pin, 3, 54, GOLD)
     else:
         message(g, [("PHONE CONTROL", GOLD, False), ("ON YOUR PHONE OPEN", GREY, False), (ip, WHITE, False),
-                    ("(SAME WI-FI AS TICKER)", GREY, False)])
+                    ("PIN " + pin if pin else "(SAME WI-FI AS TICKER)", GOLD if pin else GREY, False)])

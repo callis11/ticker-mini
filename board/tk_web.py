@@ -1,6 +1,7 @@
 # Ticker Mini - the little web page the ticker serves to your phone (same Wi-Fi only).
 import asyncio
 import json
+import time
 import tk_net
 from tk_gfx import exists
 
@@ -16,6 +17,9 @@ def _args(q):
 class Web:
     def __init__(self, app):
         self.app = app
+        self.misses = 0
+        self.locked = 0
+        self.last = 0           # when the last phone request came in (setup mode waits while someone is using it)
 
     async def _head(self, w, code, ctype, extra=""):
         w.write(("HTTP/1.1 %s\r\nContent-Type: %s\r\nCache-Control: no-store\r\nConnection: close\r\n%s\r\n"
@@ -47,14 +51,19 @@ class Web:
             if len(parts) < 2:
                 return
             method = parts[0]
+            self.last = time.time()
             path, _, query = parts[1].partition("?")
             length = 0
+            pin = ""
             while True:
                 h = await asyncio.wait_for(r.readline(), 8)
                 if not h or h == b"\r\n":
                     break
-                if h.lower().startswith(b"content-length:"):
+                low = h.lower()
+                if low.startswith(b"content-length:"):
                     length = int(h.split(b":")[1])
+                elif low.startswith(b"x-pin:"):
+                    pin = h.split(b":", 1)[1].strip().decode()[:8]
             body = b""
             if 0 < length <= 4096:
                 body = await asyncio.wait_for(r.readexactly(length), 8)
@@ -64,6 +73,22 @@ class Web:
                     data = json.loads(body)
                 except ValueError:
                     data = {}
+            need = app.cfg.get("pin") and not app.setup and path not in ("/", "/index.html")
+            if need and time.time() < self.locked:
+                await self._text(w, "LOCKED", "text/plain", "403 Forbidden")
+                return
+            if need and pin != app.cfg["pin"]:
+                # wrong or missing PIN: slow down, and lock for 5 minutes after 10 misses in a row
+                if pin:
+                    self.misses += 1
+                    if self.misses >= 10:
+                        self.locked = time.time() + 300
+                        self.misses = 0
+                    await asyncio.sleep(1)
+                await self._text(w, "PIN", "text/plain", "403 Forbidden")
+                return
+            if need:
+                self.misses = 0
             if app.setup:
                 await self._setup(w, method, path, data)
             elif path == "/" or path == "/index.html":
