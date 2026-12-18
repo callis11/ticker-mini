@@ -11,6 +11,8 @@ before it is called working, and this file updated after every change.
   (14 px smooth, the answer font) then `b12`/`b11`/`b10` (FreeType's hinted crisp letters thickened by one dot);
   plain font only for the 3 longest questions. `f9.fnt` dropped. Answer screen says ANSWER where the category was.
   Scores: each centred in its half of the middle column with a grey dash between. Timer bar is 1 dot (y 63 / 52).
+  Andrew saw it on the panel: "I like it". Compared Barlow Condensed (narrow, bigger long questions, softer
+  edges) against it; his call: "just keep it". Stay on DejaVu Sans Bold.
 - **v1.11 (Dec 18, 2026, after midnight): big logos, betting line and channel, last games, bar-ticker trivia font.**
   Andrew: "bigger if you can. Do we have last night and last week games and for favorite give spread over/under
   and time and channel" and "I like the bar ticker font for trivia, can it be the same for mini".
