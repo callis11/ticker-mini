@@ -5,6 +5,10 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.19 (Dec 18, 2026, ~11:50 AM): logos retry.** Andrew's photo: DET vs WSH final, DET drawn as the solid
+  team-colour stand-in square (no logo file). `fetch_one_logo` used to try each team once per power-on; a download
+  that never reached ESPN (tk_net.get -> -1, usually ENOMEM) now retries every 2 min, up to 6 times
+  (`self.logo_fails`). A real "no such picture" answer still moves on to the next source as before.
 - **v1.18 (Dec 18, 2026, ~10 AM): update check retries.** The board updated itself to 1.16 over Wi-Fi (first real
   Wi-Fi update worked), but a 9:28 AM "Check for an update now" said "could not reach GitHub" with no reason.
   `tk_update.check` now tries the manifest and signature 3 times, 10 s apart, and if all fail adds the last

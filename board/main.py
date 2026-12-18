@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "1.18"
+VERSION = "1.19"
 CFG = "config.json"
 AP_NAME = "ScoreBox-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -107,6 +107,7 @@ class App:
         self.gen = 0                # goes up each time fresh scores arrive
         self.pend = []              # fresh scores waiting out the TV delay
         self.logo_tried = set()
+        self.logo_fails = {}        # team picture -> times the download itself failed (Wi-Fi or memory), retried
         self.dirty = 0
         self.port = 80
         self.web = tk_web.Web(self)
@@ -899,10 +900,14 @@ class App:
                 if s.logo:
                     tries.append(s.logo)
                 tries.append("%s/500/%s.png" % (d, key))
+                net_fail = False
                 for src in tries:
                     with open("logo.part", "wb") as f:
                         st = await tk_net.get("a.espncdn.com", "/combiner/i?img=/i/teamlogos/%s&h=32&w=32" % src,
                                               f.write, tk_data.TLS, timeout=20)
+                    if st == -1:
+                        net_fail = True             # never reached ESPN (busy memory or Wi-Fi), not "no such picture"
+                        break
                     ok = False
                     if st == 200:
                         with open("logo.part", "rb") as f:
@@ -925,6 +930,13 @@ class App:
                     os.remove("logo.part")
                 except OSError:
                     pass
+                if net_fail:
+                    # a download that never got through is not the team's fault: try it again in 2 minutes, up to 6 times
+                    n = self.logo_fails.get(path, 0) + 1
+                    self.logo_fails[path] = n
+                    if n < 6:
+                        self.logo_tried.discard(path)
+                        self.due["logo"] = time.time() + 120
                 return
 
     async def run(self):
