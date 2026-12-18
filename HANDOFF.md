@@ -5,6 +5,18 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.2 (Dec 18, 2026, ~6 PM): looks after itself.** Andrew asked what can be done about the memory (it cannot
+  be added to: the Interstate 75 W's RP2350A has 520 KB and no extra RAM chip) and said yes to a self-restart.
+  `App.watchdog()` runs after every data pass, straight after gc.collect(): restarts (`self_heal`, writes
+  heal.txt = count|time|why, shows ONE MOMENT / RESTARTING) when free memory has been under 40 KB for 5 passes
+  and 3 minutes; or 6 downloads in a row failed with OSError 12 (`tk_net.oom`, any answer resets it); or 4
+  weather-warning checks in a row had no room (`nws_oom`, about an hour); or nothing has answered for 45
+  minutes (`tk_net.last_ok`). Never in the first 10 minutes, never before a new version is confirmed, not
+  within 2 hours of the last one (30 minutes for the memory case). Status line now shows memory measured right
+  after a tidy-up (`self.mem`; the old figure included rubbish not yet cleared, which is why it once read 35 KB)
+  and "Restarted itself N times; last: when, why". Also: uptime now comes from `App.uptime()` (ticks), not the
+  clock, which jumps years when first set and made "running for 2 minutes" true at once. Desk test: stage 2h
+  (test/t_heal.py). On the real board 2.1 had 114 to 176 KB free with all six leagues on a busy Friday evening.
 - **v2.1 (Dec 18, 2026, ~4:40 PM): memory diet, after 2.0 ran on the real board.** 2.0 installed through the
   board's own updater (run from Thonny's prompt with `asyncio.new_event_loop()` first: an interrupted app leaves
   its tasks and tk_net's lock behind, and a check started without that hangs). On the board 2.0 showed: no

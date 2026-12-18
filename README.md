@@ -166,6 +166,15 @@ Do steps 1 to 4 yourself. Leave step 5 for your friend: all they need is a phone
 Worth writing on a card: *"Plug it in. On your phone, join the Wi-Fi called ScoreBoxTicker-Setup with the password on the
 screen, and follow the page."*
 
+## It looks after itself
+
+Nobody should have to unplug a gift to fix it. If the board's small memory is nearly full for three minutes, or
+downloads keep failing for want of memory, or nothing has downloaded for 45 minutes, the ticker restarts itself:
+about 30 seconds, same Wi-Fi, every setting kept. It cannot do this over and over (not in its first 10 minutes,
+and normally not within 2 hours of the last time). **Settings > Status** on the phone page says how many times
+it has done it and why; a healthy ticker says none. With "Update itself overnight" on it also restarts once
+between 3 and 5 AM to check for a new version, which clears its memory every day.
+
 ## If something is off
 
 | Trouble | Try |

@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "2.1"
+VERSION = "2.2"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -79,6 +79,8 @@ class App:
         self.upd_day = None         # the day the overnight check last ran
         self.upd_state = ""
         self.started = time.time()
+        self.up = 0                 # how long it has been running, in ms (the clock itself jumps when it is first set)
+        self.up_t = time.ticks_ms()
         self.confirmed = False
         self.wx = None              # the first town's weather (also used for the time zone)
         self.wxs = {}               # every town's weather, by what was typed for it
@@ -106,6 +108,11 @@ class App:
         self.fails = 0
         self.gen = 0                # goes up each time fresh scores arrive
         self.pend = []              # fresh scores waiting out the TV delay
+        self.heal = self.heal_info()    # (how many times it has restarted itself, when, why): see watchdog
+        self.low = 0                    # passes in a row with little memory left
+        self.low_t = 0                  # how long it had been running when memory was last fine
+        self.nws_oom = 0                # weather-warning checks in a row that had no room for a secure connection
+        self.mem = gc.mem_free()        # memory free, measured just after a tidy-up (what the Status line shows)
         self.logo_tried = set()
         self.logo_fails = {}        # team picture -> times the download itself failed (Wi-Fi or memory), retried
         self.dirty = 0
@@ -142,9 +149,10 @@ class App:
                 "cats_off": c["cats_off"], "sleep": c["sleep"], "order": c["order"], "ip": self.ip,
                 "busy": list(self.lists), "night": c["night"], "note": c["note"], "note_until": c["note_until"],
                 "upsets": c["upsets"], "wxwarn": c["wxwarn"], "auto_update": c["auto_update"],
-                "status": "Memory free %d KB. %d of %d teams' records loaded. %d logos saved. %s" % (
-                    gc.mem_free() // 1024, len(self.tstats), len(c["teams"]), self.logo_count(),
-                    ("Recent download problems: " + "; ".join(tk_net.errors)) if tk_net.errors else "No download problems."),
+                "status": "Memory free %d KB. %d of %d teams' records loaded. %d logos saved. %s%s" % (
+                    self.mem // 1024, len(self.tstats), len(c["teams"]), self.logo_count(),
+                    ("Recent download problems: " + "; ".join(tk_net.errors)) if tk_net.errors else "No download problems.",
+                    self.heal_text()),
                 "update": "Version " + VERSION + (". " + self.upd_state if self.upd_state else "")}
 
     def apply(self, d):
@@ -737,7 +745,75 @@ class App:
             except Exception as e:
                 print("data", repr(e)); import sys; sys.print_exception(e)
             gc.collect()
+            await self.watchdog()
             await asyncio.sleep_ms(1000)
+
+    # ------------------------------------------------------------ looking after itself
+    # These are gifts: nobody should ever have to unplug one to fix it. If the board gets into a state a restart
+    # would cure (memory nearly gone, or downloads failing for want of memory, or nothing downloaded for a long
+    # time) it restarts itself: about 30 seconds, and it comes back on the same Wi-Fi with every setting kept.
+    # Limits so it can never restart over and over: not in its first 10 minutes, not until a new version has
+    # proved itself, and (except for memory nearly gone, 30 minutes) not within 2 hours of the last time.
+    def uptime(self):
+        """Seconds since it started. (Not taken from the clock: that jumps years forward when it is first set.)"""
+        t = time.ticks_ms()
+        self.up += time.ticks_diff(t, self.up_t)
+        self.up_t = t
+        return self.up // 1000
+
+    def heal_info(self):
+        try:
+            with open("heal.txt") as f:
+                n, t, why = f.read().split("|")
+            return int(n), int(t), why
+        except (OSError, ValueError):
+            return 0, 0, ""
+
+    def heal_text(self):
+        n, t, why = self.heal
+        if not n:
+            return ""
+        when = ""
+        if t > 1700000000:
+            lt = time.gmtime(t + self.off)
+            when = " %s %s %d %s" % (tk_data.DAYS[lt[6]], scr.MONTHS[lt[1] - 1], lt[2], tk_data.clock_text(lt))
+        return " Restarted itself %d time%s; last:%s, %s." % (n, "" if n == 1 else "s", when, why)
+
+    async def self_heal(self, why):
+        print("restarting itself:", why)
+        try:
+            with open("heal.txt", "w") as f:
+                f.write("%d|%d|%s" % (self.heal[0] + 1, time.time(), why))
+        except OSError:
+            pass
+        save_cfg(self.cfg)
+        self.msg = [("ONE MOMENT", GOLD, False), ("RESTARTING", GREY, False)]
+        self.msg_until = 0
+        await asyncio.sleep(2)
+        reset()
+
+    async def watchdog(self):
+        now = time.time()
+        up = self.uptime()
+        self.mem = free = gc.mem_free()             # called straight after a tidy-up, so this is what is really free
+        if free >= 40000:
+            self.low = 0
+            self.low_t = up
+        else:
+            self.low += 1
+        if up < 600 or not self.confirmed:
+            return
+        last = self.heal[1]
+        since = now - last if (last and now > last) else 1 << 30
+        if self.low >= 5 and up - self.low_t > 180 and since > 1800:
+            await self.self_heal("memory nearly full")
+        elif since > 7200:
+            if tk_net.oom >= 6:
+                await self.self_heal("no room left for downloads")
+            elif self.nws_oom >= 4:
+                await self.self_heal("no room for the weather-warning check")
+            elif tk_net.last_ok and now - tk_net.last_ok > 2700:
+                await self.self_heal("nothing downloaded for 45 minutes")
 
     def _due(self, key, now):
         return now >= self.due.get(key, 0)
@@ -749,7 +825,7 @@ class App:
             self.dirty = 0
             save_cfg(c)
         # a new version that has run for two minutes is a keeper: drop the old files kept in case it failed
-        if not self.confirmed and now - self.started > 120:
+        if not self.confirmed and self.uptime() > 120:
             self.confirmed = True
             import tk_boot
             tk_boot.confirm()
@@ -762,7 +838,7 @@ class App:
         # itself runs right after a restart (see update_at_start), when nearly all the memory is free.
         t = scr.local(self)
         if self.confirmed and (self.upd_now or (c["auto_update"] and 3 <= t[3] < 5 and self.upd_day != t[0:3]
-                                                and now - self.started > 600)):
+                                                and self.uptime() > 600)):
             asked = self.upd_now
             self.upd_now = False
             self.upd_day = t[0:3]
@@ -875,6 +951,10 @@ class App:
         if c["wxwarn"] and p0 and p0[2] is not None and self._due("nws", now):
             w = await tk_data.fetch_warnings(p0[2], p0[3])
             self.due["nws"] = now + (600 if w is not None else 900)
+            if w is None and tk_net.errors and tk_net.errors[-1].startswith("weather") and "(12" in tk_net.errors[-1]:
+                self.nws_oom += 1               # no room for the secure connection this service needs
+            else:
+                self.nws_oom = 0
             if w is not None:
                 for x in w:
                     if x not in self.warn_seen:             # a new warning: straight onto the screen

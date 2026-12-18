@@ -12,6 +12,8 @@ _ctx = None
 _lock = asyncio.Lock()      # one download at a time: a secure connection needs a big slice of memory
 FORCE = None                # test rig only: (address, port) of a stand-in server
 errors = []                 # the last few downloads that failed, for the phone page's Status line
+oom = 0                     # downloads in a row that failed for lack of memory (any answer puts it back to 0)
+last_ok = 0                 # when a download last got an answer (the board's clock), 0 = not yet
 before = None               # set by the program: frees picture and font memory just before a secure connection
 
 
@@ -95,9 +97,12 @@ async def _get(host, path, tls, on_chunk, port, piece):
 async def get(host, path, on_chunk, tls=True, port=0, timeout=45, piece=1024):
     """Fetch a page and hand it to on_chunk(bytes) a piece at a time. Returns 200 when it worked,
     another number (or -1) when it did not. Never raises."""
+    global oom, last_ok
     async with _lock:
         try:
             st = await asyncio.wait_for(_get(host, path, tls, on_chunk, port, piece), timeout)
+            oom = 0                                    # the other end answered: the connection itself is fine
+            last_ok = time.time()
             if st != 200:
                 errors.append("%s answered %s" % (host.split(".")[-2], st))
                 del errors[:-4]
@@ -106,6 +111,8 @@ async def get(host, path, on_chunk, tls=True, port=0, timeout=45, piece=1024):
             print("fetch failed", host, repr(e))
             errors.append("%s %s" % (host.split(".")[-2], repr(e)[:28]))
             del errors[:-4]
+            if isinstance(e, MemoryError) or (isinstance(e, OSError) and e.args and e.args[0] == 12):
+                oom += 1                               # no room for the connection (main.py's watchdog counts these)
             return -1
 
 
