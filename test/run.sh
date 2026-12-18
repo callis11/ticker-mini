@@ -22,6 +22,7 @@ echo "== 1. page reader on a real ESPN page"; "$MP" "$RIG/t_walk.py"
 echo "== 2. every screen";                    "$MP" "$RIG/t_screens.py"
 echo "== 2b. top and bottom choices";       rm -f config.json; "$MP" "$RIG/t_plan.py"
 echo "== 3. panel test file";                 rm -f config.json; "$MP" "$RIG/t_panel.py" || true
+echo "== 2c. TV delay";                         rm -f config.json; "$MP" "$RIG/t_delay.py"
 echo "== 4. first-time Wi-Fi setup";          rm -f config.json; "$MP" "$RIG/t_setup.py"
 echo "== 4b. phone-page PIN";                  rm -f config.json; "$MP" "$RIG/t_pin.py"
 echo "== 4c. moved to a house without its Wi-Fi"; rm -f config.json; "$MP" "$RIG/t_move.py" | head -3
@@ -37,3 +38,4 @@ if command -v node >/dev/null && node -e "require('playwright')" 2>/dev/null; th
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_a.png" 1_ 2_ 3_ 4_ 5_ 6_ 7_ 8_ 9_ 10_
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_b.png" 11_ 12_ 13_ 14_ 15_ 16_ 17_ 18_
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_c.png" 19_ 20_ 21_ 22_ 23_ 24_
+python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_d.png" 25_ 26_ 27_ 28_ 29_ 30_

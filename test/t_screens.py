@@ -74,4 +74,14 @@ S.sports(g, app, live); S.bottom(g, app); snap('22_game_with_weather_below')
 app.cfg['bot']='clock'; S.build_strip(g, app); S.clock(g, app, '', True); S.bottom(g, app); snap('23_clock_with_clock_below')
 app.cfg['bot']='off'; S.build_strip(g, app); assert app.segs==[]
 app.cfg['logos']=False; S.sports(g, app, live, True); snap('24_game_no_bottom_line')
+# --- one live game on the whole screen, with the last play
+g.level=150
+S.game(g, app, live, 0); snap('27_game_whole_screen')
+print('live game read from ESPN:', live.down, '|', live.spot, '| ball', live.poss, '| play:', live.play)
+rz=mk('NFL','DET','17','GB','14','in','2:05 - 4th','0076b6','204e32'); rz.down='1st & Goal'; rz.spot='GB 3'; rz.rz=True; rz.poss='DET'
+rz.play='J.Goff pass short right to A.St. Brown to GB 3 for 21 yards (X.McKinney). Detroit challenged the pass completion ruling, and the play was Upheld.'
+S.game(g, app, rz, 0); snap('28_game_red_zone')
+S.game(g, app, rz, 3600); snap('29_game_long_play_page_2')
+nba=mk('NBA','DET','98','BOS','95','in','4:12 - 4th','c8102e','007a33'); nba.play='Cade Cunningham makes 26-foot three point jumper (Jalen Duren assists)'
+S.game(g, app, nba, 0); snap('30_game_basketball')
 print('done')

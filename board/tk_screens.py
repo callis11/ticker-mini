@@ -61,6 +61,37 @@ def sports(g, app, game, full=False):
     _row(g, app, game, h, 38 if full else 31, lh)
 
 
+def game(g, app, gm, elapsed):
+    """One live game on the whole screen: score, down and distance, and the last play."""
+    g.clear()
+    g.text(gm.lg, 2, 0, GOLD)
+    txt = gm.detail.upper().replace(" - ", " ") if gm.state != "post" else (gm.detail.upper() or "FINAL")
+    g.rtext(txt, W - 2, 0, GREEN if gm.state == "in" else GREY)
+    half = W // 2
+    for s, x0 in ((gm.a, 0), (gm.h, half)):
+        col = tk_data.team_rgb(s.color, s.alt)
+        g.rect(x0 + 2, 10, 3, 14, col)
+        g.text(s.abbr[:4], x0 + 7, 10, WHITE)
+        sc = s.score if gm.state != "pre" else ""
+        g.rtext(sc, x0 + half - 3, 10, WHITE, 2)
+        if gm.poss and gm.poss == s.id:                    # who has the ball
+            g.circle(x0 + 10, 21, 1, GOLD)
+    y = 27
+    if gm.down or gm.spot:
+        line = gm.down.upper() + ("  " + gm.spot.upper() if gm.spot else "")
+        g.ctext(line, y, RED if gm.rz else GOLD)
+        y += 10
+    g.rect(0, y - 2, W, 1, (40, 40, 40))
+    lines = g.lines((gm.play or "").upper(), 124)
+    room = (H - y) // 9
+    if lines:
+        pages = (len(lines) + room - 1) // room
+        p = (elapsed // 3500) % pages if pages > 1 else 0   # a long play turns its page every 3.5 s
+        for ln in lines[p * room:(p + 1) * room]:
+            g.text(ln, 2, y, WHITE)
+            y += 9
+
+
 def bottom(g, app):
     """The bottom line: other scores, the weather or the clock, whichever was picked on the phone page."""
     g.rect(0, 53, W, 11, (0, 0, 0))

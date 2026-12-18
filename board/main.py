@@ -14,14 +14,14 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, exists
 
-VERSION = "1.2"
+VERSION = "1.3"
 CFG = "config.json"
 AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
 BOTS = ("scores", "weather", "clock", "off")       # what the bottom line can show
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
            "mode": "mix", "bright": 60, "logos": True, "alerts": True, "teams": [],
-           "bot": "scores", "bot_all": False, "hold": False,
+           "bot": "scores", "bot_all": False, "hold": False, "delay": 0,
            "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
            "order": "RGB", "panel": "generic", "pin": "", "ap_key": ""}
 
@@ -80,6 +80,7 @@ class App:
         self.lists = set()
         self.fails = 0
         self.gen = 0                # goes up each time fresh scores arrive
+        self.pend = []              # fresh scores waiting out the TV delay
         self.logo_tried = set()
         self.dirty = 0
         self.port = 80
@@ -102,7 +103,7 @@ class App:
     def state(self):
         c = self.cfg
         return {"v": VERSION, "name": c["name"], "mode": c["mode"], "bright": c["bright"], "logos": c["logos"],
-                "alerts": c["alerts"], "bot": c["bot"], "bot_all": c["bot_all"], "hold": c["hold"], "place": c["place"], "town": c["town"], "teams": c["teams"],
+                "alerts": c["alerts"], "bot": c["bot"], "bot_all": c["bot_all"], "hold": c["hold"], "delay": c["delay"], "place": c["place"], "town": c["town"], "teams": c["teams"],
                 "leagues": c["leagues"], "all": list(tk_data.LEAGUE_ORDER), "cats": self.trivia.cats,
                 "cats_off": c["cats_off"], "sleep": c["sleep"], "order": c["order"], "ip": self.ip,
                 "busy": list(self.lists)}
@@ -121,6 +122,8 @@ class App:
                 if k in d:
                     c[k] = bool(d[k])
                     self.replan = True
+            if "delay" in d:
+                c["delay"] = max(0, min(120, int(d["delay"])))      # seconds to hold scores back for the TV
             if d.get("bot") in BOTS:
                 c["bot"] = d["bot"]
                 scr.build_strip(self.g, self)
@@ -313,7 +316,7 @@ class App:
             # "stay on my team's game while they play": nothing else takes a turn on top until it ends
             live = [gm for gm in self.featured()[0] if gm.state == "in"]
             if live:
-                return [("sports", gm, 7000) for gm in live]
+                return [("game", gm, 7000) for gm in live]
         if m in ("sports", "mix"):
             mine, rest = self.featured()
             if m == "sports":
@@ -392,7 +395,13 @@ class App:
                     el = 0
                 # is the bottom line showing under this screen?
                 low = self.cfg["bot"] != "off" and (kind == "sports" or self.cfg["bot_all"])
-                if kind == "sports":
+                if kind == "game":
+                    low = False
+                    if gen != self.gen:
+                        gen = self.gen
+                        data = self.find(data.id) or data
+                    scr.game(g, self, data, el)
+                elif kind == "sports":
                     if gen != self.gen:                # fresh scores came in: show the newest numbers
                         gen = self.gen
                         data = self.find(data.id) or data
@@ -508,16 +517,13 @@ class App:
             gap = 90
             if r:
                 gm = r[0]
-                self.team_games[key] = gm
-                self.gen += 1
+                self.later("t", key, gm)
                 gap = 600
                 if gm is not None and not on_board:
                     if gm.state == "in":
                         gap = 20
                     elif gm.state == "pre" and -600 < gm.when - now < 7200:
                         gap = 60
-                self.check_alerts()
-                self.replan_if_idle()
             self.due[key] = now + gap
             return
         # then one league's full score page per pass
@@ -532,14 +538,10 @@ class App:
             gap = 60
             if games is not None:
                 self.fails = 0
-                self.boards[best] = games
-                self.gen += 1
+                self.later("b", best, games)
                 live = any(gm.state == "in" for gm in games)
                 soon = any(gm.state == "pre" and -600 < gm.when - now < 3 * 3600 for gm in games)
                 gap = 30 if live else 120 if soon else 600 if games else 1800
-                self.check_alerts()
-                scr.build_strip(self.g, self)
-                self.replan_if_idle()
             else:
                 self.fails += 1
                 if self.fails >= 3:             # maybe the secure connection is the problem: try the other way
@@ -550,6 +552,41 @@ class App:
         if c["logos"] and self._due("logo", now):
             self.due["logo"] = now + 3
             await self.fetch_one_logo()
+
+    # ------------------------------------------------------------ TV delay
+    # Fresh scores wait here until they are as old as the TV delay, so the ticker never shows a score
+    # (or flashes TOUCHDOWN) before the TV does. With no delay they go straight through.
+    def later(self, kind, key, data):
+        self.pend.append((time.ticks_ms(), kind, key, data))
+        if len(self.pend) > 10:                 # never hold more than 10 pages (memory): show the oldest now
+            self.release(True)
+        self.release()
+
+    def release(self, one=False):
+        hold = self.cfg["delay"] * 1000
+        done = False
+        while self.pend and (one or time.ticks_diff(time.ticks_ms(), self.pend[0][0]) >= hold):
+            t, kind, key, data = self.pend.pop(0)
+            if kind == "b":
+                self.boards[key] = data
+            else:
+                self.team_games[key] = data
+            done = True
+            if one:
+                break
+        if done:
+            self.gen += 1
+            self.check_alerts()
+            scr.build_strip(self.g, self)
+            self.replan_if_idle()
+
+    async def releaser(self):
+        while True:
+            await asyncio.sleep_ms(500)
+            try:
+                self.release()
+            except Exception as e:
+                print("release", repr(e))
 
     def replan_if_idle(self):
         # when the screen was only showing the clock for lack of anything else, move on right away
@@ -591,6 +628,7 @@ class App:
 
     async def run(self):
         asyncio.create_task(self.render())
+        asyncio.create_task(self.releaser())
         try:
             await self.data()
         except Exception as e:

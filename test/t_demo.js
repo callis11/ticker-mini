@@ -31,6 +31,8 @@ const server = http.createServer((req, res) => {
     '19_weather_with_scores_below': [9, 53, () => { const D = MiniDemo; D.app.wx = { temp: 28, feels: 19, code: 73, days: [['MON', 73, 31, 22], ['TUE', 3, 35, 25], ['WED', 61, 41, 33], ['THU', 0, 38, 20], ['FRI', 95, 44, 30]] }; D.S.weather(D.app, true); }],
     '20_trivia_with_scores_below': [0, 53, () => { const D = MiniDemo; const q = D.demo.trivia.find(q => D.g.lines(q[1], 124).length === 4); D.S.trivia(D.app, q, 3000, 9000, false, true); }],
     '21_answer_with_scores_below': [0, 53, () => { const D = MiniDemo; const q = D.demo.trivia.find(q => D.g.lines(q[1], 124).length === 4); D.S.trivia(D.app, q, 0, 9000, true, true); }],
+    '28_game_red_zone': [0, 64, () => { const D = MiniDemo; D.S.game(D.app, D.game('NFL', 'x', 'in', D.side('DET', 'DET', '', 17, '0076b6', 'bbbbbb'), D.side('GB', 'GB', '', 14, '204e32', 'bbbbbb'), { detail: '2:05 - 4th', down: '1st & Goal', spot: 'GB 3', rz: true, poss: 'DET', play: 'J.Goff pass short right to A.St. Brown to GB 3 for 21 yards (X.McKinney). Detroit challenged the pass completion ruling, and the play was Upheld.' }), 0); }],
+    '30_game_basketball': [0, 64, () => { const D = MiniDemo; D.S.game(D.app, D.game('NBA', 'y', 'in', D.side('DET', 'DET', '', 98, 'c8102e', 'bbbbbb'), D.side('BOS', 'BOS', '', 95, '007a33', 'bbbbbb'), { detail: '4:12 - 4th', play: 'Cade Cunningham makes 26-foot three point jumper (Jalen Duren assists)' }), 0); }],
   };
   let bad = 0;
   for (const [name, [y0, y1, fn]] of Object.entries(scenes)) {

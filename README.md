@@ -100,8 +100,11 @@ If it comes back to WI-FI SETUP, the name or password was wrong. Do the steps ag
 - **Flash when my team scores** and **Show team logos** switches.
 - **Other scores to show**: which leagues slide along the bottom and fill in between your teams.
 - **Top and bottom**: what the line along the bottom shows (other scores, weather, the clock, or nothing),
-  whether that line stays on every screen or only under games, and whether the top stays on your team's game
-  for as long as they are playing. A game that is on top is never repeated on the bottom.
+  whether that line stays on every screen or only under games, and whether your team's game takes the whole
+  screen while they play. That view shows the score, who has the ball, down and distance (red in the red
+  zone) and each play as it happens. A game that is on top is never repeated on the bottom.
+- **TV delay**: hold scores and score alerts back 0 to 120 seconds so the ticker never beats the TV. Streaming
+  apps often run 30 to 60 seconds behind; cable a few seconds.
 - **Weather for**: ZIP code or "Town, State".
 - **Trivia topics**: tap one to switch it off. (LIONS, PISTONS, MSU, TIGERS, RED WINGS and MICHIGAN are in there;
   a friend who follows other teams may want those off.)

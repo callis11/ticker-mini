@@ -14,14 +14,14 @@ def mk(lg, gid, a, aid, h, hid, state, asc="7", hsc="3"):
 app.boards = {"NFL": [mk("NFL", "g1", "GB", "9", "DET", "8", "in"), mk("NFL", "g2", "CHI", "3", "MIN", "16", "in"), mk("NFL", "g3", "DAL", "6", "PHI", "21", "post")],
               "NBA": [mk("NBA", "g4", "DET", "8", "BOS", "2", "in")]}
 WX = {"temp": 28, "feels": 19, "code": 73, "days": [("MON", 73, 31, 22), ("TUE", 3, 35, 25)], "off": 0}
-kinds = lambda plan: [(k, d.id if k == "sports" else None) for k, d, ms in plan]
+kinds = lambda plan: [(k, d.id if k in ("sports", "game") else None) for k, d, ms in plan]
 app.apply({"teams": [["NFL", "8", "DET", "Lions", "0076b6", "bbbbbb"]], "place": "49282", "mode": "mix"})
 app.cfg["town"] = "Somerset"; app.wx = WX        # (changing the place clears the old weather, so put it back)
 p = kinds(app.build_plan()); print("mix, taking turns:", p)
 assert p[0] == ("sports", "g1") and ("weather", None) in p and ("trivia", None) in p
 segs = [x[0] for x in app.segs]; print("bottom, scores:", segs)
 assert not any(x.startswith("GB 7  DET") for x in segs) and any(x.startswith("CHI") for x in segs) and any(x.startswith("DET 7  BOS") for x in segs)
-app.apply({"hold": True}); p = kinds(app.build_plan()); print("mix, stay on my team:", p); assert p == [("sports", "g1")]
+app.apply({"hold": True}); p = kinds(app.build_plan()); print("mix, my team live on the whole screen:", p); assert p == [("game", "g1")]
 app.boards["NFL"][0].state = "post"; p = kinds(app.build_plan()); print("...after their game ends:", p[:2], "..."); assert len(p) > 1
 app.boards["NFL"][0].state = "in"; app.apply({"mode": "weather"}); assert kinds(app.build_plan()) == [("weather", None)], "weather-only mode is left alone"
 app.apply({"mode": "mix", "hold": False, "bot": "weather", "bot_all": True}); p = kinds(app.build_plan())

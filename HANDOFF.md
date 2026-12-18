@@ -37,6 +37,15 @@ before it is called working, and this file updated after every change.
   connection refuses that setting) and the address did not answer; Andrew was asked to do it. Once it is on,
   open the demo and check that team logos appear; if they do not, the logo address needs another look before
   the first board is loaded.
+- **v1.3 (Dec 17, 2026, about 11:30 pm): TV delay, and plays on the whole screen.** Andrew: "Add tv delay and plays
+  for on game on whole screen". `cfg["delay"]` 0-120 s (phone page slider "TV delay"): fresh score pages wait in
+  `App.pend` and `App.release()` moves them into `boards`/`team_games` once they are that old, so scores, the
+  bottom line and alerts all line up with the TV (the bar ticker only delays alerts). At most 10 pages are held
+  (memory). The "Stay on my team's game" switch now shows `scr.game`: the live game on the whole screen with
+  score, ball, down and distance (red in the red zone) and the last play (`situation.lastPlay.text`, pages every
+  3.5 s when long). Plays come only from league score pages, not from a team's own page (so an unranked college
+  team's game shows no plays). Tests: `t_delay.py`; screens 27-30; demo check now 11 scenes. Demo site has the
+  game view; its delay slider is stored but the sample games ignore it.
 - **v1.2 (Dec 17, 2026, late evening): safety for gifting, and moving house.** Andrew asked "Is this safe do we have
   to worry about hacking" and then for the password changes. Setup Wi-Fi now WPA2 with an 8-digit key made once per
   ticker (`cfg["ap_key"]`) and shown only on its screen; the setup page asks for a 4-digit PIN (`cfg["pin"]`);

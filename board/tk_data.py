@@ -47,6 +47,11 @@ class Game:
         self.a = None           # away side
         self.h = None           # home side
         self.mine = False
+        self.play = ""          # the play that just happened ("K.Williams up the middle for 5 yards")
+        self.down = ""          # "2nd & 5"
+        self.spot = ""          # "SF 42"
+        self.rz = False         # inside the red zone
+        self.poss = ""          # team id with the ball
 
     def side(self, tid):
         if self.a and self.a.id == tid:
@@ -104,6 +109,16 @@ class _Sink:
         s = self.s
         if t == "state":
             g.state = v
+        elif t == "play":
+            g.play = " ".join(v.split())[:240]
+        elif t == "down":
+            g.down = v
+        elif t == "spot":
+            g.spot = v
+        elif t == "rz":
+            g.rz = v == "true"
+        elif t == "poss":
+            g.poss = v
         elif t == "detail":
             g.detail = v
         elif t == "id":
@@ -147,7 +162,8 @@ def _paths(ev):
     cp = cm + "/competitors"
     ty = {"state": "state", "shortDetail": "detail"}
     branch = {"", ev, ev + "/status", ev + "/status/type", cm, cm + "/status", cm + "/status/type",
-              cp, cp + "/team", cp + "/records", cp + "/record", cp + "/curatedRank", cp + "/score"}
+              cp, cp + "/team", cp + "/records", cp + "/record", cp + "/curatedRank", cp + "/score",
+              cm + "/situation", cm + "/situation/lastPlay"}
     leaf = {ev: {"id": "id", "date": "date"},
             ev + "/status/type": ty, cm + "/status/type": ty,
             cp: {"homeAway": "home", "score": "score"},
@@ -156,7 +172,10 @@ def _paths(ev):
                            "color": "color", "alternateColor": "alt", "logo": "logo"},
             cp + "/records": {"summary": "rec"},
             cp + "/record": {"summary": "rec", "displayValue": "rec"},
-            cp + "/curatedRank": {"current": "rank"}}
+            cp + "/curatedRank": {"current": "rank"},
+            cm + "/situation": {"shortDownDistanceText": "down", "possessionText": "spot", "isRedZone": "rz",
+                                "possession": "poss"},
+            cm + "/situation/lastPlay": {"text": "play"}}
     mark = {ev: "E", cm: "M", cp: "C"}
     return branch, leaf, mark
 
