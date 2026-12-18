@@ -304,9 +304,9 @@ function apply(d){var c=app.cfg;
 function action(a){
  if(a==='alert'){var t=app.cfg.teams[0]||['NFL','0','TEAM','YOUR TEAM','ffb81c',''];app.alerts.push([(t[0]==='NFL'||t[0]==='CFB')?'TOUCHDOWN':'SCORE',t[3].toUpperCase(),'TEST ALERT',teamRgb(t[4],t[5])])}
  else if(a==='link')app.linkUntil=app.ms+15000;
- else if(a==='restart'){app.msg=[['SCOREBOX',GOLD],['STARTING',GREY]];app.msgUntil=app.ms+2500}
- else if(a==='reset'){app.cfg=JSON.parse(demo.factory);app.replan=true;S.buildStrip(app);app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['ScoreBox-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000}
- else if(a==='forget'){app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['ScoreBox-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000;app.cfg.welcomed=false}
+ else if(a==='restart'){app.msg=[['SCOREBOXTICKER',GOLD],['STARTING',GREY]];app.msgUntil=app.ms+2500}
+ else if(a==='reset'){app.cfg=JSON.parse(demo.factory);app.replan=true;S.buildStrip(app);app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['ScoreBoxTicker-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000}
+ else if(a==='forget'){app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['ScoreBoxTicker-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000;app.cfg.welcomed=false}
  else return false;return true}
 function reply(x){return Promise.resolve({ok:true,json:function(){return Promise.resolve(JSON.parse(JSON.stringify(x)))},text:function(){return Promise.resolve(String(x))}})}
 window.MiniBoard={handle:function(url,opts){var path=String(url),body={};try{if(opts&&opts.body)body=JSON.parse(opts.body)}catch(e){}

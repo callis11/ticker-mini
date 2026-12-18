@@ -83,7 +83,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <input type="text" id="pinin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digits"><button class="btn" id="pingo">OK</button><p class="note" id="pinmsg"></p></div></div>
 <div class="panes">
 <section id="p_home">
-<h1>ScoreBox <small id="ver" class="note"></small></h1>
+<h1>ScoreBoxTicker <small id="ver" class="note"></small></h1>
 <div class="card" id="setup"><h2>Finish setting up</h2><div id="todos"></div></div>
 <h2 style="margin-top:6px">What to show</h2>
 <div class="grid" id="modes"></div><p class="note" id="mhelp"></p>
@@ -137,7 +137,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <h2>Wi-Fi</h2>
 <button class="btn q" data-a="forget" style="width:100%">Move to a new Wi-Fi</button>
 <p class="note">Keeps your teams, towns and settings. The ticker forgets this network and restarts in setup mode so you can join another one from your phone.</p>
-<label class="row"><b>Lock the setup Wi-Fi with a code<small>On: joining ScoreBox-Setup needs the code shown on the ticker. Off: anyone nearby can join it while the ticker is in setup.</small></b><input class="sw" type="checkbox" id="setup_lock"></label>
+<label class="row"><b>Lock the setup Wi-Fi with a code<small>On: joining ScoreBoxTicker-Setup needs the code shown on the ticker. Off: anyone nearby can join it while the ticker is in setup.</small></b><input class="sw" type="checkbox" id="setup_lock"></label>
 <h2>Start over</h2>
 <button class="btn r" data-a="reset" style="width:100%">Erase everything</button>
 <p class="note">For giving the ticker to someone else. Forgets the Wi-Fi and puts every setting back the way it came.</p>
@@ -146,7 +146,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 </section>
 </div>
 <div id="welcome" hidden><div class="wbox" role="dialog" aria-labelledby="wt">
-<h2 id="wt">👋 Welcome to your ScoreBox</h2>
+<h2 id="wt">👋 Welcome to your ScoreBoxTicker</h2>
 <p>It's on your Wi-Fi and getting scores and weather ready. It keeps showing this page's address until you tap OK.</p>
 <p class="note">Tip: bookmark this page or add it to your Home Screen. Lost it? Press the B button on the ticker and the address shows again.</p>
 <button class="btn" id="wok">OK, start the ticker</button></div></div>
@@ -404,9 +404,9 @@ function apply(d){var c=app.cfg;
 function action(a){
  if(a==='alert'){var t=app.cfg.teams[0]||['NFL','0','TEAM','YOUR TEAM','ffb81c',''];app.alerts.push([(t[0]==='NFL'||t[0]==='CFB')?'TOUCHDOWN':'SCORE',t[3].toUpperCase(),'TEST ALERT',teamRgb(t[4],t[5])])}
  else if(a==='link')app.linkUntil=app.ms+15000;
- else if(a==='restart'){app.msg=[['SCOREBOX',GOLD],['STARTING',GREY]];app.msgUntil=app.ms+2500}
- else if(a==='reset'){app.cfg=JSON.parse(demo.factory);app.replan=true;S.buildStrip(app);app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['ScoreBox-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000}
- else if(a==='forget'){app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['ScoreBox-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000;app.cfg.welcomed=false}
+ else if(a==='restart'){app.msg=[['SCOREBOXTICKER',GOLD],['STARTING',GREY]];app.msgUntil=app.ms+2500}
+ else if(a==='reset'){app.cfg=JSON.parse(demo.factory);app.replan=true;S.buildStrip(app);app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['ScoreBoxTicker-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000}
+ else if(a==='forget'){app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['ScoreBoxTicker-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000;app.cfg.welcomed=false}
  else return false;return true}
 function reply(x){return Promise.resolve({ok:true,json:function(){return Promise.resolve(JSON.parse(JSON.stringify(x)))},text:function(){return Promise.resolve(String(x))}})}
 window.MiniBoard={handle:function(url,opts){var path=String(url),body={};try{if(opts&&opts.body)body=JSON.parse(opts.body)}catch(e){}

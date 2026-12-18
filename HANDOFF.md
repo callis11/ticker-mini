@@ -5,6 +5,9 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.21 (Dec 18, 2026, ~2:45 PM): renamed ScoreBoxTicker everywhere** (Andrew: "Should be ScoreBoxTicker",
+  chose Everywhere): start-up screen SCOREBOXTICKER, phone page and icon title, setup Wi-Fi ScoreBoxTicker-Setup,
+  README, demo. Andrew is not sure about the trivia font (b12/b11/b10 crisp-thick, f14 big) -- to revisit.
 - **v1.20 (Dec 18, 2026, ~2:45 PM): update shows progress; trivia header.** Andrew tapped "Check for an update now"
   and saw nothing happen. The phone page now polls /s every 4 s and shows Checking / Downloading / restarting, then
   reloads; the ticker shows CHECKING FOR AN UPDATE, UPDATING TO VERSION x, then UP TO DATE or NO UPDATE + reason.
