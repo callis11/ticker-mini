@@ -19,18 +19,18 @@ app.apply({"teams": [["NFL", "8", "DET", "Lions", "0076b6", "bbbbbb"]], "place":
 app.cfg["town"] = "Somerset"; app.wx = WX        # (changing the place clears the old weather, so put it back)
 p = kinds(app.build_plan()); print("mix, taking turns:", p)
 assert p[0] == ("sports", "g1") and ("weather", None) in p and ("trivia", None) in p
-segs = [x[0] for x in app.segs]; print("bottom, scores:", segs)
+segs = main.scr.strip_text(app); print("bottom, scores:", segs)
 line = " ".join(segs); assert "GB 7 DET" not in line and "CHI 7" in line and "DET 7 BOS" in line
 app.apply({"hold": True}); p = kinds(app.build_plan()); print("mix, my team live on the whole screen:", p); assert p == [("game", "g1")]
 app.boards["NFL"][0].state = "post"; p = kinds(app.build_plan()); print("...after their game ends:", p[:2], "..."); assert len(p) > 1
 app.boards["NFL"][0].state = "in"; app.apply({"mode": "weather"}); assert kinds(app.build_plan()) == [("weather", None)], "weather-only mode is left alone"
 app.apply({"mode": "mix", "hold": False, "bot": "weather", "bot_all": True}); p = kinds(app.build_plan())
-print("weather on the bottom of every screen:", [x[0] for x in app.segs][:3], "| top:", sorted(set(k for k, _ in p)))
+print("weather on the bottom of every screen:", main.scr.strip_text(app)[:3], "| top:", sorted(set(k for k, _ in p)))
 assert app.segs and app.segs[0][0] == "SOMERSET" and app.segs[1][2] is None and app.segs[2][0] == "NOW 28  FEELS 19"
 assert not any(k == "weather" for k, _ in p)
 app.apply({"bot_all": False}); assert any(k == "weather" for k, _ in kinds(app.build_plan()))
 app.apply({"bot": "clock"}); assert app.segs == []
 app.apply({"bot": "bogus", "bot_all": 1, "hold": "yes"}); assert app.cfg["bot"] == "clock" and app.cfg["bot_all"] is True and app.cfg["hold"] is True
 st = app.state(); assert st["bot"] == "clock" and st["bot_all"] is True and st["hold"] is True
-app.apply({"bot": "scores", "leagues": ["NBA"]}); segs = [x[0] for x in app.segs]; assert segs and segs[0] == "NBA" and not any(x.startswith("CHI") for x in segs)
+app.apply({"bot": "scores", "leagues": ["NBA"]}); segs = main.scr.strip_text(app); assert segs and segs[0] == "NBA" and not any(x.startswith("CHI") for x in segs)
 print("top and bottom choices: all checks passed")

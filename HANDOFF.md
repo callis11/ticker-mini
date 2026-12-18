@@ -5,6 +5,21 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.1 (Dec 18, 2026, ~4:40 PM): memory diet, after 2.0 ran on the real board.** 2.0 installed through the
+  board's own updater (run from Thonny's prompt with `asyncio.new_event_loop()` first: an interrupted app leaves
+  its tasks and tk_net's lock behind, and a check started without that hangs). On the board 2.0 showed: no
+  download problems, 5 of 5 team records (was 1 of 5), logos arriving steadily, and "Check for an update now"
+  from the page -> restart -> "up to date (checked 3:45 PM)": the start-up check reaches GitHub.
+  BUT 40 minutes in, on a busy Friday: "Memory free 35 KB", weather warnings failing with OSError 12, and two
+  saved logos (CIN, ALA) drawn as squares. Cause: each game held costs about 1.5 KB (3.2 KB on the desk build)
+  and a busy day held 80+; and `Gfx.logo` gave up on a logo for the whole session after ANY error.
+  Fixes: (1) a league page keeps only games that can be shown (live, starting within 30 h, or over within
+  30 h; needs the clock set) and at most 16 (colleges 12) -- "my" teams' games still come from their own pages;
+  (2) Game/Side defaults live on the class, the date string, team name, usual logo path and (for other teams)
+  the last play are not kept; (3) the bottom line holds each game itself (`(game, width, 1)`) instead of five
+  word pieces per game, drawn by `scr.strip_parts`; `scr.strip_text(app)` gives the words for tests;
+  (4) `Gfx.logo`: MemoryError = try again next frame; any other failure = look again after 30 s
+  (`no_logo` is now a dict of times); (5) logo fetch also tries `500/scoreboard/<team>.png`.
 - **v2.0 (Dec 18, 2026, afternoon): the full review Andrew asked for** ("complete review ... make this clean ...
   only got a couple days left ... needs to be absolutely perfect", they are gifts he cannot troubleshoot).
   WHAT WAS WRONG (found on his real board over USB and by reading the code):

@@ -190,6 +190,29 @@ def mini(g, kind, x, y):
             g.rect(x + dx, y + dy, 1, 1, GOLD)
 
 
+def strip_parts(app, gm, now):
+    """One game on the bottom line, as pieces of (text, colour, gap after): each team's name in its own colour."""
+    ca = tk_data.team_rgb(gm.a.color, gm.a.alt)
+    ch = tk_data.team_rgb(gm.h.color, gm.h.alt)
+    if gm.state == "pre":
+        return ((gm.a.abbr, ca, 4), ("AT", GREY, 4), (gm.h.abbr, ch, 5),
+                (tk_data.when_text(gm.when, app.off, now), GREY, 14))
+    c = WHITE if gm.state == "in" else (190, 190, 190)
+    return ((gm.a.abbr, ca, 4), (gm.a.score, c, 8), (gm.h.abbr, ch, 4), (gm.h.score, c, 7),
+            ("F", GREY, 14) if gm.state == "post" else (gm.detail.upper().replace(" - ", " "), GREEN, 14))
+
+
+def strip_text(app):
+    """The bottom line as plain words (for the desk tests)."""
+    out = []
+    for x, w, c in app.segs:
+        if c == 1:
+            out.extend(p[0] for p in strip_parts(app, x, time.time()))
+        else:
+            out.append(x)
+    return out
+
+
 def bottom(g, app):
     """The bottom line, in bold: other scores, the weather or the clock, whichever was picked on the phone page."""
     g.rect(0, 53, W, 11, (0, 0, 0))
@@ -201,10 +224,17 @@ def bottom(g, app):
         return
     total = app.seg_w
     x = W - (app.scroll % (total + W))
+    now = 0
     for txt, w, c in segs:
         if x + w > 0 and x < W:
             if c is None:
                 mini(g, txt, x, 55)                 # a little weather picture
+            elif c == 1:                            # a game: drawn from the game itself (see build_strip)
+                now = now or time.time()
+                px = x
+                for t, col, gap in strip_parts(app, txt, now):
+                    g.ftext(t, px, 55, col)
+                    px += g.fwidth(t) + gap
             else:
                 g.ftext(txt, x, 55, c)
         x += w
@@ -214,7 +244,9 @@ def bottom(g, app):
 
 def build_strip(g, app):
     """Work out the bottom line once, whenever new scores or weather arrive.
-    Each piece is (text, width, colour); a piece with no colour is a little weather picture of that kind."""
+    Each piece is (what, width, colour). Colour None = a little weather picture of that kind. Colour 1 = a whole
+    game: the piece holds the game itself, not copies of its words, because a busy night has 60 games and the
+    board's memory is small."""
     segs = []
     total = 0
     now = time.time()
@@ -257,22 +289,12 @@ def build_strip(g, app):
             if first:
                 total += add(lg, GOLD, 8)
                 first = False
-            ca = tk_data.team_rgb(gm.a.color, gm.a.alt)          # each team's name in its own colour
-            ch = tk_data.team_rgb(gm.h.color, gm.h.alt)
-            if gm.state == "pre":
-                total += add(gm.a.abbr, ca, 4)
-                total += add("AT", GREY, 4)
-                total += add(gm.h.abbr, ch, 5)
-                total += add(tk_data.when_text(gm.when, app.off, now), GREY, 14)
-            else:
-                c = WHITE if gm.state == "in" else (190, 190, 190)
-                total += add(gm.a.abbr, ca, 4)
-                total += add(gm.a.score, c, 8)
-                total += add(gm.h.abbr, ch, 4)
-                total += add(gm.h.score, c, 7)
-                total += add("F" if gm.state == "post" else gm.detail.upper().replace(" - ", " "),
-                             GREY if gm.state == "post" else GREEN, 14)
-            if len(segs) > 150:
+            w = 0
+            for t, c, gap in strip_parts(app, gm, now):
+                w += g.fwidth(t) + gap
+            segs.append((gm, w, 1))
+            total += w
+            if len(segs) > 90:
                 break
     app.segs = segs
     app.seg_w = total

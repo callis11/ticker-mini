@@ -20,8 +20,8 @@ for name in ('nfl_sample.json',):
         for s,k in ((g.a,'away'),(g.h,'home')):
             e=exp[k]
             assert s.abbr==e['team']['abbreviation'] and s.score==e['score'] and s.id==e['team']['id'], (name,piece)
-            assert s.color==e['team']['color'] and s.alt==e['team']['alternateColor'] and s.name==e['team']['shortDisplayName']
+            assert s.color==e['team']['color'] and s.alt==e['team']['alternateColor'] and s.name==''          # (names are no longer kept: memory)
             assert s.rec==e['records'][0]['summary'] and s.rank==e['curatedRank']['current']
-        assert g.id==ev['id'] and g.date==ev['date'] and g.state==c['status']['type']['state'] and g.detail==c['status']['type']['shortDetail'], (g.id,g.date,g.state,g.detail)
+        assert g.id==ev['id'] and g.date=='' and g.when==tk_data.parse_iso(ev['date']) and g.state==c['status']['type']['state'] and g.detail==c['status']['type']['shortDetail'], (g.id,g.date,g.state,g.detail)
         assert len(out)==1
     print(name,'ok:',g.a.abbr,g.a.score,'@',g.h.abbr,g.h.score,g.state,g.detail,g.a.rec,g.when)

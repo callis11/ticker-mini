@@ -24,39 +24,41 @@ TLS = False         # ESPN and the weather service answer on a plain connection,
 
 
 class Side:
-    def __init__(self):
-        self.id = ""
-        self.abbr = ""
-        self.name = ""
-        self.score = ""
-        self.color = ""
-        self.alt = ""
-        self.rec = ""
-        self.rank = 99
-        self.home = False
-        self.logo = ""          # where ESPN keeps this team's picture
+    # Values every team starts with live here on the class, not on each team: a busy night holds over a hundred
+    # teams in the board's small memory, and each team only stores what ESPN actually gave it.
+    id = ""
+    abbr = ""
+    name = ""
+    score = ""
+    color = ""
+    alt = ""
+    rec = ""
+    rank = 99
+    home = False
+    logo = ""               # where ESPN keeps this team's picture, when it is not the usual place
 
 
 class Game:
+    id = ""
+    date = ""
+    when = 0                # start time, seconds (UTC), 0 if unknown
+    state = "pre"           # pre / in / post
+    detail = ""
+    a = None                # away side
+    h = None                # home side
+    mine = False
+    play = ""               # the play that just happened ("K.Williams up the middle for 5 yards")
+    down = ""               # "2nd & 5"
+    spot = ""               # "SF 42"
+    rz = False              # inside the red zone
+    poss = ""               # team id with the ball
+    odds = ""               # betting line from ESPN, e.g. "DET -3.5" (upcoming games only)
+    ou = ""                 # over/under, e.g. "47.5"
+    tv = ""                 # channel, e.g. "FOX"
+    tvn = False
+
     def __init__(self, lg):
         self.lg = lg
-        self.id = ""
-        self.date = ""
-        self.when = 0           # start time, seconds (UTC), 0 if unknown
-        self.state = "pre"      # pre / in / post
-        self.detail = ""
-        self.a = None           # away side
-        self.h = None           # home side
-        self.mine = False
-        self.play = ""          # the play that just happened ("K.Williams up the middle for 5 yards")
-        self.down = ""          # "2nd & 5"
-        self.spot = ""          # "SF 42"
-        self.rz = False         # inside the red zone
-        self.poss = ""          # team id with the ball
-        self.odds = ""          # betting line from ESPN, e.g. "DET -3.5" (upcoming games only)
-        self.ou = ""            # over/under, e.g. "47.5"
-        self.tv = ""            # channel, e.g. "FOX"
-        self.tvn = False
 
     def side(self, tid):
         if self.a and self.a.id == tid:
@@ -69,10 +71,12 @@ class Game:
 class _Sink:
     """Collects games out of a score page as the reader walks through it."""
 
-    def __init__(self, lg, out, limit=24):
+    def __init__(self, lg, out, limit=20, now=0, mine=()):
         self.lg = lg
         self.out = out
         self.limit = limit
+        self.now = now          # the time, for leaving out games too far off to be shown (0 = keep them all)
+        self.mine = mine        # ids of "my" teams in this league: only their games keep the last play
         self.g = None
         self.s = None
         self.ncomp = 0
@@ -110,10 +114,21 @@ class _Sink:
         elif t == "E":
             if g is not None and g.a is not None and g.h is not None:
                 g.when = parse_iso(g.date)
+                if g.date:
+                    del g.date                      # not needed again: every game kept costs memory
+                if g.play and g.a.id not in self.mine and g.h.id not in self.mine:
+                    del g.play
                 self.keep(g)
             self.g = None
 
     def keep(self, g):
+        # A league's page lists the whole week. Games more than 30 hours away, or over for more than 30, are
+        # never shown from here ("my" teams' games come from their own pages), so they are not kept:
+        # each game held takes about 1.5 KB of the board's small memory.
+        if self.now > 1700000000 and g.when and g.state != "in":
+            d = g.when - self.now
+            if (g.state == "pre" and d > 108000) or (g.state == "post" and d < -108000):
+                return
         if len(self.out) < self.limit:
             self.out.append(g)
 
@@ -134,7 +149,7 @@ class _Sink:
             return
         s = self.s
         if t == "state":
-            g.state = v
+            g.state = "in" if v == "in" else "post" if v == "post" else "pre"
         elif t == "play":
             g.play = " ".join(v.split())[:240]
         elif t == "down":
@@ -173,14 +188,15 @@ class _Sink:
             elif t == "abbr":
                 s.abbr = v
             elif t == "name":
-                s.name = v
+                pass                                 # (not shown anywhere: not kept)
             elif t == "color":
                 s.color = v
             elif t == "alt":
                 s.alt = v
             elif t == "logo":
                 i = v.find("/i/teamlogos/")
-                if i >= 0:
+                # only worth keeping when it is not where the logo fetch looks anyway (.../<team>.png)
+                if i >= 0 and not v.endswith("/%s.png" % (s.id if LOGO_DIR.get(self.lg) == "ncaa" else s.abbr.lower())):
                     s.logo = v[i + 13:]
             elif t == "rec":
                 if not s.rec:
@@ -230,10 +246,11 @@ _T[1]["/team"] = {"id": "mid", "abbreviation": "mabbr", "color": "mcolor", "alte
 _T[1]["/team/record/items"] = {"summary": "mrec"}
 
 
-async def fetch_board(lg):
-    """Every game on a league's score page. Returns a list of Game, or None if it could not be read."""
+async def fetch_board(lg, mine=()):
+    """The games on a league's score page that could be shown. Returns a list of Game, or None if it could not
+    be read. mine = ids of "my" teams in this league."""
     out = []
-    w = Walker(_B[0], _B[1], _B[2], _Sink(lg, out))
+    w = Walker(_B[0], _B[1], _B[2], _Sink(lg, out, 12 if LOGO_DIR[lg] == "ncaa" else 16, time.time(), mine))
     st = await tk_net.get(ESPN, BASE + LEAGUES[lg] + "/scoreboard", w.feed, TLS)
     return out if st == 200 else None
 
@@ -242,7 +259,7 @@ async def fetch_team(lg, tid):
     """One team's current or next game (works for any team, ranked or not).
     Returns (game or None, facts about the team) or None if it could not be read."""
     out = []
-    sink = _Sink(lg, out, 1)
+    sink = _Sink(lg, out, 1, 0, (tid,))
     w = Walker(_T[0], _T[1], _T[2], sink)
     st = await tk_net.get(ESPN, BASE + LEAGUES[lg] + "/teams/" + tid, w.feed, TLS)
     if st != 200:

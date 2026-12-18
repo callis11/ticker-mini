@@ -1,5 +1,7 @@
 # Ticker Mini - drawing on the LED panels (two 64x64 panels side by side = 128 x 64 dots).
+import gc
 import os
+import time
 import micropython
 from interstate75 import Interstate75, DISPLAY_INTERSTATE75_128X64
 
@@ -49,7 +51,7 @@ class Gfx:
         self.small = False
         self.d.set_font("bitmap8")
         self.lgs = {}              # logos already read from flash
-        self.no_logo = set()
+        self.no_logo = {}          # logo that would not draw -> when that was (looked at again after 30 seconds)
         self.fonts = {}
 
     def pen(self, c):
@@ -119,8 +121,11 @@ class Gfx:
 
     def logo(self, path, x, y):
         """Draw a small team picture saved on the board (logos/xxx.lg). False if there isn't one."""
-        if path in self.no_logo:
-            return False
+        t = self.no_logo.get(path)
+        if t is not None:
+            if time.ticks_diff(time.ticks_ms(), t) < 30000:
+                return False
+            del self.no_logo[path]        # worth another look: nothing that goes wrong here should be for good
         try:
             data = self.lgs.get(path)
             if data is None:
@@ -137,8 +142,12 @@ class Gfx:
             import tk_logo
             tk_logo.blit(self.fb, data, x, y, W, H)
             return True
+        except MemoryError:
+            self.lgs = {}                 # no room this instant: show the stand-in for now and try again next time
+            gc.collect()
+            return False
         except Exception:
-            self.no_logo.add(path)
+            self.no_logo[path] = time.ticks_ms()     # no such file yet, or not a logo: leave it for 30 seconds
             return False
 
     # ------------------------------------------------ the trivia fonts (same face as the bar ticker)

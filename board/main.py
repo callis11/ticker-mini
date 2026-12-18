@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "2.0"
+VERSION = "2.1"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -855,7 +855,7 @@ class App:
             if now >= d and (best is None or d < self.due.get("b" + best, 0)):
                 best = lg
         if best:
-            games = await tk_data.fetch_board(best)
+            games = await tk_data.fetch_board(best, [t[1] for t in c["teams"] if t[0] == best])
             gap = 60
             if games is not None:
                 self.fails = 0
@@ -993,6 +993,7 @@ class App:
                 if s.logo:
                     tries.append(s.logo)
                 tries.append("%s/500/%s.png" % (d, key))
+                tries.append("%s/500/scoreboard/%s.png" % (d, key))
                 net_fail = False
                 print("logo: getting", path)
                 for src in tries:
@@ -1020,7 +1021,7 @@ class App:
                             print("logo: could not read", src, repr(e))
                             done = False
                         if done:
-                            self.g.no_logo.discard(path)
+                            self.g.no_logo.pop(path, None)
                             os.remove("logo.part")
                             return True
                 try:

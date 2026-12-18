@@ -60,8 +60,8 @@ g.level=256; S.sports(g, app, live); S.bottom(g, app); snap('16_full_bright')
 # --- top and bottom choices
 g.level=150
 app.boards['NFL'][1].a.id='8'; app.cfg['teams']=[['NFL','8','DET','Lions','0076b6','bbbbbb']]
-S.build_strip(g, app); assert 'DET 31' not in ' '.join(x[0] for x in app.segs), 'my team must not repeat on the bottom'
-assert 'DET 102' in ' '.join(x[0] for x in app.segs), 'another league team with the same letters stays'
+S.build_strip(g, app); assert 'DET 31' not in ' '.join(S.strip_text(app)), 'my team must not repeat on the bottom'
+assert 'DET 102' in ' '.join(S.strip_text(app)), 'another league team with the same letters stays'
 app.cfg['teams']=[]; S.build_strip(g, app); app.scroll=150
 app.wx={'temp':28,'feels':19,'code':73,'days':[('MON',73,31,22),('TUE',3,35,25),('WED',61,41,33),('THU',0,38,20),('FRI',95,44,30)],'off':-18000}
 S.weather(g, app, True); S.bottom(g, app); snap('19_weather_with_scores_below')
@@ -81,7 +81,7 @@ S.trivia(g, app, first(53,'h12'), 3000, 9000, False); snap('34_trivia_b12')
 assert S.trivia_fits(g, short); print('longest question takes', longest[0], 'lines; fits above the bottom line:', S.trivia_fits(g, tuple(longest[1])))
 S.trivia(g, app, short, 3000, 9000, False, True); S.bottom(g, app); snap('20_trivia_with_scores_below')
 S.trivia(g, app, short, 0, 9000, True, True); S.bottom(g, app); snap('21_answer_with_scores_below')
-app.cfg['bot']='weather'; S.build_strip(g, app); app.scroll=140; print('weather line:', [x[0] for x in app.segs])
+app.cfg['bot']='weather'; S.build_strip(g, app); app.scroll=140; print('weather line:', S.strip_text(app))
 S.sports(g, app, live); S.bottom(g, app); snap('22_game_with_weather_below')
 app.cfg['bot']='clock'; S.build_strip(g, app); S.clock(g, app, '', True); S.bottom(g, app); snap('23_clock_with_clock_below')
 app.cfg['bot']='off'; S.build_strip(g, app); assert app.segs==[]
