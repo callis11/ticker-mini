@@ -20,7 +20,8 @@ AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
 BOTS = ("scores", "weather", "clock", "off")       # what the bottom line can show
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
-           "mode": "mix", "bright": 60, "logos": True, "alerts": True, "teams": [],
+           "mode": "mix", "bright": 60, "logos": True, "alerts": True,
+           "teams": [["CFB","127","MSU","Michigan St","18453b","ffffff"],["CBB","127","MSU","Michigan St","18453b","ffffff"],["NFL","8","DET","Lions","0076b6","bbbbbb"],["MLB","6","DET","Tigers","0c2340","fa4616"],["NBA","8","DET","Pistons","c8102e","1d42ba"]],  # Spartans (football and basketball), Lions, Tigers, Pistons; changeable on the phone page
            "bot": "scores", "bot_all": False, "hold": False,
            "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
            "order": "RGB", "panel": "generic"}

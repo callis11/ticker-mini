@@ -5,6 +5,16 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **Dec 17, 2026 (about 7:45 pm): tabbed phone page, on branch `claude/phone-tabs` only, NOT merged.** Andrew
+  asked for a first-time-user review, then "Fix everything. Make Michigan state, lions tigers pistons favorites
+  and they can change out or add", then "Demo is fine for now". So: `board/page.html` now has four tabs along
+  the bottom (Home: modes + brightness + a "Finish setting up" card until a team and a town are set; Teams;
+  Screen: weather town, bottom line, trivia, sleep; Settings: test alert, restart (now asks first), Wi-Fi,
+  colour order tucked under "Advanced"). The town saves on Done like everything else (no Save button), the
+  team picker has Cancel and marks teams already added, and messages show above the tabs. Default teams in
+  `main.py` DEFAULT and the demo: Michigan St (football and basketball), Lions, Tigers, Pistons. The demo
+  artifact was republished from this branch. Checked in the demo with Playwright only; `test/run.sh` was not
+  run (no MicroPython here). Merge to main only when Andrew says to.
 - **This is the Mini's own repository, `callis11/ticker-mini`, since Dec 15, 2026 (about 8:50 am).** Andrew:
   "Let's branch this off as new idea", then picked "Its own GitHub repo"; he created the empty repository and
   the `mini/` folder of `callis11/bar-ticker` was moved here with its history (`git subtree split`). bar-ticker
