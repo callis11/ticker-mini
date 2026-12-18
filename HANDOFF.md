@@ -37,7 +37,11 @@ before it is called working, and this file updated after every change.
   connection refuses that setting) and the address did not answer; Andrew was asked to do it. Once it is on,
   open the demo and check that team logos appear; if they do not, the logo address needs another look before
   the first board is loaded.
-- **Still tested on a desk computer only. Nothing has run on a real board.** The board had not
+- **Real board, Dec 17, 2026: the panel test passed.** Andrew's photo of `board/panel_test.py` running on his two
+  Waveshare P2 64x64 panels shows the full outline on both panels, RED/GREEN/BLUE in the right colours (default
+  RGB order, generic panel setting), LEFT/RIGHT on the correct panels and the moving dot. The board had been in
+  bootloader mode (D: drive); Claude copied Pimoroni's `i75w_rp2350-v0.0.5-micropython-with-filesystem.uf2` onto it.
+  The open risk (these panels on this board) is cleared. Not yet tried on the board: the main program and Wi-Fi setup. The board had not
   arrived as of Dec 14 (Micro Center said 5 to 7 business days).
 - Layout since Dec 15: `board/` holds exactly the 11 files that go on the board; `test/` is the desk-computer
   test rig; `README.md` is the guide.
