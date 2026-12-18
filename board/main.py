@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "1.16"
+VERSION = "1.17"
 CFG = "config.json"
 AP_NAME = "ScoreBox-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -141,6 +141,9 @@ class App:
                 "cats_off": c["cats_off"], "sleep": c["sleep"], "order": c["order"], "ip": self.ip,
                 "busy": list(self.lists), "night": c["night"], "note": c["note"], "note_until": c["note_until"],
                 "upsets": c["upsets"], "wxwarn": c["wxwarn"], "auto_update": c["auto_update"],
+                "status": "Memory free %d KB. %d of %d teams' records loaded. %s" % (
+                    gc.mem_free() // 1024, len(self.tstats), len(c["teams"]),
+                    ("Recent download problems: " + "; ".join(tk_net.errors)) if tk_net.errors else "No download problems."),
                 "update": "Version " + VERSION + (". " + self.upd_state if self.upd_state else "")}
 
     def apply(self, d):

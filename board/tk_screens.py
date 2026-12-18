@@ -420,10 +420,10 @@ def teams(g, app):
         st = app.tstats.get(t[0] + t[1])
         if not st:
             continue
-        nm = t[3].upper()
+        nm = (t[3] if len(t[3]) <= 8 else t[2]).upper()    # "Michigan St" is too long: MSU
         if names.count(t[3]) > 1:                    # Michigan St twice: football and basketball
-            nm = nm.replace("MICHIGAN ST", "MSU")[:8] + " " + {"CFB": "FB", "CBB": "BB"}.get(t[0], t[0])
-        rows.append((nm[:12], st, tk_data.team_rgb(t[4], t[5])))
+            nm += " " + {"CFB": "FB", "CBB": "BB"}.get(t[0], t[0])
+        rows.append((nm[:11], st, tk_data.team_rgb(t[4], t[5])))
     if not rows:
         return
     xr = 4 + max(g.width(r[0], 1, True) for r in rows) + 4      # records line up after the longest name

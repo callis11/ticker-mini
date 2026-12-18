@@ -5,6 +5,11 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.17 (Dec 18, 2026, ~9:40 AM): short team names, Status line.** Andrew's photo of My Teams on the real board showed
+  one row only ("MICHIGAN ST 4-8 15TH BIG 1", cut off). Names over 8 letters now use the abbreviation (MSU), plus
+  FB/BB when a name repeats. Cause of the missing rows not yet known (board was unplugged from Thonny). Added a
+  Status line on the phone page (Settings): free memory, how many teams' records loaded, and the last 4 failed
+  downloads (tk_net.errors, including non-200 answers), so problems can be read from any ScoreBox without Thonny.
 - **v1.16 (Dec 18, 2026, ~9 AM): renamed ScoreBox.** Andrew: "Just the ScoreBox. Not Scorebug". Start-up "SCOREBOX",
   setup Wi-Fi "ScoreBox-Setup", phone page title and heading ScoreBox; same score-box icon.
 - **v1.14 / v1.15 (Dec 18, 2026, morning): out-of-memory fix, and the name Scorebug.** On the real board v1.13 failed

@@ -11,6 +11,7 @@ except ImportError:          # only missing on a desk computer during testing
 _ctx = None
 _lock = asyncio.Lock()      # one download at a time: a secure connection needs a big slice of memory
 FORCE = None                # test rig only: (address, port) of a stand-in server
+errors = []                 # the last few downloads that failed, for the phone page's Status line
 before = None               # set by the program: frees picture and font memory just before a secure connection
 
 
@@ -96,9 +97,15 @@ async def get(host, path, on_chunk, tls=True, port=0, timeout=45, piece=1024):
     another number (or -1) when it did not. Never raises."""
     async with _lock:
         try:
-            return await asyncio.wait_for(_get(host, path, tls, on_chunk, port, piece), timeout)
+            st = await asyncio.wait_for(_get(host, path, tls, on_chunk, port, piece), timeout)
+            if st != 200:
+                errors.append("%s answered %s" % (host.split(".")[-2], st))
+                del errors[:-4]
+            return st
         except Exception as e:
             print("fetch failed", host, repr(e))
+            errors.append("%s %s" % (host.split(".")[-2], repr(e)[:28]))
+            del errors[:-4]
             return -1
 
 
