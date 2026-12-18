@@ -5,6 +5,15 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.14 / v1.15 (Dec 18, 2026, morning): out-of-memory fix, and the name Scorebug.** On the real board v1.13 failed
+  every download with OSError(12) (ENOMEM): 32x32 logos are 3 KB each and the cache allowed 16. Fixes: logo cache
+  4, gc.collect() before every connection, `tk_net.before` hook frees logos and fonts (reloaded from flash) before
+  each secure connection, at most 24 games per league, free-memory line in Thonny's shell once a minute. After the
+  fix: ESPN, the weather service and GitHub all work while running (free memory swings 58-168 KB). With the
+  program stopped the board fetched the signed release from GitHub and `tk_update.signed()` returned True on the
+  real hardware. Andrew picked the name **Scorebug** (TV score box) with a score-box icon: start-up screen
+  "SCOREBUG", setup Wi-Fi "Scorebug-Setup", phone page title/heading, `board/icon.png` (48-colour PNG, 3 KB) served
+  at /icon.png without the PIN as the Home Screen icon. v1.15 was the first version sent to the board over Wi-Fi.
 - **v1.13 (Dec 18, 2026, ~1:30 AM): all 11 ideas, including signed Wi-Fi updates.** Andrew: "Do all of them.. Again
   wifi updates from Github, no way expose them to hackers to there internet?" Added:
   - Buttons: A tap = next screen (trivia: answer), A hold 1.5 s = next mode, B = phone address (as before).

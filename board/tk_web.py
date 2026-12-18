@@ -76,7 +76,7 @@ class Web:
                     data = json.loads(body)
                 except ValueError:
                     data = {}
-            need = app.cfg.get("pin") and not app.setup and path not in ("/", "/index.html")
+            need = app.cfg.get("pin") and not app.setup and path not in ("/", "/index.html", "/icon.png")
             if need and time.time() < self.locked:
                 await self._text(w, "LOCKED", "text/plain", "403 Forbidden")
                 return
@@ -92,7 +92,9 @@ class Web:
                 return
             if need:
                 self.misses = 0
-            if app.setup:
+            if path == "/icon.png":                       # the Home Screen icon (no PIN needed)
+                await self._file(w, "icon.png", "image/png")
+            elif app.setup:
                 await self._setup(w, method, path, data)
             elif path == "/" or path == "/index.html":
                 await self._file(w, "page.html", "text/html; charset=utf-8")

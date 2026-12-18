@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ticker setup</title><style>
+<title>Scorebug setup</title><link rel="apple-touch-icon" href="/icon.png"><link rel="icon" href="/icon.png"><meta name="apple-mobile-web-app-title" content="Scorebug"><style>
 *{box-sizing:border-box}body{margin:0;background:#101114;color:#f2f2f2;font:18px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 main{max-width:480px;margin:0 auto;padding:18px}h1{font-size:24px;margin:8px 0}label{display:block;margin:18px 0 6px;font-weight:600}
 input,select,button{font:inherit;color:inherit;width:100%;background:#1c1e24;border:2px solid #2c2f38;border-radius:12px;padding:13px}
@@ -24,5 +24,5 @@ fetch('/scan').then(function(r){return r.json()}).then(function(a){var s=$('ssid
 $('go').onclick=function(){var n=$('ssid').value||$('other').value;if(!n){$('msg').textContent='Pick or type your Wi-Fi name.';return}
  var p=$('pin').value.trim();if(!/^[0-9]{4}$/.test(p)){$('msg').textContent='The PIN has to be 4 digits.';return}
  fetch('/wifi',{method:'POST',body:JSON.stringify({ssid:n,pw:$('pw').value,place:$('place').value,pin:p,tz:-new Date().getTimezoneOffset()*60})}).then(function(r){return r.json()}).then(function(j){
-  if(j.ok){$('form').hidden=true;$('done').hidden=false}else $('msg').textContent='That did not save. Try again.'}).catch(function(){$('msg').textContent='Could not reach the ticker. Stay on the Ticker-Setup Wi-Fi and try again.'})};
+  if(j.ok){$('form').hidden=true;$('done').hidden=false}else $('msg').textContent='That did not save. Try again.'}).catch(function(){$('msg').textContent='Could not reach the ticker. Stay on the Scorebug-Setup Wi-Fi and try again.'})};
 </script></body></html>
