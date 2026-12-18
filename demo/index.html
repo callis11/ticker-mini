@@ -297,8 +297,7 @@ var S={
  qfit:function(text,room){var ks=['f14','b12','b11','b10'];for(var i=0;i<ks.length;i++){var f=FONTS[ks[i]];var ls=g.flines(text,124,ks[i]);if(ls.length*f.h-1<=room)return[ks[i],ls,f.h]}return[null,g.lines(text,124),9]},
  triviaFits:function(q){return this.qfit(q[1],41)[0]!==null},
  trivia:function(app,q,el,ask,answer,compact){g.clear();var y,r,room=compact?41:52;
-  if(!answer){g.ftext(q[0].slice(0,24),2,0,BLUE);r=this.qfit(q[1],room);y=11;r[1].slice(0,6).forEach(function(ln){if(r[0])g.ftext(ln,2,y,WHITE,r[0]);else g.text(ln,2,y,WHITE);y+=r[2]});
-   var left=Math.max(0,ask-el);g.rect(0,compact?52:63,Math.floor(W*left/ask),1,GOLD)}
+  if(!answer){var hd='TRIVIA - '+q[0];while(g.fwidth(hd)>W-4&&hd.length>10)hd=hd.slice(0,-1);g.ftext(hd,2,0,BLUE);r=this.qfit(q[1],room);y=11;r[1].slice(0,6).forEach(function(ln){if(r[0])g.ftext(ln,2,y,WHITE,r[0]);else g.text(ln,2,y,WHITE);y+=r[2]});}
   else{g.ftext('ANSWER',2,0,GREY);r=this.qfit(q[2],room);y=11+Math.floor((room-r[1].length*r[2])/2);
    r[1].slice(0,6).forEach(function(ln){if(r[0])g.fctext(ln,y,GREEN,r[0]);else g.ctext(ln,y,GREEN);y+=r[2]})}},
  alert:function(app,al,el){g.clear();var on=el>1500||((Math.floor(el/250))&1)===0,col=al[3],sc;
@@ -509,7 +508,14 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-a]'),function(b){b
  if(a=='forget'&&!confirm('Move to a new Wi-Fi? Your teams, towns and settings stay. The ticker forgets this network and restarts in setup mode.'))return;
  if(a=='reset'&&!(confirm('Erase everything? Your teams, towns, settings and Wi-Fi will all be forgotten.')&&confirm('Are you sure? This cannot be undone.')))return;
  if(a=='restart'&&!confirm('Restart the ticker? It comes back in about a minute.'))return;
- api('/do',{method:'POST',body:JSON.stringify({a:a})}).then(function(){msg(a=='restart'||a=='forget'||a=='reset'?'Restarting…':a=='update'?'Checking. If there is a new version the ticker installs it and restarts.':'Look at the ticker.')})}});
+ api('/do',{method:'POST',body:JSON.stringify({a:a})}).then(function(){msg(a=='restart'||a=='forget'||a=='reset'?'Restarting…':a=='update'?'Checking for an update…':'Look at the ticker.');if(a=='update')watchUpd()})}});
+function watchUpd(){var u=$('upd'),gone=0,n=0;u.textContent='Checking GitHub… this takes up to a minute. Watch the ticker too.';
+ var t=setInterval(function(){n++;api('/s').then(function(r){return r.json()}).then(function(j){
+  if(gone){clearInterval(t);location.reload();return}
+  var x=j.update||'';if(/checking|installing/.test(x)){u.textContent=x.replace('checking...','Checking GitHub…').replace(/installing (version [\d.]+)\.\.\./,'Downloading $1… the ticker restarts when it is done.');return}
+  clearInterval(t);S=j;u.textContent=x;msg(/up to date/.test(x)?'Already up to date.':'Update check finished. See the note under the button.')
+ }).catch(function(){gone=1;u.textContent='Installing… the ticker is restarting. This page comes back by itself in a minute.'});
+ if(n>60)clearInterval(t)},4000)}
 $('add').onclick=function(){$('pick').hidden=false;$('add').hidden=true;$('tl').innerHTML='';$('pmsg').textContent='';$('find').hidden=true;var l=$('lgs');l.innerHTML='';S.all.forEach(function(g){var b=el('button','chip',LG[g]);b.onclick=function(){Array.prototype.forEach.call(l.children,function(k){k.className='chip'+(k==b?' on':'')});list(g)};l.appendChild(b)})};
 $('wok').onclick=function(){send({welcomed:true}).then(function(){msg('Your ticker is starting.')})};
 $('pclose').onclick=function(){$('pick').hidden=true;draw()};

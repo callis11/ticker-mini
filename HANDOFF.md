@@ -5,6 +5,11 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.20 (Dec 18, 2026, ~2:45 PM): update shows progress; trivia header.** Andrew tapped "Check for an update now"
+  and saw nothing happen. The phone page now polls /s every 4 s and shows Checking / Downloading / restarting, then
+  reloads; the ticker shows CHECKING FOR AN UPDATE, UPDATING TO VERSION x, then UP TO DATE or NO UPDATE + reason.
+  Trivia: top line is now "TRIVIA - <CATEGORY>" (trimmed to fit) and the countdown bar is gone ("No time").
+  Board still on 1.16 at this point, missing logos again: needs 1.19+ (logo retries). USB install suggested.
 - **v1.19 (Dec 18, 2026, ~11:50 AM): logos retry.** Andrew's photo: DET vs WSH final, DET drawn as the solid
   team-colour stand-in square (no logo file). `fetch_one_logo` used to try each team once per power-on; a download
   that never reached ESPN (tk_net.get -> -1, usually ENOMEM) now retries every 2 min, up to 6 times

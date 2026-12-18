@@ -357,7 +357,10 @@ def trivia(g, app, q, elapsed, ask_ms, show_answer, compact=False):
     """Trivia in the bar ticker's font (DejaVu Sans Bold): big for short questions, smaller crisp sizes for long ones."""
     g.clear()
     if not show_answer:
-        g.ftext(q[0][:24], 2, 0, BLUE)
+        head = "TRIVIA - " + q[0]
+        while g.fwidth(head) > W - 4 and len(head) > 10:
+            head = head[:-1]
+        g.ftext(head, 2, 0, BLUE)
         k, ls, p = qfit(g, q[1], 41 if compact else 52)
         y = 11
         for ln in ls[:6]:
@@ -366,8 +369,6 @@ def trivia(g, app, q, elapsed, ask_ms, show_answer, compact=False):
             else:
                 g.text(ln, 2, y, WHITE)
             y += p
-        left = max(0, ask_ms - elapsed)
-        g.rect(0, 52 if compact else 63, W * left // ask_ms, 1, getattr(app, "accent", None) or GOLD)
     else:
         g.ftext("ANSWER", 2, 0, GREY)                     # like the bar ticker: "ANSWER" where the category was
         room = 41 if compact else 52

@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "1.19"
+VERSION = "1.20"
 CFG = "config.json"
 AP_NAME = "ScoreBox-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -817,6 +817,10 @@ class App:
         if self.upd_now or (c["auto_update"] and 3 <= t[3] < 5 and self.upd_day != t[0:3] and now - self.started > 600):
             self.upd_now = False
             self.upd_day = t[0:3]
+            asked = self.upd_state == "checking..."
+            if asked:                                   # tapped on the phone: say so on the ticker too
+                self.msg = [("CHECKING", GOLD, False), ("FOR AN UPDATE", GREY, False)]
+                self.msg_until = 0
             import tk_update
             try:
                 note = await tk_update.check(self, VERSION)
@@ -824,6 +828,10 @@ class App:
                 note = "check failed: " + repr(e)[:40]
             self.upd_state = "%s (checked %s)" % (note, tk_data.clock_text(scr.local(self)))
             print("update:", self.upd_state)
+            if asked:
+                self.msg = [("UP TO DATE", GOLD, False), ("VERSION " + VERSION, GREY, False)] if note == "up to date" \
+                    else [("NO UPDATE", RED, False), (note.split(" (")[0][:22].upper(), GREY, False)]
+                self.msg_until = time.ticks_add(time.ticks_ms(), 6000)
             gc.collect()
             return
         # weather service warnings for the first town (US only; elsewhere the service just says no)

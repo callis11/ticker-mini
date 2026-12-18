@@ -86,6 +86,11 @@ async def check(app, version):
     for name in files:
         if "/" in name or name in NEVER:
             return "REFUSED: odd file name in the update"
+    if hasattr(app, "msg"):                          # on the ticker while the files come down
+        app.msg = [("UPDATING TO", (255, 185, 40), False), ("VERSION " + v, (255, 255, 255), False)]
+        app.msg_until = 0
+    if hasattr(app, "upd_state"):
+        app.upd_state = "installing version " + v + "..."
     try:
         os.mkdir("upd")
     except OSError:

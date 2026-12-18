@@ -197,8 +197,7 @@ var S={
  qfit:function(text,room){var ks=['f14','b12','b11','b10'];for(var i=0;i<ks.length;i++){var f=FONTS[ks[i]];var ls=g.flines(text,124,ks[i]);if(ls.length*f.h-1<=room)return[ks[i],ls,f.h]}return[null,g.lines(text,124),9]},
  triviaFits:function(q){return this.qfit(q[1],41)[0]!==null},
  trivia:function(app,q,el,ask,answer,compact){g.clear();var y,r,room=compact?41:52;
-  if(!answer){g.ftext(q[0].slice(0,24),2,0,BLUE);r=this.qfit(q[1],room);y=11;r[1].slice(0,6).forEach(function(ln){if(r[0])g.ftext(ln,2,y,WHITE,r[0]);else g.text(ln,2,y,WHITE);y+=r[2]});
-   var left=Math.max(0,ask-el);g.rect(0,compact?52:63,Math.floor(W*left/ask),1,GOLD)}
+  if(!answer){var hd='TRIVIA - '+q[0];while(g.fwidth(hd)>W-4&&hd.length>10)hd=hd.slice(0,-1);g.ftext(hd,2,0,BLUE);r=this.qfit(q[1],room);y=11;r[1].slice(0,6).forEach(function(ln){if(r[0])g.ftext(ln,2,y,WHITE,r[0]);else g.text(ln,2,y,WHITE);y+=r[2]});}
   else{g.ftext('ANSWER',2,0,GREY);r=this.qfit(q[2],room);y=11+Math.floor((room-r[1].length*r[2])/2);
    r[1].slice(0,6).forEach(function(ln){if(r[0])g.fctext(ln,y,GREEN,r[0]);else g.ctext(ln,y,GREEN);y+=r[2]})}},
  alert:function(app,al,el){g.clear();var on=el>1500||((Math.floor(el/250))&1)===0,col=al[3],sc;
