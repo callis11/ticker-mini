@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, exists
 
-VERSION = "1.8"
+VERSION = "1.9"
 CFG = "config.json"
 AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -25,7 +25,7 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            "bot": "scores", "bot_all": False, "hold": False, "delay": 0,
            "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
            "order": "RGB", "panel": "generic", "pin": "", "ap_key": "", "places": [], "welcomed": False,
-           "setup_lock": True}
+           "setup_lock": False}
 KEEP = ("order", "panel", "ap_key")     # belong to the panels and the board, not the owner: Erase everything keeps them
 
 
@@ -501,7 +501,7 @@ class App:
             code = "".join(str(random.randint(0, 9)) for _ in range(4))
             self.cfg["ap_key"] = code + code
             save_cfg(self.cfg)
-        self.ap_pw = self.cfg["ap_key"] if self.cfg.get("setup_lock", True) else ""
+        self.ap_pw = self.cfg["ap_key"] if self.cfg.get("setup_lock") else ""
         self.ip = tk_net.ap_start(AP_NAME, self.ap_pw)
         self.setup = True
         self.lost = retry           # there was a saved Wi-Fi, it just isn't here

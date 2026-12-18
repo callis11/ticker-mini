@@ -78,9 +78,8 @@ What works is saved; the real program uses it by itself. Press the red **Stop** 
 
 Unplug and plug back in. The program starts by itself and the screen says **WI-FI SETUP**.
 
-1. On a phone, join the Wi-Fi called **Ticker-Setup**. Its password is the 4-digit code on the ticker's screen,
-   typed twice (code 5820 means password 58205820). Each ticker has its own code. The code can be switched off on
-   the phone page (Settings), which leaves the setup Wi-Fi open while the ticker is in setup.
+1. On a phone, join the Wi-Fi called **Ticker-Setup** (no password). If you'd rather lock it, the phone page has
+   a switch under Settings; the screen then shows a 4-digit code to type twice (Wi-Fi needs 8 characters).
 2. A setup page should pop up. If it does not, open a browser and go to **192.168.4.1**.
 3. Pick the home Wi-Fi, type its password, add a ZIP code for weather, pick a **4-digit PIN** for the phone
    page, press **Save and connect**.
@@ -127,7 +126,8 @@ slow to start), but never while someone is using the setup page.
 
 ## Safety
 
-- The setup Wi-Fi is locked with a password that only the ticker's own screen shows.
+- The setup Wi-Fi is open (no password) and only exists during setup; it can be locked with a code on the
+  phone page.
 - The phone page needs the PIN. After 10 wrong tries it locks for 5 minutes. "Change Wi-Fi" and "Restart" ask
   first.
 - Nothing can reach it from the internet; it only fetches scores and weather.

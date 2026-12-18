@@ -5,6 +5,9 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.9: setup Wi-Fi open by default.** Andrew: "no code on setup. thought code was for app logn in". So
+  `setup_lock` defaults to False (open Ticker-Setup, screen says THEN OPEN); the 4-digit PIN is only for the
+  phone page. The lock switch stays in Settings for anyone who wants it.
 - **v1.8: the setup Wi-Fi code can be switched off.** Andrew: "or can option for a password or leave it off".
   `cfg["setup_lock"]` (default True); phone page Settings tab "Lock the setup Wi-Fi with a code". Off = open
   Ticker-Setup network (`tk_net.ap_start` with no password); the screen then says THEN OPEN. Applies from the
