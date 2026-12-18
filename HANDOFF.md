@@ -5,6 +5,13 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.6 (Dec 17, 2026, about 11:50 pm): fixes from a gift walk-through.** Andrew: "Let's review app as friend getting
+  it as a gift". Walked the real program's setup page and phone page on a phone-size screen (desk rig). Fixed:
+  (1) **clock was UTC if no ZIP was given** (ZIP is optional): setup and the phone page now send the phone's
+  time zone (`tz`, seconds) and the board uses it until a weather town's time zone arrives; (2) the "Saved"
+  page now says to scan the QR code; (3) dark team colours (Tigers navy, MSU green) made the dots invisible:
+  the page now uses the brighter of the two colours. Open for Andrew to decide: default favourite teams are
+  MSU/Lions/Tigers/Pistons (fine for Michigan friends, five to remove for others; trivia topics likewise).
 - **v1.5 (Dec 17, 2026, about 11:30 pm): address and QR at every start.** Andrew: "If it get turned off should
   we flash the qr if they lost the app on phone". `App.show_link_at_start`: 30 s on every start; 2 minutes when
   the address differs from `cfg["last_ip"]` (a bookmark would be stale); cut short as soon as any phone-page

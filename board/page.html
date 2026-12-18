@@ -111,7 +111,7 @@ function draw(){
  var m=$('modes');m.innerHTML='';M.forEach(function(x){var b=el('button','big'+(S.mode==x[0]?' on':''));b.appendChild(el('span','',x[1]));b.appendChild(document.createTextNode(x[2]));b.onclick=function(){send({mode:x[0]})};m.appendChild(b);if(S.mode==x[0])$('mhelp').textContent=x[3]});
  $('br').value=S.bright;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('hold').checked=S.hold;if(document.activeElement!=$('delay'))$('delay').value=S.delay||0;$('delayV').textContent=S.delay?S.delay+' seconds':'Off';
  var bb=$('bots');bb.innerHTML='';[['scores','Other games'],['weather','Weather'],['clock','Date and time'],['off','Nothing']].forEach(function(x){var b=el('button','chip'+(S.bot==x[0]?' on':''),x[1]);b.onclick=function(){send({bot:x[0]})};bb.appendChild(b)});
- var t=$('teams');t.innerHTML='';S.teams.forEach(function(x,i){var r=el('div','row');var d=el('span','dot');d.style.background='#'+(x[4]||'888');r.appendChild(d);var n=el('b','',x[3]);n.appendChild(el('small','',LG[x[0]]||x[0]));r.appendChild(n);var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+x[3]);b.onclick=function(){var a=S.teams.slice();a.splice(i,1);send({teams:a}).then(function(){msg('Removed '+x[3]+'.')})};r.appendChild(b);t.appendChild(r)});
+ var t=$('teams');t.innerHTML='';S.teams.forEach(function(x,i){var r=el('div','row');var d=el('span','dot');d.style.background=dc(x[4],x[5]);r.appendChild(d);var n=el('b','',x[3]);n.appendChild(el('small','',LG[x[0]]||x[0]));r.appendChild(n);var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+x[3]);b.onclick=function(){var a=S.teams.slice();a.splice(i,1);send({teams:a}).then(function(){msg('Removed '+x[3]+'.')})};r.appendChild(b);t.appendChild(r)});
  if(!S.teams.length)t.appendChild(el('p','note','No teams yet. Add one below.'));
  $('add').hidden=S.teams.length>=6||!$('pick').hidden;
  if(S.teams.length>=6&&$('pick').hidden)t.appendChild(el('p','note','That is the most. Remove one to add another.'));
@@ -149,10 +149,12 @@ function list(g){$('tl').innerHTML='';$('find').hidden=true;$('pmsg').textConten
   $('pmsg').textContent=rows.length+' teams';var f=$('find');f.hidden=rows.length<40;f.value='';
   function show(){var q=f.value.toLowerCase(),box=$('tl');box.innerHTML='';var n=0;rows.forEach(function(x){if(n>=60||(q&&x[5].toLowerCase().indexOf(q)<0))return;n++;
    var have=S.teams.some(function(y){return y[0]==g&&y[1]==x[0]});
-   var r=el('button','row');r.style.width='100%';r.style.border='0';r.style.textAlign='left';var d=el('span','dot');d.style.background='#'+(x[2]||'888');r.appendChild(d);r.appendChild(el('b','',x[5]));if(have)r.appendChild(el('span','done','✓ added'));
+   var r=el('button','row');r.style.width='100%';r.style.border='0';r.style.textAlign='left';var d=el('span','dot');d.style.background=dc(x[2],x[3]);r.appendChild(d);r.appendChild(el('b','',x[5]));if(have)r.appendChild(el('span','done','✓ added'));
    r.onclick=function(){if(have){msg(x[4]+' is already one of your teams.');return}$('pick').hidden=true;send({teams:S.teams.concat([[g,x[0],x[1],x[4],x[2],x[3]]])}).then(function(){msg('Added '+x[4]+'.')})};box.appendChild(r)})}
   f.oninput=show;show()}).catch(function(){$('pmsg').textContent='Could not reach the ticker.'})}
-function load(){api('/s').then(function(r){return r.json()}).then(function(j){S=j;draw()}).catch(function(e){if(e!='pin')msg('Could not reach the ticker. Is your phone on the same Wi-Fi?')})}
+function tz(){return -new Date().getTimezoneOffset()*60}
+function dc(a,b){function lum(h){var v=parseInt(h,16);return isNaN(v)?0:Math.max(v>>16&255,v>>8&255,v&255)}return '#'+(lum(a)>=90?a:lum(b)>=90?b:'aaaaaa')}
+function load(){api('/s').then(function(r){return r.json()}).then(function(j){S=j;if(!(S.places&&S.places.length))api('/set',{method:'POST',body:JSON.stringify({tz:tz()})});draw()}).catch(function(e){if(e!='pin')msg('Could not reach the ticker. Is your phone on the same Wi-Fi?')})}
 try{if(localStorage.tab)tab=localStorage.tab}catch(e){}if(!$('p_'+tab))tab='home';go(tab);
 load();
 </script></body></html>

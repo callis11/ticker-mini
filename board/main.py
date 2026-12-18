@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, exists
 
-VERSION = "1.5"
+VERSION = "1.6"
 CFG = "config.json"
 AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -154,6 +154,11 @@ class App:
                         del self.wxs[k]
                 self.sync_first()
                 self.replan = True
+            if isinstance(d.get("tz"), int) and -14 * 3600 <= d["tz"] <= 14 * 3600 and not self.wx:
+                # the phone's own time zone: keeps the clock right until (or without) a weather town,
+                # whose time zone takes over once its weather arrives
+                if c["off"] != d["tz"]:
+                    c["off"] = self.off = d["tz"]
             if "welcomed" in d:
                 c["welcomed"] = bool(d["welcomed"])
                 self.replan = True
@@ -244,6 +249,7 @@ class App:
         place = str(d.get("place", "")).strip()[:40]
         if place:
             self.apply({"place": place})
+        self.apply({"tz": d.get("tz")})
         save_cfg(self.cfg)
         asyncio.create_task(self.restart_soon())
         return True
