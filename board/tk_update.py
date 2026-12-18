@@ -56,6 +56,9 @@ def _skip():
 async def check(app, version):
     """Look for a newer signed version and install it. Returns a short note for the phone page.
     On success the ticker restarts and never returns here."""
+    if hasattr(app, "g"):
+        app.g.lgs = {}                               # free the logo pictures while checking
+    gc.collect()
     m = await tk_net.get_small(HOST, REPO + "main/release/manifest.json", True, 0, 8000)
     s = await tk_net.get_small(HOST, REPO + "main/release/manifest.sig", True, 0, 1200)
     if not m or not s:

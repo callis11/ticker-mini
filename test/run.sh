@@ -21,7 +21,7 @@ echo "== 2f. v1.13 features";                 rm -f config.json; "$MP" "$RIG/t_f
 echo "== 2g. updates over Wi-Fi (signed)";    python3 "$RIG/make_release.py"; echo ok > "$RIG/out/rel/which"
 python3 "$RIG/fake_server.py" > "$RIG/out/server_upd.log" 2>&1 & USRV=$!; sleep 2
 rm -rf "$RIG/out/updwork"; mkdir -p "$RIG/out/updwork"; cp "$MINI"/* "$RIG/out/updwork/"
-(cd "$RIG/out/updwork" && "$MP" "$RIG/t_update.py"); kill $USRV
+(cd "$RIG/out/updwork" && "$MP" "$RIG/t_update.py"); kill $USRV 2>/dev/null || true; sleep 1
 echo "== 2b. top and bottom choices";       rm -f config.json; "$MP" "$RIG/t_plan.py"
 echo "== 3. panel test file";                 rm -f config.json; "$MP" "$RIG/t_panel.py" || true
 echo "== 2d. weather towns, welcome, erase";  rm -f config.json; "$MP" "$RIG/t_places.py"

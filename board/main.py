@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "1.13"
+VERSION = "1.14"
 CFG = "config.json"
 AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -686,6 +686,9 @@ class App:
         self.msg = None
         self.show_link_at_start(ip)
         while True:
+            if time.time() - getattr(self, "memt", 0) > 60:    # memory report in Thonny's shell once a minute
+                self.memt = time.time()
+                print("memory free", gc.mem_free(), "largest piece", getattr(gc, "mem_maxfree", lambda: -1)())
             try:
                 await self.tick()
             except Exception as e:

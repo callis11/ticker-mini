@@ -122,7 +122,7 @@ class Gfx:
                     data = f.read()
                 if len(data) < 4 or len(data) != 4 + data[0] * data[1] * 3:
                     raise ValueError("bad logo")
-                if len(self.lgs) > 16:
+                if len(self.lgs) >= 4:            # a 32x32 logo is 3 KB: keep only the few on screen now
                     self.lgs = {}
                 self.lgs[path] = data
             import tk_logo

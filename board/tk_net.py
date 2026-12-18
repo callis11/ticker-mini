@@ -1,5 +1,6 @@
 # Ticker Mini - Wi-Fi and fetching pages from the internet.
 import asyncio
+import gc
 import time
 
 try:
@@ -26,6 +27,7 @@ def _tls():
 async def _get(host, path, tls, on_chunk, port, piece):
     reader = None
     try:
+        gc.collect()                # a secure connection needs about 40 KB in one piece: tidy up first
         if FORCE:
             reader, writer = await asyncio.open_connection(FORCE[0], FORCE[1])
         elif tls:
