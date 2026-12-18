@@ -15,6 +15,12 @@ before it is called working, and this file updated after every change.
   `main.py` DEFAULT and the demo: Michigan St (football and basketball), Lions, Tigers, Pistons. The demo
   artifact was republished from this branch. Checked in the demo with Playwright only; `test/run.sh` was not
   run (no MicroPython here). Merge to main only when Andrew says to.
+- **Dec 17, about 7:50 pm, same branch: up to 3 weather towns** (Andrew: "More then one weather pick"). The page
+  sends `{places: [..up to 3 strings..]}` and reads `S.places` = `[[place, town], ...]` (it falls back to the old
+  `place`/`town` if `places` is missing). Towns can be removed or moved up; the first one is the bottom-line
+  weather. The demo board takes turns showing each town's weather (sample weather made up per town).
+  **Before merging, `board/main.py` needs the same:** a `places` setting, a town lookup and weather download per
+  town, one weather turn per town in `build_plan`, and `places` in `state()`. Not done yet.
 - **This is the Mini's own repository, `callis11/ticker-mini`, since Dec 15, 2026 (about 8:50 am).** Andrew:
   "Let's branch this off as new idea", then picked "Its own GitHub repo"; he created the empty repository and
   the `mini/` folder of `callis11/bar-ticker` was moved here with its history (`git subtree split`). bar-ticker
