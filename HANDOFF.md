@@ -5,6 +5,12 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.12 (Dec 18, 2026, ~12:20 AM): crisp thick trivia, scores centred.** Andrew on the real board: v1.11's
+  9 px smooth trivia "doesn't look good but I like the thicker font like answer font"; scores "maybe center".
+  Logos confirmed working on the real board (SEA/CBJ photo). Trivia now picks the biggest that fits: `f14`
+  (14 px smooth, the answer font) then `b12`/`b11`/`b10` (FreeType's hinted crisp letters thickened by one dot);
+  plain font only for the 3 longest questions. `f9.fnt` dropped. Answer screen says ANSWER where the category was.
+  Scores: each centred in its half of the middle column with a grey dash between. Timer bar is 1 dot (y 63 / 52).
 - **v1.11 (Dec 18, 2026, after midnight): big logos, betting line and channel, last games, bar-ticker trivia font.**
   Andrew: "bigger if you can. Do we have last night and last week games and for favorite give spread over/under
   and time and channel" and "I like the bar ticker font for trivia, can it be the same for mini".
@@ -190,7 +196,7 @@ before it is called working, and this file updated after every change.
 | `tk_web.py` | Phone page server: `/`, `/s`, `/set`, `/teams?lg=`, `/do`; in setup mode `/scan`, `/wifi`, everything else redirects (captive portal) |
 | `page.html`, `setup.html` | The phone pages (no outside files) |
 | `trivia.txt` | `CATEGORY|question|answer` per line, made from bar-ticker's `trivia.json` (355 lines). Regenerate if trivia.json changes |
-| `tk_font.py`, `f9.fnt`, `f14.fnt` | Trivia font (DejaVu Sans Bold, same as the bar ticker), made by `tools/make_font.py` |
+| `tk_font.py`, `f14.fnt`, `b12/b11/b10.fnt` | Trivia font (DejaVu Sans Bold, same as the bar ticker), made by `tools/make_font.py` |
 | `tk_logo.py` | Logos: converts ESPN's PNG once into a .lg file with faded edges blended onto black, and draws it |
 | `panel_test.py` | Standalone panel check; A = next colour order, BOOT = other panel chip; saves into `config.json` |
 

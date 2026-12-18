@@ -28,7 +28,7 @@ def build():
     for mark, text in (("/*PAGE_CSS*/", css), ("<!--PAGE_BODY-->", body), ("/*PAGE_JS*/", js),
                        ("/*TRIVIA*/", json.dumps(trivia).replace("</", "<\\/")),
                        ("/*FONTS*/", json.dumps({k: base64.b64encode(open(os.path.join(ROOT, "board", k + ".fnt"), "rb").read()).decode()
-                                                for k in ("f9", "f14")}))):
+                                                for k in ("f14", "b12", "b11", "b10")}))):
         assert out.count(mark) == 1, mark
         out = out.replace(mark, text)
     assert "</script>" not in js and "</template>" not in body

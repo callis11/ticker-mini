@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, exists
 
-VERSION = "1.11"
+VERSION = "1.12"
 CFG = "config.json"
 AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")

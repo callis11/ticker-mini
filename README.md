@@ -56,7 +56,7 @@ In Thonny: **View > Files**, open the `board` folder, select everything in it, r
 The `board` folder holds exactly the files the ticker needs and nothing else:
 
 `main.py` `tk_data.py` `tk_gfx.py` `tk_json.py` `tk_net.py` `tk_screens.py` `tk_web.py`
-`tk_logo.py` `tk_font.py` `f9.fnt` `f14.fnt` `panel_test.py` `page.html` `setup.html` `trivia.txt`
+`tk_logo.py` `tk_font.py` `f14.fnt` `b12.fnt` `b11.fnt` `b10.fnt` `panel_test.py` `page.html` `setup.html` `trivia.txt`
 
 ## 4. Panel test (5 minutes)
 

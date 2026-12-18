@@ -82,11 +82,13 @@ def sports(g, app, game, full=False):
         if game.tv:
             g.ctext(fit(g, game.tv.upper(), room), 33, ICE, 1, False, LX, RX)
         return
-    g.text(a.score, LX + 1, 13, GREY if la else WHITE, 2)
-    g.rtext(h.score, RX - 1, 13, GREY if lh else WHITE, 2)
+    mid = W // 2                       # each score centred in its half of the middle, a dash between them
+    g.ctext(a.score, 13, GREY if la else WHITE, 2, False, LX, mid - 2)
+    g.ctext(h.score, 13, GREY if lh else WHITE, 2, False, mid + 2, RX)
+    g.rect(mid - 2, 20, 4, 2, GREY)
     if game.state == "in":
         if game.poss:
-            for s, x in ((a, LX + 1 + g.width(a.score, 2) // 2), (h, RX - 1 - g.width(h.score, 2) // 2)):
+            for s, x in ((a, (LX + mid - 2) // 2), (h, (mid + 2 + RX) // 2)):
                 if game.poss == s.id:
                     g.circle(x, 31, 1, GOLD)
         if game.down:
@@ -290,33 +292,53 @@ def weather(g, app, compact=False, wx=0, town=None):
 
 
 # ---------------------------------------------------------------- trivia
+QFONTS = ("f14", "b12", "b11", "b10")    # biggest first: a question gets the biggest one it fits in
+
+
+def qfit(g, text, room):
+    """(font, lines, line height) for the biggest trivia font the text fits in, within room dots of height.
+    Font None = even the smallest is too small: the plain font, 9 dots a line."""
+    for k in QFONTS:
+        f = g.font(k)
+        if f is None:
+            break
+        ls = f.lines(text, 124)
+        if len(ls) * f.h - 1 <= room:
+            return k, ls, f.h
+    return None, g.lines(text, 124), 9
+
+
 def trivia_fits(g, q):
-    """Does this question leave room for the bottom line? (Four lines or fewer do.)"""
-    return len(g.flines(q[1], 124)) <= 4
+    """Does this question leave room for the bottom line?"""
+    return qfit(g, q[1], 41)[0] is not None
 
 
 def trivia(g, app, q, elapsed, ask_ms, show_answer, compact=False):
-    """Questions and answers in the bar ticker's font: DejaVu Sans Bold with smooth edges."""
+    """Trivia in the bar ticker's font (DejaVu Sans Bold): big for short questions, smaller crisp sizes for long ones."""
     g.clear()
-    g.ftext(q[0][:24], 2, -1, BLUE)
     if not show_answer:
-        y = 9
-        for ln in g.flines(q[1], 124)[:5]:
-            g.ftext(ln, 2, y, WHITE)
-            y += 10
+        g.ftext(q[0][:24], 2, 0, BLUE)
+        k, ls, p = qfit(g, q[1], 41 if compact else 52)
+        y = 11
+        for ln in ls[:6]:
+            if k:
+                g.ftext(ln, 2, y, WHITE, k)
+            else:
+                g.text(ln, 2, y, WHITE)
+            y += p
         left = max(0, ask_ms - elapsed)
-        g.rect(0, 51 if compact else 61, W * left // ask_ms, 2 if compact else 3, GOLD)
+        g.rect(0, 52 if compact else 63, W * left // ask_ms, 1, GOLD)
     else:
-        g.ftext("ANSWER", 2, 10, GREY)
-        ans = q[2]
-        if g.fwidth(ans, True) <= 124:
-            g.fctext(ans, 25, GREEN, True)
-        else:
-            lines = g.flines(ans, 124)[:4]
-            y = 33 - len(lines) * 5
-            for ln in lines:
-                g.fctext(ln, y, GREEN)
-                y += 10
+        g.ftext("ANSWER", 2, 0, GREY)                     # like the bar ticker: "ANSWER" where the category was
+        room = 41 if compact else 52
+        k, ls, p = qfit(g, q[2], room)
+        y = 11 + (room - len(ls) * p) // 2
+        for ln in ls[:6]:
+            if k:
+                g.fctext(ln, y, GREEN, k)
+            else:
+                g.ctext(ln, y, GREEN)
+            y += p
 
 
 # ---------------------------------------------------------------- score alert

@@ -42,9 +42,9 @@ tv=tk_data.Trivia('trivia.txt'); print('trivia', len(tv.offs), 'questions,', len
 longest=None
 for i in range(len(tv.offs)):
     f=open('trivia.txt','rb'); f.seek(tv.offs[i]); p=str(f.readline(),'utf-8').strip().split('|'); f.close()
-    n=len(g.flines(p[1],124))
+    n=len(S.qfit(g,p[1],52)[1])
     if longest is None or n>longest[0] or (n==longest[0] and len(p[1])>len(longest[1][1])): longest=(n,p)
-    if g.fwidth(p[2],True)>124 and len(g.flines(p[2],124))>4: print('answer too long', p)
+    if S.qfit(g,p[2],52)[0] is None: print('answer too long', p)
 print('most lines:', longest[0], longest[1])
 S.trivia(g, app, tuple(longest[1]), 3000, 9000, False); snap('7_trivia_longest_q')
 S.trivia(g, app, tuple(longest[1]), 0, 9000, True); snap('8_trivia_answer')
@@ -65,10 +65,19 @@ assert any('DET 102' in x[0] for x in app.segs), 'another league team with the s
 app.cfg['teams']=[]; S.build_strip(g, app); app.scroll=150
 app.wx={'temp':28,'feels':19,'code':73,'days':[('MON',73,31,22),('TUE',3,35,25),('WED',61,41,33),('THU',0,38,20),('FRI',95,44,30)],'off':-18000}
 S.weather(g, app, True); S.bottom(g, app); snap('19_weather_with_scores_below')
-short=None
+allq=[]
 for i in range(len(tv.offs)):
-    f=open('trivia.txt','rb'); f.seek(tv.offs[i]); p=tuple(str(f.readline(),'utf-8').strip().split('|')); f.close()
-    if len(g.lines(p[1],124))==4: short=p; break
+    f=open('trivia.txt','rb'); f.seek(tv.offs[i]); allq.append(tuple(str(f.readline(),'utf-8').strip().split('|'))); f.close()
+def first(room, k): return [p for p in allq if S.qfit(g, p[1], room)[0]==k][0]
+short=first(41,'b10')
+def tally(room, i):
+    n={}
+    for p in allq:
+        k=S.qfit(g,p[i],room)[0]; n[k]=n.get(k,0)+1
+    return n
+print('question sizes, whole screen:', tally(52,1), '| with the bottom line:', tally(41,1), '| answers:', tally(52,2))
+S.trivia(g, app, first(52,'f14'), 3000, 9000, False); snap('33_trivia_big')
+S.trivia(g, app, first(52,'b12'), 3000, 9000, False); snap('34_trivia_b12')
 assert S.trivia_fits(g, short); print('longest question takes', longest[0], 'lines; fits above the bottom line:', S.trivia_fits(g, tuple(longest[1])))
 S.trivia(g, app, short, 3000, 9000, False, True); S.bottom(g, app); snap('20_trivia_with_scores_below')
 S.trivia(g, app, short, 0, 9000, True, True); S.bottom(g, app); snap('21_answer_with_scores_below')

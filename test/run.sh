@@ -37,4 +37,4 @@ if command -v node >/dev/null && node -e "require('playwright')" 2>/dev/null; th
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_a.png" 1_ 2_ 3_ 4_ 5_ 6_ 7_ 8_ 9_ 10_
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_b.png" 11_ 12_ 13_ 14_ 15_ 16_ 17_ 18_
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_c.png" 19_ 20_ 21_ 22_ 23_ 24_
-python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_d.png" 25_ 26_ 27_ 28_ 29_ 30_ 31_ 32_
+python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_d.png" 25_ 26_ 27_ 28_ 29_ 30_ 31_ 32_ 33_ 34_

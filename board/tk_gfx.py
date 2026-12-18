@@ -132,10 +132,9 @@ class Gfx:
             self.no_logo.add(path)
             return False
 
-    # ------------------------------------------------ the trivia font (same face as the bar ticker)
-    def font(self, big=False):
-        """f9 (questions) or f14 (short answers). None if the file is missing: then the plain font is used."""
-        k = "f14" if big else "f9"
+    # ------------------------------------------------ the trivia fonts (same face as the bar ticker)
+    def font(self, k):
+        """f14 (big, smooth edges) or b12 / b11 / b10 (crisp and thick). None if the file is missing."""
         f = self.fonts.get(k, 0)
         if f == 0:
             try:
@@ -146,23 +145,19 @@ class Gfx:
             self.fonts[k] = f
         return f
 
-    def ftext(self, s, x, y, c, big=False):
-        f = self.font(big)
+    def ftext(self, s, x, y, c, k="b10"):
+        f = self.font(k)
         if f is None:
-            self.text(s, x, y, c, 2 if big else 1)
+            self.text(s, x, y, c)
         else:
             f.draw(self.fb, s, x, y, c, W, H)
 
-    def fwidth(self, s, big=False):
-        f = self.font(big)
-        return self.width(s, 2 if big else 1) if f is None else f.width(s)
+    def fwidth(self, s, k="b10"):
+        f = self.font(k)
+        return self.width(s) if f is None else f.width(s)
 
-    def fctext(self, s, y, c, big=False):
-        self.ftext(s, (W - self.fwidth(s, big)) // 2, y, c, big)
-
-    def flines(self, s, width):
-        f = self.font()
-        return self.lines(s, width) if f is None else f.lines(s, width)
+    def fctext(self, s, y, c, k="b10"):
+        self.ftext(s, (W - self.fwidth(s, k)) // 2, y, c, k)
 
     def show(self):
         if self.level < 256:
