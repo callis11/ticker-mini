@@ -35,6 +35,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <h2 style="margin-top:6px">What to show</h2>
 <div class="grid" id="modes"></div><p class="note" id="mhelp"></p>
 <h2>Brightness</h2><input type="range" id="br" min="5" max="100" step="5">
+<h2>Colour</h2><p class="note">LED panels lean blue. Natural suits most rooms; pick the one that looks best to you.</p><select id="tone"><option value="0">Cool (the panel's own colours)</option><option value="1">Natural</option><option value="2">Warm</option></select>
 </section>
 <section id="p_teams" hidden>
 <h2 style="margin-top:6px">My teams</h2>
@@ -121,7 +122,7 @@ function draw(){
  todo.forEach(function(x){var b=el('button','todo');b.appendChild(el('span',x[0]?'done':'',x[0]?'✓':'○'));b.appendChild(el('b','',x[1]));b.appendChild(el('span','note','›'));b.onclick=function(){go(x[2],x[3])};td.appendChild(b)});
  $('setup').hidden=todo.every(function(x){return x[0]});
  var m=$('modes');m.innerHTML='';M.forEach(function(x){var b=el('button','big'+(S.mode==x[0]?' on':''));b.appendChild(el('span','',x[1]));b.appendChild(document.createTextNode(x[2]));b.onclick=function(){send({mode:x[0]})};m.appendChild(b);if(S.mode==x[0])$('mhelp').textContent=x[3]});
- $('br').value=S.bright;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('setup_lock').checked=!!S.setup_lock;$('upsets').checked=S.upsets!==false;$('wxwarn').checked=S.wxwarn!==false;$('night').checked=S.night=='dim';$('auto_update').checked=S.auto_update!==false;$('upd').textContent=S.update||'';$('status').textContent=S.status||'';
+ $('br').value=S.bright;$('tone').value=S.tone==null?1:S.tone;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('setup_lock').checked=!!S.setup_lock;$('upsets').checked=S.upsets!==false;$('wxwarn').checked=S.wxwarn!==false;$('night').checked=S.night=='dim';$('auto_update').checked=S.auto_update!==false;$('upd').textContent=S.update||'';$('status').textContent=S.status||'';
  if(document.activeElement!=$('note')&&document.activeElement!=$('ndays'))$('note').value=S.note||'';$('nnow').textContent=S.note?(S.note_until?'Showing until '+new Date(S.note_until*1000).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'}):'Showing until you clear it'):'';$('hold').checked=S.hold;if(document.activeElement!=$('delay'))$('delay').value=S.delay||0;$('delayV').textContent=S.delay?S.delay+' seconds':'Off';
  var bb=$('bots');bb.innerHTML='';[['scores','Other games'],['weather','Weather'],['clock','Date and time'],['off','Nothing']].forEach(function(x){var b=el('button','chip'+(S.bot==x[0]?' on':''),x[1]);b.onclick=function(){send({bot:x[0]})};bb.appendChild(b)});
  var t=$('teams');t.innerHTML='';S.teams.forEach(function(x,i){var r=el('div','row');var d=el('span','dot');d.style.background=dc(x[4],x[5]);r.appendChild(d);var n=el('b','',x[3]);n.appendChild(el('small','',LG[x[0]]||x[0]));r.appendChild(n);var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+x[3]);b.onclick=function(){var a=S.teams.slice();a.splice(i,1);send({teams:a}).then(function(){msg('Removed '+x[3]+'.')})};r.appendChild(b);t.appendChild(r)});
@@ -138,7 +139,7 @@ function draw(){
  var sl=S.sleep||[0,0];['s0','s1'].forEach(function(id,k){var s=$(id);if(!s.options.length)for(var h=0;h<24;h++){var o=el('option','',hr(h));o.value=h;s.appendChild(o)}s.value=sl[k]});
  var o=$('order');if(!o.options.length)['RGB','RBG','GRB','GBR','BRG','BGR'].forEach(function(v){var e=el('option','','Color setting '+v);e.value=v;o.appendChild(e)});o.value=S.order;
 }
-$('br').onchange=function(){send({bright:+this.value})};
+$('br').onchange=function(){send({bright:+this.value})};$('tone').onchange=function(){send({tone:+this.value})};
 $('logos').onchange=function(){send({logos:this.checked})};$('bot_all').onchange=function(){send({bot_all:this.checked})};$('hold').onchange=function(){send({hold:this.checked})};$('setup_lock').onchange=function(){send({setup_lock:this.checked})};$('delay').oninput=function(){$('delayV').textContent=+this.value?this.value+' seconds':'Off'};$('delay').onchange=function(){send({delay:+this.value})};$('alerts').onchange=function(){send({alerts:this.checked})};
 function PL(){return S.places||(S.place?[[S.place,S.town]]:[])}
 $('place').onchange=function(){var f=this,v=f.value.trim(),a=PL().map(function(y){return y[0]});if(!v)return;f.value='';
@@ -154,14 +155,12 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-a]'),function(b){b
  if(a=='forget'&&!confirm('Move to a new Wi-Fi? Your teams, towns and settings stay. The ticker forgets this network and restarts in setup mode.'))return;
  if(a=='reset'&&!(confirm('Erase everything? Your teams, towns, settings and Wi-Fi will all be forgotten.')&&confirm('Are you sure? This cannot be undone.')))return;
  if(a=='restart'&&!confirm('Restart the ticker? It comes back in about a minute.'))return;
- api('/do',{method:'POST',body:JSON.stringify({a:a})}).then(function(){msg(a=='restart'||a=='forget'||a=='reset'?'Restarting…':a=='update'?'Checking for an update…':'Look at the ticker.');if(a=='update')watchUpd()})}});
-function watchUpd(){var u=$('upd'),gone=0,n=0;u.textContent='Checking GitHub… this takes up to a minute. Watch the ticker too.';
+ api('/do',{method:'POST',body:JSON.stringify({a:a})}).then(function(){msg(a=='restart'||a=='forget'||a=='reset'?'Restarting…':a=='update'?'Restarting to check for an update…':'Look at the ticker.');if(a=='update')watchUpd()})}});
+function watchUpd(){var u=$('upd'),gone=0,n=0;u.textContent='The ticker restarts to check for a new version. This takes about a minute: watch the ticker.';
  var t=setInterval(function(){n++;api('/s').then(function(r){return r.json()}).then(function(j){
-  if(gone){clearInterval(t);location.reload();return}
-  var x=j.update||'';if(/checking|installing/.test(x)){u.textContent=x.replace('checking...','Checking GitHub…').replace(/installing (version [\d.]+)\.\.\./,'Downloading $1… the ticker restarts when it is done.');return}
-  clearInterval(t);S=j;u.textContent=x;msg(/up to date/.test(x)?'Already up to date.':'Update check finished. See the note under the button.')
- }).catch(function(){gone=1;u.textContent='Installing… the ticker is restarting. This page comes back by itself in a minute.'});
- if(n>60)clearInterval(t)},4000)}
+  if(gone){clearInterval(t);location.reload()}
+ }).catch(function(e){if(e=='pin')return;gone=1;u.textContent='Checking… if there is a new version the ticker installs it and restarts once more. This page comes back by itself.'});
+ if(n>90)clearInterval(t)},4000)}
 $('add').onclick=function(){$('pick').hidden=false;$('add').hidden=true;$('tl').innerHTML='';$('pmsg').textContent='';$('find').hidden=true;var l=$('lgs');l.innerHTML='';S.all.forEach(function(g){var b=el('button','chip',LG[g]);b.onclick=function(){Array.prototype.forEach.call(l.children,function(k){k.className='chip'+(k==b?' on':'')});list(g)};l.appendChild(b)})};
 $('wok').onclick=function(){send({welcomed:true}).then(function(){msg('Your ticker is starting.')})};
 $('pclose').onclick=function(){$('pick').hidden=true;draw()};

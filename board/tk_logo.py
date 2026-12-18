@@ -1,9 +1,12 @@
 # Ticker Mini - team logos.
 #
-# ESPN sends a small PNG whose edges fade out (see-through pixels). The board's own PNG drawer paints any pixel
-# that is even 1% visible at full strength, which leaves a ring of stray bright dots around many logos. So each
-# logo is turned, once, into a tiny file of plain colours already blended onto black (faint edge pixels come out
-# dark instead of bright), and drawn straight into the screen picture.
+# ESPN sends a small PNG whose edges fade out (see-through pixels) and whose colours are a little washed where
+# two colours meet (shrinking a red-and-white logo to 32 dots makes pink).  On an LED panel that looks soft and
+# pale, so each logo is turned, once, into a tiny file made for the panel:
+#   - a dot is either part of the logo or not (a clean edge, no dim halo of half-lit dots),
+#   - near-black dots are left dark (black outlines cannot show on a black screen; dim grey ones look like dirt),
+#   - colours are pushed a third further from grey, so reds stay red.
+# The file is then drawn straight into the screen picture.
 #
 # .lg file: width, height, then width*height*3 bytes of red, green, blue. Black means "leave the background".
 import gc
@@ -74,10 +77,16 @@ def png_to_lg(src, dst):
                 p = x * bpp
                 r, g, b = line[p], line[p + 1], line[p + 2]
                 a = line[p + 3] if bpp == 4 else 255
-            if a < 40:                       # almost see-through: nothing there
-                r = g = b = 0
-            elif a < 255:                    # a faded edge: blend onto black, the way it looks on a screen
-                r, g, b = r * a // 255, g * a // 255, b * a // 255
+            if a < 110 or (r < 56 and g < 56 and b < 56):
+                r = g = b = 0                # mostly see-through, or near-black: not lit
+            else:
+                l = (r * 3 + g * 6 + b) // 10                 # how bright the dot is
+                r = l + (r - l) * 27 // 20                    # its colour, 35% stronger
+                g = l + (g - l) * 27 // 20
+                b = l + (b - l) * 27 // 20
+                r = 0 if r < 0 else 255 if r > 255 else r
+                g = 0 if g < 0 else 255 if g > 255 else g
+                b = 0 if b < 0 else 255 if b > 255 else b
             out[o] = r
             out[o + 1] = g
             out[o + 2] = b

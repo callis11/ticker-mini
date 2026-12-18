@@ -12,7 +12,9 @@ has the same phone page (sample scores; needs GitHub Pages switched on for this 
 
 ## What it shows
 
-- **Sports**: one game at a time, big (team, record, score, clock), with other scores sliding along the bottom.
+- **Sports**: one game at a time: both logos, big bold score, the game clock under it, the time of day in the
+  top corner. Before a game: AT, the day, start time, spread, over/under and TV channel down the middle. Other
+  scores slide along the bottom in bold, each team in its own colour; weather and trivia wait for them to finish.
   "My teams" always show, and the screen flashes TOUCHDOWN / FIELD GOAL / GOAL / FINAL when they score or finish.
   Team logos are downloaded from ESPN the first time a team appears and kept on the board (switch on the phone page).
 - **Weather**: now, feels like, high / low, and the next four days, for a ZIP code or town.
@@ -62,7 +64,7 @@ In Thonny: **View > Files**, open the `board` folder, select everything in it, r
 The `board` folder holds exactly the files the ticker needs and nothing else:
 
 `main.py` `tk_data.py` `tk_gfx.py` `tk_json.py` `tk_net.py` `tk_screens.py` `tk_web.py`
-`tk_logo.py` `tk_font.py` `tk_update.py` `tk_boot.py` `boot.py` `f14.fnt` `b12.fnt` `b11.fnt` `b10.fnt`
+`tk_logo.py` `tk_font.py` `tk_update.py` `tk_boot.py` `boot.py` `h8.fnt` `h10.fnt` `h12.fnt` `h14.fnt` `d18.fnt` `d24.fnt`
 `panel_test.py` `page.html` `setup.html` `trivia.txt` `history.txt`
 
 ## 4. Panel test (5 minutes)
@@ -105,7 +107,9 @@ If it comes back to WI-FI SETUP, the name or password was wrong. Do the steps ag
 ## 6. The phone page
 
 - Four big buttons: **Mix, Sports, Weather, Trivia**.
-- **Brightness**. Starts at 60%, which is plenty indoors and easy on the USB power.
+- **Brightness**. Starts at 40%, which is plenty indoors and easy on the USB power.
+- **Colour**: Cool, Natural or Warm. LED panels lean blue (white looks icy, gold looks green); Natural, the
+  default, turns green and blue down a little so colours look right. Pick whichever looks best in the room.
 - **My teams**: up to six. Pick the league, then the team. The first time you open a league the ticker fetches
   its team list from ESPN (a few seconds; the two college lists can take a minute or two).
 - **Flash when my team scores** and **Show team logos** switches.
@@ -138,13 +142,20 @@ slow to start), but never while someone is using the setup page.
 - The phone page needs the PIN. After 10 wrong tries it locks for 5 minutes. "Change Wi-Fi" and "Restart" ask
   first.
 - Nothing can reach it from the internet; it only fetches scores, weather and updates.
+- Scores, logos and weather are fetched over a plain connection (ESPN and the weather service allow it). A
+  secure connection needs a big piece of the board's small memory and kept failing after the ticker had run a
+  while, which is why logos and records went missing. Nothing private travels that way (no password, no PIN):
+  the worst someone on the same Wi-Fi could do is see which teams are followed. Updates still come over a secure
+  connection and must carry the owner's signature.
 - **Updates over Wi-Fi** install only if they are signed with the owner's private key
   (`ticker-release-key.pem`, kept on Andrew's computer, never on GitHub). The ticker holds just the public
   half, which can check a signature but not make one, and checks every file's size and SHA-256 fingerprint
   against the signed list. A forged list, a changed file or a tampered download is refused (tested). If a new
   version fails to start 3 times, the old one comes back by itself and that version is never tried again.
   To release: commit and push `board/`, run `python3 tools/release.py PATH/TO/ticker-release-key.pem`, commit
-  and push `release/`. Tickers check between 3 and 5 AM, or at once from "Check for an update now".
+  and push `release/`. Tickers check between 3 and 5 AM, or from "Check for an update now". Either way the
+  ticker restarts first and checks straight after joining Wi-Fi, when nearly all its memory is free (GitHub
+  only answers on a secure connection); the screen says CHECKING FOR AN UPDATE, then UP TO DATE or UPDATING.
   **Back up the key file.** Without it no update can ever reach the tickers again (they would need Thonny).
 - The home Wi-Fi password is stored on the board itself, so anyone who takes the ticker and plugs it into a
   computer could read it (as with most smart gadgets). A guest Wi-Fi network avoids that.
@@ -182,3 +193,12 @@ the on-screen QR code. Expect the first power-up to need a fix or two. Tell Clau
 Shell say.
 
 Team logos are ESPN's pictures, downloaded onto the board. Fine on a gift at home; not for anything sold.
+
+## Letters and logos
+
+- The bold letters and big score digits are the X Window System's hand-drawn Helvetica Bold dot fonts
+  (`tools/fonts/`, Adobe's notice in `tools/fonts/COPYRIGHT`), baked by `tools/make_font.py` into `board/*.fnt`
+  at one bit per dot: every dot is fully on or off, which is what looks crisp on LEDs.
+- Logos are ESPN's 32-dot pictures, redrawn once for the panel (`board/tk_logo.py`): clean edges instead of a
+  dim halo, near-black left dark, colours a third stronger. They stay on the board and are never put in this
+  repository.

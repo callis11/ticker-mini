@@ -4,7 +4,55 @@ Start here in a new chat about the Mini. `README.md` is the setup guide written 
 things stand and the technical side. Andrew wants direct recommendations, research first, everything tested
 before it is called working, and this file updated after every change.
 
-## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.0 (Dec 18, 2026, afternoon): the full review Andrew asked for** ("complete review ... make this clean ...
+  only got a couple days left ... needs to be absolutely perfect", they are gifts he cannot troubleshoot).
+  WHAT WAS WRONG (found on his real board over USB and by reading the code):
+  1. *Secure connections ran out of memory* after the ticker had run a while (OSError 12). That is why only the
+     first team's record loaded, logos went missing (the team-colour square is the stand-in) and "Check for an
+     update" said could not reach GitHub. Tested from the board's prompt: site.api.espn.com, a.espncdn.com and
+     api.open-meteo.com all answer 200 on a PLAIN connection (port 80); raw.githubusercontent.com and
+     api.weather.gov answer 301 (secure only). So `tk_data.TLS = False` now: scores, logos, weather and the town
+     lookup go plain (almost no memory). Only weather warnings (every 10 min) and updates still go secure.
+  2. *Starvation*: `tick()` does one download per pass in a fixed order and logos and the update check were last,
+     so busy score nights held them off. Now: confirm and the update request come first, and logos take every
+     other turn. `fetch_one_logo` returns True when it used the turn; a team is tried again once ESPN's page
+     names its picture (`mark`), and connection failures retry every 2 min up to 6 times.
+  3. *Updates*: the check now runs right after a restart, before anything else uses memory
+     (`update_at_start`, asked for by the file `upd_check` written just before `reset()`), for both the phone
+     button and the 3-5 AM check (so the ticker restarts once a night when auto-update is on). Ticker shows
+     CHECKING FOR AN UPDATE / UPDATING TO VERSION x / UP TO DATE / NO UPDATE + reason. Not started until
+     the running version is confirmed (so a restart never counts as a failed start of a new version).
+     `tools/release.py` now signs BEFORE writing: a missing key no longer leaves an empty manifest.sig
+     (that happened to the 1.21 release: main had an empty .sig for a while; harmless, tickers just said
+     could not reach GitHub).
+  WHAT CHANGED ON SCREEN:
+  - Letters: X11 Helvetica Bold dot fonts (hand-drawn per size, from Debian xfonts-75dpi; notice in
+    tools/fonts/COPYRIGHT) replace the thickened DejaVu he "was not loving". Files h8/h10/h12/h14 (all letters)
+    and d18/d24 (digits only), format TKF2 = one bit per dot, 7 KB in all (was ~35 KB), so fonts are no
+    longer freed before secure connections. `g.ftext(s, x, y, c, k)`: y is the row capitals start on.
+  - Sports screen: league (gold) and the TIME OF DAY (grey) on the top line "like weather" unless the bottom
+    line is the clock; names bold under the logos; score in d24 (d18 when either side has 3 digits); under it the
+    game clock (green, blinking red dot), then down and distance, then ball spot; FINAL / FINAL SAT in grey.
+    Gold bar under the score of the team with the ball. Before a game, down the middle: AT, day (if not today),
+    start time, spread, O/U, channel.
+  - Bottom line: bold (h10); team names in their own colours, scores white, live clock green; "AT" not "@".
+    Weather on the bottom line and the weather screen's days ahead have little sun/cloud/rain/snow/storm pictures
+    (`scr.mini`). A strip piece with colour None is a picture.
+  - Weather and trivia wait until the bottom scores have all gone by; until then the games keep taking turns
+    (render loop: `cyc`, `self.lap_done`; gives up after 90 s).
+  - Trivia: "TRIVIA - CATEGORY" header, no countdown bar, no time of day (he asked for all three).
+  - Logos (`tk_logo.png_to_lg`): hard edge (alpha < 110 off), near-black off, colours 35% further from grey.
+    Checked against 14 real ESPN logos fetched in the laptop's browser: all are 32x32 8-bit RGBA; red+white
+    logos (Red Wings) arrive pink and the stronger colour fixes that. Old .lg files are cleared once
+    (`new_logo_style`, marker file logos/v2).
+  - Colour tone (`tk_gfx.TONES`, setting `tone`, phone page "Colour": Cool / Natural / Warm, default Natural):
+    his photos show the panel leaning blue-green (gold looks green-white). Natural = green x0.88, blue x0.80
+    before the driver's gamma. NOT yet judged by eye on the panel: ask Andrew which looks best.
+  - Brightness default 40 (was 60; he said it was a little bright). His own board keeps its saved setting.
+  - My Teams rows in bold h8.
+  STILL TO WATCH: the first Wi-Fi update from 2.0 to a later version on the real board; colour tone by eye;
+  the demo's main loop does not mirror "wait for the scroll" (screens do match, 15 scenes checked).
 - **v1.21 (Dec 18, 2026, ~2:45 PM): renamed ScoreBoxTicker everywhere** (Andrew: "Should be ScoreBoxTicker",
   chose Everywhere): start-up screen SCOREBOXTICKER, phone page and icon title, setup Wi-Fi ScoreBoxTicker-Setup,
   README, demo. Andrew is not sure about the trivia font (b12/b11/b10 crisp-thick, f14 big) -- to revisit.

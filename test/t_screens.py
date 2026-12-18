@@ -8,7 +8,7 @@ OUT=RIG + '/out/screens/'
 last=[None]
 def _of(fb): last[0]=bytes(fb)
 interstate75.on_frame=_of
-g=tk_gfx.Gfx()
+g=tk_gfx.Gfx(); g.tone = 0
 def snap(name):
     g.show(); open(OUT+name+'.raw','wb').write(last[0])
 class App: pass
@@ -31,7 +31,7 @@ S.sports(g, app, live); S.bottom(g, app); snap('1_sports_live_logos')
 app.cfg['logos']=False; S.sports(g, app, live); S.bottom(g, app); snap('2_sports_live_bars')
 fin=mk('NFL','DET','31','TEN','24','post','Final','0076b6','4b92db'); app.scroll=420; S.sports(g, app, fin); S.bottom(g, app); snap('3_sports_final')
 pre=mk('CBB','MSU','','MICH','','pre','',  '18453b','00274c','8-2','9-1',now+3*86400,7,12); app.segs=[]; S.sports(g, app, pre); S.bottom(g, app); snap('4_sports_pregame_ranked')
-odd=mk('NFL','DET','','CHI','','pre','','0076b6','0b162a','11-3','4-10',now+4*86400); odd.odds='DET -3.5'; odd.ou='47.5'; odd.tv='FOX'
+odd=mk('NFL','DET','','CHI','','pre','','0076b6','0b162a','11-3','4-10',(now//86400+4)*86400+18*3600); odd.odds='DET -3.5'; odd.ou='47.5'; odd.tv='FOX'
 S.sports(g, app, odd, True); snap('31_pregame_line_channel')
 old=mk('NFL','DET','34','CHI','17','post','Final','0076b6','0b162a',when=now-4*86400); S.sports(g, app, old, True); snap('32_last_week_final')
 app.wx={'temp':28,'feels':19,'code':73,'days':[('MON',73,31,22),('TUE',3,35,25),('WED',61,41,33),('THU',0,38,20),('FRI',95,44,30)],'off':-18000}
@@ -42,9 +42,9 @@ tv=tk_data.Trivia('trivia.txt'); print('trivia', len(tv.offs), 'questions,', len
 longest=None
 for i in range(len(tv.offs)):
     f=open('trivia.txt','rb'); f.seek(tv.offs[i]); p=str(f.readline(),'utf-8').strip().split('|'); f.close()
-    n=len(S.qfit(g,p[1],52)[1])
+    n=len(S.qfit(g,p[1],53)[1])
     if longest is None or n>longest[0] or (n==longest[0] and len(p[1])>len(longest[1][1])): longest=(n,p)
-    if S.qfit(g,p[2],52)[0] is None: print('answer too long', p)
+    if S.qfit(g,p[2],53)[0] is None: print('answer too long', p)
 print('most lines:', longest[0], longest[1])
 S.trivia(g, app, tuple(longest[1]), 3000, 9000, False); snap('7_trivia_longest_q')
 S.trivia(g, app, tuple(longest[1]), 0, 9000, True); snap('8_trivia_answer')
@@ -60,8 +60,8 @@ g.level=256; S.sports(g, app, live); S.bottom(g, app); snap('16_full_bright')
 # --- top and bottom choices
 g.level=150
 app.boards['NFL'][1].a.id='8'; app.cfg['teams']=[['NFL','8','DET','Lions','0076b6','bbbbbb']]
-S.build_strip(g, app); assert not any('DET 31' in x[0] for x in app.segs), 'my team must not repeat on the bottom'
-assert any('DET 102' in x[0] for x in app.segs), 'another league team with the same letters stays'
+S.build_strip(g, app); assert 'DET 31' not in ' '.join(x[0] for x in app.segs), 'my team must not repeat on the bottom'
+assert 'DET 102' in ' '.join(x[0] for x in app.segs), 'another league team with the same letters stays'
 app.cfg['teams']=[]; S.build_strip(g, app); app.scroll=150
 app.wx={'temp':28,'feels':19,'code':73,'days':[('MON',73,31,22),('TUE',3,35,25),('WED',61,41,33),('THU',0,38,20),('FRI',95,44,30)],'off':-18000}
 S.weather(g, app, True); S.bottom(g, app); snap('19_weather_with_scores_below')
@@ -69,15 +69,15 @@ allq=[]
 for i in range(len(tv.offs)):
     f=open('trivia.txt','rb'); f.seek(tv.offs[i]); allq.append(tuple(str(f.readline(),'utf-8').strip().split('|'))); f.close()
 def first(room, k): return [p for p in allq if S.qfit(g, p[1], room)[0]==k][0]
-short=first(41,'b10')
+short=first(42,'h10')
 def tally(room, i):
     n={}
     for p in allq:
         k=S.qfit(g,p[i],room)[0]; n[k]=n.get(k,0)+1
     return n
-print('question sizes, whole screen:', tally(52,1), '| with the bottom line:', tally(41,1), '| answers:', tally(52,2))
-S.trivia(g, app, first(52,'f14'), 3000, 9000, False); snap('33_trivia_big')
-S.trivia(g, app, first(52,'b12'), 3000, 9000, False); snap('34_trivia_b12')
+print('question sizes, whole screen:', tally(53,1), '| with the bottom line:', tally(42,1), '| answers:', tally(53,2))
+S.trivia(g, app, first(53,'h14'), 3000, 9000, False); snap('33_trivia_big')
+S.trivia(g, app, first(53,'h12'), 3000, 9000, False); snap('34_trivia_b12')
 assert S.trivia_fits(g, short); print('longest question takes', longest[0], 'lines; fits above the bottom line:', S.trivia_fits(g, tuple(longest[1])))
 S.trivia(g, app, short, 3000, 9000, False, True); S.bottom(g, app); snap('20_trivia_with_scores_below')
 S.trivia(g, app, short, 0, 9000, True, True); S.bottom(g, app); snap('21_answer_with_scores_below')

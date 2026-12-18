@@ -16,13 +16,21 @@ ICE = (170, 225, 255)
 ORDERS = ("RGB", "RBG", "GRB", "GBR", "BRG", "BGR")
 
 
+# The panels' blue and green LEDs are stronger than the red ones, so untouched colours look cold: white leans
+# blue, gold leans green.  Each tone turns green and blue down a little (red stays as it is).  0 = the panel's
+# own colours, 1 = natural (the default), 2 = warm.  (green, blue) out of 256.
+TONES = ((256, 256), (226, 205), (212, 184))
+
+
 @micropython.viper
-def _dim(buf: ptr8, n: int, lvl: int):
-    # Turn the whole picture down just before it goes to the panels (lvl 0-256).
+def _dim(buf: ptr8, n: int, lr: int, lg: int, lb: int):
+    # Turn the whole picture down, and balance its colours, just before it goes to the panels (0-256 each).
     i = 0
     while i < n:
-        buf[i] = (buf[i] * lvl) >> 8
-        i += 1
+        buf[i] = (buf[i] * lb) >> 8
+        buf[i + 1] = (buf[i + 1] * lg) >> 8
+        buf[i + 2] = (buf[i + 2] * lr) >> 8
+        i += 4
 
 
 class Gfx:
@@ -36,6 +44,7 @@ class Gfx:
         except TypeError:
             self.fb = self.d._fb          # desk-computer test rig
         self.level = 150                  # brightness, 0-256
+        self.tone = 1                     # colour balance: see TONES
         self.pens = {}
         self.small = False
         self.d.set_font("bitmap8")
@@ -145,23 +154,34 @@ class Gfx:
             self.fonts[k] = f
         return f
 
-    def ftext(self, s, x, y, c, k="b10"):
+    def ftext(self, s, x, y, c, k="h10"):
+        """Bold letters. y = the row where the capital letters start."""
         f = self.font(k)
         if f is None:
             self.text(s, x, y, c)
         else:
             f.draw(self.fb, s, x, y, c, W, H)
 
-    def fwidth(self, s, k="b10"):
+    def fwidth(self, s, k="h10"):
         f = self.font(k)
         return self.width(s) if f is None else f.width(s)
 
-    def fctext(self, s, y, c, k="b10"):
-        self.ftext(s, (W - self.fwidth(s, k)) // 2, y, c, k)
+    def fctext(self, s, y, c, k="h10", x0=0, x1=W):
+        self.ftext(s, x0 + (x1 - x0 - self.fwidth(s, k)) // 2, y, c, k)
+
+    def frtext(self, s, xr, y, c, k="h10"):
+        self.ftext(s, xr - self.fwidth(s, k), y, c, k)
+
+    def ffit(self, s, room, k="h10"):
+        """The text, cut short if it is wider than room."""
+        while s and self.fwidth(s, k) > room:
+            s = s[:-1]
+        return s
 
     def show(self):
-        if self.level < 256:
-            _dim(self.fb, len(self.fb), self.level)
+        t = TONES[self.tone if 0 <= self.tone < len(TONES) else 0]
+        if self.level < 256 or self.tone:
+            _dim(self.fb, len(self.fb), self.level, (self.level * t[0]) >> 8, (self.level * t[1]) >> 8)
         self.i75.update()
 
     def button(self, n):

@@ -19,7 +19,8 @@ LEAGUE_ORDER = ("NFL", "NBA", "NHL", "MLB", "CFB", "CBB")
 LOGO_DIR = {"NFL": "nfl", "NBA": "nba", "NHL": "nhl", "MLB": "mlb", "CFB": "ncaa", "CBB": "ncaa"}
 DAYS = ("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN")
 
-TLS = True          # main.py turns this off if the secure connection will not work on this board
+TLS = False         # ESPN and the weather service answer on a plain connection, which needs almost no memory;
+                    # a secure one needs a big piece the board often cannot spare.  main.py switches after 3 failures.
 
 
 class Side:
@@ -415,8 +416,10 @@ async def locate(place):
     """ZIP code or 'Town, State' -> {'lat','lon','title'} or None."""
     name, _, hint = place.partition(",")
     hint = hint.strip().lower()
-    b = await tk_net.get_small("geocoding-api.open-meteo.com",
-                               "/v1/search?name=" + _q(name) + "&count=5&language=en&format=json", TLS)
+    path = "/v1/search?name=" + _q(name) + "&count=5&language=en&format=json"
+    b = await tk_net.get_small("geocoding-api.open-meteo.com", path, TLS)
+    if not b:                                  # looked up once per town: worth trying the other kind of connection
+        b = await tk_net.get_small("geocoding-api.open-meteo.com", path, not TLS)
     if not b:
         return None
     try:
@@ -516,7 +519,7 @@ async def fetch_warnings(lat, lon):
                {"/features/properties": {"event": "ev", "severity": "sev", "ends": "end", "expires": "exp"}},
                {"/features/properties": "P"}, _WarnSink(out))
     st = await tk_net.get("api.weather.gov", "/alerts/active?point=%.4f,%.4f" % (float(lat), float(lon)),
-                          w.feed, TLS, timeout=30)
+                          w.feed, True, timeout=30)      # this service only answers on a secure connection
     return out if st == 200 else None
 
 

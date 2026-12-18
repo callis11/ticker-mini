@@ -29,9 +29,9 @@ def _tls():
 async def _get(host, path, tls, on_chunk, port, piece):
     reader = None
     try:
-        if before:
-            before()
-        gc.collect()                # a secure connection needs about 40 KB in one piece: tidy up first
+        if before and tls:
+            before()                # a secure connection needs about 40 KB in one piece: lend it the logos' memory
+        gc.collect()
         if FORCE:
             reader, writer = await asyncio.open_connection(FORCE[0], FORCE[1])
         elif tls:

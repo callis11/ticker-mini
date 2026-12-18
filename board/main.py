@@ -14,13 +14,13 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "1.21"
+VERSION = "2.0"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
 BOTS = ("scores", "weather", "clock", "off")       # what the bottom line can show
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
-           "mode": "mix", "bright": 60, "logos": True, "alerts": True,
+           "mode": "mix", "bright": 40, "tone": 1, "logos": True, "alerts": True,
            "teams": [["CFB","127","MSU","Michigan St","18453b","ffffff"],["CBB","127","MSU","Michigan St","18453b","ffffff"],["NFL","8","DET","Lions","0076b6","bbbbbb"],["MLB","6","DET","Tigers","0c2340","fa4616"],["NBA","8","DET","Pistons","c8102e","1d42ba"]],  # Spartans (football and basketball), Lions, Tigers, Pistons; changeable on the phone page
            "bot": "scores", "bot_all": False, "hold": False, "delay": 0,
            "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
@@ -121,29 +121,29 @@ class App:
                 pass
 
     def free_pictures(self):
-        """Logos and fonts are read back from the board's storage when next drawn; their memory is lent to
-        the secure connection, which needs a big piece of memory in one go."""
+        """Logos are read back from the board's storage when next drawn; their memory is lent to a secure
+        connection, which needs a big piece of memory in one go."""
         self.g.lgs = {}
-        self.g.fonts = {}
 
     # ------------------------------------------------------------ settings
     def set_bright(self):
         self.g.level = max(12, min(256, int(self.cfg["bright"] * 2.56)))
+        self.g.tone = self.cfg.get("tone", 1)
 
     def league_names(self):
         return tk_data.LEAGUE_ORDER
 
     def state(self):
         c = self.cfg
-        return {"v": VERSION, "name": c["name"], "mode": c["mode"], "bright": c["bright"], "logos": c["logos"],
+        return {"v": VERSION, "name": c["name"], "mode": c["mode"], "bright": c["bright"], "tone": c.get("tone", 1), "logos": c["logos"],
                 "alerts": c["alerts"], "bot": c["bot"], "bot_all": c["bot_all"], "hold": c["hold"], "delay": c["delay"], "places": [[p[0], p[1]] for p in c["places"]],
                 "welcomed": c["welcomed"], "setup_lock": c["setup_lock"], "place": c["place"], "town": c["town"], "teams": c["teams"],
                 "leagues": c["leagues"], "all": list(tk_data.LEAGUE_ORDER), "cats": self.trivia.cats,
                 "cats_off": c["cats_off"], "sleep": c["sleep"], "order": c["order"], "ip": self.ip,
                 "busy": list(self.lists), "night": c["night"], "note": c["note"], "note_until": c["note_until"],
                 "upsets": c["upsets"], "wxwarn": c["wxwarn"], "auto_update": c["auto_update"],
-                "status": "Memory free %d KB. %d of %d teams' records loaded. %s" % (
-                    gc.mem_free() // 1024, len(self.tstats), len(c["teams"]),
+                "status": "Memory free %d KB. %d of %d teams' records loaded. %d logos saved. %s" % (
+                    gc.mem_free() // 1024, len(self.tstats), len(c["teams"]), self.logo_count(),
                     ("Recent download problems: " + "; ".join(tk_net.errors)) if tk_net.errors else "No download problems."),
                 "update": "Version " + VERSION + (". " + self.upd_state if self.upd_state else "")}
 
@@ -156,6 +156,9 @@ class App:
                 self.replan = True
             if "bright" in d:
                 c["bright"] = max(5, min(100, int(d["bright"])))
+                self.set_bright()
+            if d.get("tone") in (0, 1, 2):
+                c["tone"] = d["tone"]
                 self.set_bright()
             for k in ("logos", "alerts", "bot_all", "hold", "upsets", "wxwarn", "auto_update"):
                 if k in d:
@@ -240,7 +243,7 @@ class App:
             self.link_until = time.ticks_add(time.ticks_ms(), 15000)
         elif a == "update":
             self.upd_now = True
-            self.upd_state = "checking..."
+            self.upd_state = "restarting to check..."
         elif a == "restart":
             save_cfg(self.cfg)
             asyncio.create_task(self.restart_soon())
@@ -548,6 +551,10 @@ class App:
         held = None
         gen = 0
         self.msg_until = 0
+        cyc = []                    # the games shown since the last weather / trivia screen
+        ci = 0
+        blk_t0 = 0                  # when this run of games began
+        self.lap_done = True        # have the scores at the bottom gone all the way by since then?
         while True:
             now = time.ticks_ms()
             a = g.button(0)
@@ -591,6 +598,7 @@ class App:
                 if self.alerts and kind != "alert":
                     kind, data, dur, t0 = "alert", self.alerts.pop(0), 5000, now
                 el = time.ticks_diff(now, t0)
+                forced = self.skip
                 if self.skip:
                     self.skip = False
                     el = dur
@@ -598,7 +606,25 @@ class App:
                     if self.replan or not self.plan:
                         self.plan = self.build_plan()
                         self.replan = False
-                    kind, data, dur = self.plan.pop(0)
+                    was = kind
+                    scrolling = self.cfg["bot"] == "scores" and bool(self.segs)
+                    if (was == "sports" and self.plan[0][0] not in ("sports", "game") and not forced and cyc
+                            and scrolling and not self.lap_done and time.ticks_diff(now, blk_t0) < 90000):
+                        # weather and trivia wait until the scores at the bottom have all gone by:
+                        # until then the games keep taking turns on top
+                        kind, data, dur = cyc[ci % len(cyc)]
+                        ci += 1
+                    else:
+                        kind, data, dur = self.plan.pop(0)
+                        if kind == "sports":
+                            if was != "sports":              # a new run of games: the bottom line starts over
+                                cyc = []
+                                ci = 0
+                                blk_t0 = now
+                                self.scroll = 0
+                                self.lap_done = not scrolling
+                            if len(cyc) < 12:
+                                cyc.append((kind, data, dur))
                     t0 = now
                     el = 0
                 # is the bottom line showing under this screen?
@@ -648,6 +674,10 @@ class App:
                 if low:
                     scr.bottom(g, self)
                     self.scroll += 1
+                    if self.segs and self.scroll % (self.seg_w + scr.W) == 0:
+                        self.lap_done = True                 # the last score has left the screen:
+                        if kind == "sports" and self.plan and self.plan[0][0] not in ("sports", "game"):
+                            t0 = time.ticks_add(now, -dur)   # move on to the weather / trivia now
             g.show()
             await asyncio.sleep_ms(wait)
 
@@ -692,9 +722,11 @@ class App:
         if not ip:
             await self.setup_mode(True)
         self.ip = ip
-        await asyncio.start_server(self.web.handle, "0.0.0.0", self.port)
         tk_net.set_clock()
         self.msg = None
+        await self.update_at_start()          # before anything else uses memory
+        self.new_logo_style()
+        await asyncio.start_server(self.web.handle, "0.0.0.0", self.port)
         self.show_link_at_start(ip)
         while True:
             if time.time() - getattr(self, "memt", 0) > 60:    # memory report in Thonny's shell once a minute
@@ -716,6 +748,37 @@ class App:
         if self.dirty and now >= self.dirty:
             self.dirty = 0
             save_cfg(c)
+        # a new version that has run for two minutes is a keeper: drop the old files kept in case it failed
+        if not self.confirmed and now - self.started > 120:
+            self.confirmed = True
+            import tk_boot
+            tk_boot.confirm()
+            for n in ("f9.fnt", "f14.fnt", "b10.fnt", "b11.fnt", "b12.fnt"):     # letter files older versions used
+                try:
+                    os.remove(n)
+                except OSError:
+                    pass
+        # updates: overnight (3 to 5 AM) once a day if switched on, or when asked on the phone page.  The check
+        # itself runs right after a restart (see update_at_start), when nearly all the memory is free.
+        t = scr.local(self)
+        if self.confirmed and (self.upd_now or (c["auto_update"] and 3 <= t[3] < 5 and self.upd_day != t[0:3]
+                                                and now - self.started > 600)):
+            asked = self.upd_now
+            self.upd_now = False
+            self.upd_day = t[0:3]
+            with open("upd_check", "w") as f:
+                f.write("ask" if asked else "auto")
+            save_cfg(c)
+            self.msg = [("CHECKING", GOLD, False), ("FOR AN UPDATE", GREY, False)]
+            self.msg_until = 0
+            await asyncio.sleep(2)
+            reset()
+        # team pictures take turns with everything else, so a busy night of scores cannot hold them up
+        self.turn = not getattr(self, "turn", False)
+        if self.turn and c["logos"] and self._due("logo", now):
+            self.due["logo"] = now + 2
+            if await self.fetch_one_logo():
+                return
         for i, p in enumerate(c["places"]):                    # up to 3 weather towns
             if p[2] is None and self._due("loc" + p[0], now):
                 loc = await tk_data.locate(p[0])
@@ -807,38 +870,11 @@ class App:
                     self.fails = 0
             self.due["b" + best] = now + gap
             return
-        # a new version that has run for two minutes is a keeper: drop the old files kept in case it failed
-        if not self.confirmed and now - self.started > 120:
-            self.confirmed = True
-            import tk_boot
-            tk_boot.confirm()
-        # updates: overnight (3 to 5 AM) once a day if switched on, or right away when asked on the phone page
-        t = scr.local(self)
-        if self.upd_now or (c["auto_update"] and 3 <= t[3] < 5 and self.upd_day != t[0:3] and now - self.started > 600):
-            self.upd_now = False
-            self.upd_day = t[0:3]
-            asked = self.upd_state == "checking..."
-            if asked:                                   # tapped on the phone: say so on the ticker too
-                self.msg = [("CHECKING", GOLD, False), ("FOR AN UPDATE", GREY, False)]
-                self.msg_until = 0
-            import tk_update
-            try:
-                note = await tk_update.check(self, VERSION)
-            except Exception as e:
-                note = "check failed: " + repr(e)[:40]
-            self.upd_state = "%s (checked %s)" % (note, tk_data.clock_text(scr.local(self)))
-            print("update:", self.upd_state)
-            if asked:
-                self.msg = [("UP TO DATE", GOLD, False), ("VERSION " + VERSION, GREY, False)] if note == "up to date" \
-                    else [("NO UPDATE", RED, False), (note.split(" (")[0][:22].upper(), GREY, False)]
-                self.msg_until = time.ticks_add(time.ticks_ms(), 6000)
-            gc.collect()
-            return
         # weather service warnings for the first town (US only; elsewhere the service just says no)
         p0 = c["places"][0] if c["places"] else None
         if c["wxwarn"] and p0 and p0[2] is not None and self._due("nws", now):
             w = await tk_data.fetch_warnings(p0[2], p0[3])
-            self.due["nws"] = now + (300 if w is not None else 900)
+            self.due["nws"] = now + (600 if w is not None else 900)
             if w is not None:
                 for x in w:
                     if x not in self.warn_seen:             # a new warning: straight onto the screen
@@ -850,9 +886,56 @@ class App:
                 if not w:
                     self.warn_seen = set()
             return
-        if c["logos"] and self._due("logo", now):
-            self.due["logo"] = now + 3
-            await self.fetch_one_logo()
+
+    async def update_at_start(self):
+        """Look for a new version now, straight after joining Wi-Fi: GitHub only answers on a secure connection,
+        which needs one big piece of memory, and this is the moment nearly all of it is free.  Only runs when
+        asked for by the file upd_check, left just before the restart (phone page, or the overnight check)."""
+        try:
+            with open("upd_check") as f:
+                why = f.read()
+            os.remove("upd_check")
+        except OSError:
+            return
+        self.upd_day = scr.local(self)[0:3]
+        self.msg = [("CHECKING", GOLD, False), ("FOR AN UPDATE", GREY, False)]
+        self.msg_until = 0
+        import tk_update
+        try:
+            note = await tk_update.check(self, VERSION)
+        except Exception as e:
+            note = "check failed: " + repr(e)[:40]
+        self.upd_state = "%s (checked %s)" % (note, tk_data.clock_text(scr.local(self)))
+        print("update:", self.upd_state)
+        if why == "ask":
+            self.msg = [("UP TO DATE", GOLD, False), ("VERSION " + VERSION, GREY, False)] if note == "up to date" \
+                else [("NO UPDATE", RED, False), (note.split(" (")[0][:22].upper(), GREY, False)]
+            self.msg_until = time.ticks_add(time.ticks_ms(), 6000)
+        else:
+            self.msg = None
+        gc.collect()
+
+    def logo_count(self):
+        try:
+            return sum(1 for n in os.listdir("logos") if n.endswith(".lg"))
+        except OSError:
+            return 0
+
+    def new_logo_style(self):
+        """Logos saved by an older version were drawn with soft edges and paler colours: clear them out once,
+        so they are fetched again and redrawn the new way."""
+        try:
+            os.stat("logos/v2")
+            return
+        except OSError:
+            pass
+        try:
+            for n in os.listdir("logos"):
+                os.remove("logos/" + n)
+            with open("logos/v2", "w") as f:
+                f.write("1")
+        except OSError:
+            pass
 
     # ------------------------------------------------------------ TV delay
     # Fresh scores wait here until they are as old as the TV delay, so the ticker never shows a score
@@ -895,20 +978,23 @@ class App:
             self.replan = True
 
     async def fetch_one_logo(self):
-        """Team pictures come from ESPN the first time a team shows up, then stay on the board."""
+        """Team pictures come from ESPN the first time a team shows up, then stay on the board.
+        True if it went to ESPN for one (so the caller knows this turn is used up)."""
         mine, rest = self.featured()
         for gm in mine + rest:
             for s in (gm.a, gm.h):
                 path = scr.logo_path(gm.lg, s)
-                if path in self.logo_tried or exists(path):
+                mark = path + ("+" if s.logo else "")       # tried again once ESPN's page names the picture itself
+                if mark in self.logo_tried or exists(path):
                     continue
-                self.logo_tried.add(path)           # one try per team each time the ticker is switched on
+                self.logo_tried.add(mark)
                 d, key = scr.logo_key(gm.lg, s)
                 tries = ["%s/500-dark/%s.png" % (d, key)]
                 if s.logo:
                     tries.append(s.logo)
                 tries.append("%s/500/%s.png" % (d, key))
                 net_fail = False
+                print("logo: getting", path)
                 for src in tries:
                     with open("logo.part", "wb") as f:
                         st = await tk_net.get("a.espncdn.com", "/combiner/i?img=/i/teamlogos/%s&h=32&w=32" % src,
@@ -923,17 +1009,20 @@ class App:
                     if ok:
                         import tk_logo
                         try:
-                            done = tk_logo.png_to_lg("logo.part", path)   # clean up the faded edges once, keep that
+                            done = tk_logo.png_to_lg("logo.part", path)   # redraw it for the panel once, keep that
                         except MemoryError:
                             # memory too broken up right now: leave the download and try again in a minute
-                            self.logo_tried.discard(path)
+                            self.logo_tried.discard(mark)
                             self.due["logo"] = time.time() + 60
                             gc.collect()
-                            return
+                            return True
+                        except Exception as e:                            # a picture it cannot read: next source
+                            print("logo: could not read", src, repr(e))
+                            done = False
                         if done:
                             self.g.no_logo.discard(path)
                             os.remove("logo.part")
-                            return
+                            return True
                 try:
                     os.remove("logo.part")
                 except OSError:
@@ -943,9 +1032,11 @@ class App:
                     n = self.logo_fails.get(path, 0) + 1
                     self.logo_fails[path] = n
                     if n < 6:
-                        self.logo_tried.discard(path)
+                        self.logo_tried.discard(mark)
                         self.due["logo"] = time.time() + 120
-                return
+                print("logo: none for", path, "(could not reach ESPN)" if net_fail else "(ESPN has no picture)")
+                return True
+        return False
 
     async def run(self):
         asyncio.create_task(self.render())

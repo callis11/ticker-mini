@@ -43,8 +43,9 @@ def main():
     data = manifest(board, commit, version)
     out = os.path.join(ROOT, "release")
     os.makedirs(out, exist_ok=True)
-    open(os.path.join(out, "manifest.json"), "wb").write(data)
-    open(os.path.join(out, "manifest.sig"), "w").write(sign(data, sys.argv[1]))
+    sig = sign(data, sys.argv[1])           # first: if the key is missing nothing is written, so a release
+    open(os.path.join(out, "manifest.json"), "wb").write(data)     # already published is never left half-made
+    open(os.path.join(out, "manifest.sig"), "w").write(sig)
     print("release %s at %s: %d files signed" % (version, commit[:7], len(json.loads(data)["files"])))
 
 

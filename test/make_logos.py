@@ -14,9 +14,10 @@ for name, col, ring, mode in (("nfl_sf_32", (200, 30, 40, 255), (255, 255, 255, 
     im = logo(col, ring, mode); im.save("logos/%s.png" % name)
     px = []
     for r, g, b, a in Image.open("logos/%s.png" % name).convert("RGBA").getdata():
-        if a < 40: px += [0, 0, 0]
-        elif a < 255: px += [r * a // 255, g * a // 255, b * a // 255]
-        else: px += [r, g, b]
+        if a < 110 or max(r, g, b) < 56: px += [0, 0, 0]
+        else:
+            l = (r * 3 + g * 6 + b) // 10
+            px += [max(0, min(255, l + (c - l) * 27 // 20)) for c in (r, g, b)]
     want[name] = px
     faded = sum(1 for p in im.convert("RGBA").getdata() if 0 < p[3] < 255)
     print(name, mode, "pixels with faded edges:", faded)
