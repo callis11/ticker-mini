@@ -438,8 +438,8 @@ async def locate(place):
 
 async def fetch_weather(lat, lon):
     path = ("/v1/forecast?latitude=%s&longitude=%s&current=temperature_2m,apparent_temperature,weather_code"
-            "&daily=weather_code,temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit"
-            "&timezone=auto&forecast_days=5" % (lat, lon))
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&temperature_unit=fahrenheit"
+            "&hourly=snowfall&forecast_hours=24&timezone=auto&forecast_days=5" % (lat, lon))
     b = await tk_net.get_small("api.open-meteo.com", path, TLS)
     if not b:
         return None
@@ -453,11 +453,88 @@ async def fetch_weather(lat, lon):
             wd = time.gmtime(time.mktime((int(s[0:4]), int(s[5:7]), int(s[8:10]), 12, 0, 0, 0, 0)))[6]
             days.append((DAYS[wd], d["weather_code"][i], round(d["temperature_2m_max"][i]),
                          round(d["temperature_2m_min"][i])))
+        sun = []
+        for k in ("sunrise", "sunset"):                       # today's, local time: "2026-12-18T07:58"
+            v = (d.get(k) or [""])[0]
+            sun.append(_hm(v[11:16]) if len(v) >= 16 else "")
+        snow = None                                          # the first of the next 24 hours with snow in it
+        hr = j.get("hourly") or {}
+        for i, v in enumerate(hr.get("snowfall") or ()):
+            if v and v > 0:
+                snow = "NOW" if i == 0 else _hm(hr["time"][i][11:16], False)
+                break
         return {"temp": round(c["temperature_2m"]), "feels": round(c["apparent_temperature"]),
-                "code": c["weather_code"], "days": days, "off": int(j.get("utc_offset_seconds", 0))}
+                "code": c["weather_code"], "days": days, "off": int(j.get("utc_offset_seconds", 0)),
+                "sun": sun, "snow": snow}
     except (ValueError, KeyError, TypeError, IndexError) as e:
         print("weather unreadable", repr(e))
         return None
+
+
+def _hm(s, mins=True):
+    """'17:05' -> '5:05 PM' ('5 PM' without minutes)."""
+    try:
+        h = int(s[0:2])
+        m = int(s[3:5])
+    except ValueError:
+        return ""
+    t = ("%d:%02d" % (h % 12 or 12, m)) if mins else "%d" % (h % 12 or 12)
+    return t + (" AM" if h < 12 else " PM")
+
+
+class _WarnSink:
+    def __init__(self, out):
+        self.out = out
+        self.p = None
+
+    def enter(self, t):
+        self.p = {}
+
+    def leave(self, t):
+        p = self.p
+        if p and p.get("ev"):
+            sev = p.get("sev", "")
+            ev = p["ev"]
+            # warnings, and anything the weather service itself rates severe or extreme
+            if ev.endswith("Warning") or sev in ("Severe", "Extreme"):
+                end = p.get("end") or p.get("exp") or ""
+                x = (ev.upper()[:40], _hm(end[11:16]) if len(end) >= 16 else "")
+                if x not in self.out and len(self.out) < 3:
+                    self.out.append(x)
+        self.p = None
+
+    def val(self, t, v):
+        if self.p is not None and v != "null":
+            self.p[t] = v
+
+
+async def fetch_warnings(lat, lon):
+    """Active National Weather Service warnings for a spot: [(event, until), ...], [] if none,
+    None if it could not be read (outside the US the service has nothing)."""
+    out = []
+    w = Walker({"", "/features", "/features/properties"},
+               {"/features/properties": {"event": "ev", "severity": "sev", "ends": "end", "expires": "exp"}},
+               {"/features/properties": "P"}, _WarnSink(out))
+    st = await tk_net.get("api.weather.gov", "/alerts/active?point=%.4f,%.4f" % (float(lat), float(lon)),
+                          w.feed, TLS, timeout=30)
+    return out if st == 200 else None
+
+
+# ---------------------------------------------------------------- this day in Detroit sports history
+def history_today(month, day, path="history.txt"):
+    """[(year, what happened), ...] for this date from history.txt (MM-DD|year|text lines)."""
+    key = "%02d-%02d|" % (month, day)
+    out = []
+    try:
+        with open(path) as f:
+            for line in f:
+                if line.startswith(key):
+                    p = line.strip().split("|")
+                    if len(p) == 3:
+                        out.append((p[1], p[2]))
+    except OSError:
+        pass
+    return out
 
 
 # ---------------------------------------------------------------- trivia

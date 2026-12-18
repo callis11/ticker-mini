@@ -1,3 +1,4 @@
+import os
 # Test rig: a stand-in for ESPN / Open-Meteo so the Mini program can be run end to end on a desk computer.
 # The NFL page is built from a real recorded ESPN page (repeated to full Sunday size, ~300 KB, sent in chunks).
 import json, copy, time, sys, io
@@ -96,6 +97,11 @@ class H(BaseHTTPRequestHandler):
             elif '/teams?limit' in p: time.sleep(1.5); body=team_list()
             elif p.endswith('/schedule'): body=schedule(p.rsplit('/',2)[1])
             elif '/teams/' in p: body=team(p.rsplit('/',1)[1])
+        elif host=='raw.githubusercontent.com':
+            rel=os.path.join(os.path.dirname(os.path.abspath(__file__)),'out','rel',open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'out','rel','which')).read().strip())
+            parts=p.split('/')      # /callis11/ticker-mini/<main or commit>/<release or board>/<name>
+            f=os.path.join(rel,'board',parts[-1]) if parts[4]=='board' else os.path.join(rel,parts[-1])
+            if os.path.exists(f): body=open(f,'rb').read(); ctype='text/plain'
         elif host=='api.open-meteo.com': body=json.dumps(WX).encode()
         elif host=='geocoding-api.open-meteo.com': body=json.dumps(GEO).encode()
         elif host=='a.espncdn.com':

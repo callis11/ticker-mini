@@ -56,14 +56,14 @@ footer{max-width:1120px;margin:0 auto;padding:0 18px 40px}
 *{box-sizing:border-box}.pg{margin:0;background:#101114;color:#f2f2f2;font:17px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 main{position:relative;max-width:520px;margin:0 auto;padding:14px 14px 0;min-height:100vh;display:flex;flex-direction:column}
 .panes{flex:1;padding-bottom:20px}h1{font-size:22px;margin:6px 0 14px}h2{font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:#f5b93a;margin:26px 0 10px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}button,select,input{font:inherit;color:inherit}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}button,select,input,textarea{font:inherit;color:inherit}
 .big{background:#1c1e24;border:2px solid #2c2f38;border-radius:16px;padding:16px 8px;font-size:19px;font-weight:600}
 .big span{display:block;font-size:34px;line-height:1.2}.big.on{border-color:#f5b93a;background:#2a2412}
 .chip{background:#1c1e24;border:2px solid #2c2f38;border-radius:999px;padding:9px 15px;margin:0 6px 8px 0}.chip.on{border-color:#4fd16a;background:#12251a}
 .row{display:flex;gap:10px;align-items:center;background:#1c1e24;border-radius:14px;padding:12px 14px;margin-bottom:8px}
 .row b{flex:1;font-weight:600}.row small{display:block;font-weight:400;color:#a9adb8;font-size:14px}.x{background:#3a1d1d;border:0;border-radius:10px;padding:8px 14px;font-size:18px}
 .btn{background:#f5b93a;color:#16130a;border:0;border-radius:12px;padding:12px 16px;font-weight:700}.btn.q{background:#2c2f38;color:#f2f2f2}.btn.r{background:#4a2020;color:#f2f2f2}
-input[type=text],select{background:#1c1e24;border:2px solid #2c2f38;border-radius:12px;padding:12px;width:100%}
+input[type=text],select,textarea{background:#1c1e24;border:2px solid #2c2f38;border-radius:12px;padding:12px;width:100%}
 input[type=range]{width:100%;height:36px}.note{color:#a9adb8;font-size:15px;margin:6px 0}.sw{width:26px;height:26px}
 .list{max-height:330px;overflow:auto;border-radius:14px}.dot{width:14px;height:14px;border-radius:50%;flex:none}
 .card{background:#1d1a10;border:2px solid #5a4614;border-radius:16px;padding:12px 14px;margin-bottom:16px}.card h2{margin:2px 0 8px}
@@ -98,6 +98,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <input type="text" id="find" placeholder="Type to search" hidden><p class="note" id="pmsg"></p><div class="list" id="tl"></div></div>
 <h2>During my teams' games</h2>
 <label class="row"><b>Flash when my team scores</b><input class="sw" type="checkbox" id="alerts"></label>
+<label class="row"><b>Upset alerts<small>Flash when a ranked college team is losing late, and if it loses.</small></b><input class="sw" type="checkbox" id="upsets"></label>
 <label class="row"><b>Show my team's game on the whole screen while they play<small>With every play, down and distance. Nothing else takes a turn until it ends.</small></b><input class="sw" type="checkbox" id="hold"></label>
 <h2>TV delay</h2><p class="note">Streaming and cable TV run behind the real game. Hold the ticker back so a score never shows before you see it: <b id="delayV"></b></p>
 <input type="range" id="delay" min="0" max="120" step="5">
@@ -111,18 +112,27 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <div id="places"></div>
 <div id="padd"><input type="text" id="place" placeholder="Add a ZIP code or Town, State" enterkeyhint="done"></div>
 <p class="note" id="town"></p>
+<label class="row"><b>Weather warnings<small>When the National Weather Service warns of a tornado, winter storm and so on for the first town, it takes over the screen.</small></b><input class="sw" type="checkbox" id="wxwarn"></label>
 <h2>Bottom line</h2>
 <p class="note">The big screen takes turns. The thin line along the bottom shows:</p><div id="bots"></div>
 <label class="row"><b>Bottom line on every screen<small>Off: only under games.</small></b><input class="sw" type="checkbox" id="bot_all"></label>
 <h2>Trivia topics</h2><p class="note">Green ones are on. Tap to turn a topic on or off.</p><div id="cats"></div>
-<h2>Sleep at night</h2><div style="display:flex;gap:8px;align-items:center"><select id="s0"></select><span>to</span><select id="s1"></select></div>
-<p class="note">The screen goes dark between these times. Pick the same time twice to keep it on all night.</p>
+<h2>Night</h2><div style="display:flex;gap:8px;align-items:center"><select id="s0"></select><span>to</span><select id="s1"></select></div>
+<p class="note">Between these times. Pick the same time twice to keep it on all night.</p>
+<label class="row"><b>Dim instead of turning off<small>Off: the screen goes dark.</small></b><input class="sw" type="checkbox" id="night"></label>
+<h2>Message on the ticker</h2><p class="note">Shows every time round, like a birthday wish or "Go Green" before a big game.</p>
+<textarea id="note" maxlength="120" rows="2" placeholder="Merry Christmas Mike - from Andrew"></textarea>
+<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><select id="ndays" style="width:auto"><option value="1">Today</option><option value="3">3 days</option><option value="7">A week</option><option value="0">Until I clear it</option></select>
+<button class="btn" id="nsave">Show it</button><button class="btn q" id="nclear">Clear</button></div><p class="note" id="nnow"></p>
 </section>
 <section id="p_set" hidden>
 <h2 style="margin-top:6px">Try it</h2>
 <div class="wrap"><button class="btn q" data-a="alert">Test a score alert</button><button class="btn q" data-a="link">Show phone address on ticker</button></div>
 <h2>Fix a problem</h2>
 <div class="wrap"><button class="btn q" data-a="restart">Restart ticker</button></div>
+<h2>Updates</h2>
+<label class="row"><b>Update itself overnight<small>New versions come from GitHub, signed so the ticker only installs ones from the person who gave it to you.</small></b><input class="sw" type="checkbox" id="auto_update"></label>
+<div class="wrap"><button class="btn q" data-a="update">Check for an update now</button></div><p class="note" id="upd"></p>
 <h2>Wi-Fi</h2>
 <button class="btn q" data-a="forget" style="width:100%">Move to a new Wi-Fi</button>
 <p class="note">Keeps your teams, towns and settings. The ticker forgets this network and restarts in setup mode so you can join another one from your phone.</p>
@@ -465,7 +475,8 @@ function draw(){
  todo.forEach(function(x){var b=el('button','todo');b.appendChild(el('span',x[0]?'done':'',x[0]?'✓':'○'));b.appendChild(el('b','',x[1]));b.appendChild(el('span','note','›'));b.onclick=function(){go(x[2],x[3])};td.appendChild(b)});
  $('setup').hidden=todo.every(function(x){return x[0]});
  var m=$('modes');m.innerHTML='';M.forEach(function(x){var b=el('button','big'+(S.mode==x[0]?' on':''));b.appendChild(el('span','',x[1]));b.appendChild(document.createTextNode(x[2]));b.onclick=function(){send({mode:x[0]})};m.appendChild(b);if(S.mode==x[0])$('mhelp').textContent=x[3]});
- $('br').value=S.bright;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('setup_lock').checked=!!S.setup_lock;$('hold').checked=S.hold;if(document.activeElement!=$('delay'))$('delay').value=S.delay||0;$('delayV').textContent=S.delay?S.delay+' seconds':'Off';
+ $('br').value=S.bright;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('setup_lock').checked=!!S.setup_lock;$('upsets').checked=S.upsets!==false;$('wxwarn').checked=S.wxwarn!==false;$('night').checked=S.night=='dim';$('auto_update').checked=S.auto_update!==false;$('upd').textContent=S.update||'';
+ if(document.activeElement!=$('note')&&document.activeElement!=$('ndays'))$('note').value=S.note||'';$('nnow').textContent=S.note?(S.note_until?'Showing until '+new Date(S.note_until*1000).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'}):'Showing until you clear it'):'';$('hold').checked=S.hold;if(document.activeElement!=$('delay'))$('delay').value=S.delay||0;$('delayV').textContent=S.delay?S.delay+' seconds':'Off';
  var bb=$('bots');bb.innerHTML='';[['scores','Other games'],['weather','Weather'],['clock','Date and time'],['off','Nothing']].forEach(function(x){var b=el('button','chip'+(S.bot==x[0]?' on':''),x[1]);b.onclick=function(){send({bot:x[0]})};bb.appendChild(b)});
  var t=$('teams');t.innerHTML='';S.teams.forEach(function(x,i){var r=el('div','row');var d=el('span','dot');d.style.background=dc(x[4],x[5]);r.appendChild(d);var n=el('b','',x[3]);n.appendChild(el('small','',LG[x[0]]||x[0]));r.appendChild(n);var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+x[3]);b.onclick=function(){var a=S.teams.slice();a.splice(i,1);send({teams:a}).then(function(){msg('Removed '+x[3]+'.')})};r.appendChild(b);t.appendChild(r)});
  if(!S.teams.length)t.appendChild(el('p','note','No teams yet. Add one below.'));
@@ -488,13 +499,16 @@ $('place').onchange=function(){var f=this,v=f.value.trim(),a=PL().map(function(y
  if(a.some(function(y){return y.toLowerCase()==v.toLowerCase()})){msg('That town is already on the list.');return}
  send({places:a.concat([v])}).then(function(){msg('Added. Looking up the weather…');setTimeout(load,6000);setTimeout(load,15000)})};
 $('place').onkeydown=function(e){if(e.key=='Enter')this.blur()};
+$('upsets').onchange=function(){send({upsets:this.checked})};$('wxwarn').onchange=function(){send({wxwarn:this.checked})};$('auto_update').onchange=function(){send({auto_update:this.checked})};
+$('night').onchange=function(){send({night:this.checked?'dim':'off'})};
+$('nsave').onclick=function(){send({note:$('note').value,note_days:+$('ndays').value})};$('nclear').onclick=function(){$('note').value='';send({note:''})};
 $('s0').onchange=$('s1').onchange=function(){send({sleep:[+$('s0').value,+$('s1').value]})};
 $('order').onchange=function(){send({order:this.value}).then(function(){msg('Saved. Press Restart to see it.')})};
 Array.prototype.forEach.call(document.querySelectorAll('[data-a]'),function(b){b.onclick=function(){var a=b.getAttribute('data-a');
  if(a=='forget'&&!confirm('Move to a new Wi-Fi? Your teams, towns and settings stay. The ticker forgets this network and restarts in setup mode.'))return;
  if(a=='reset'&&!(confirm('Erase everything? Your teams, towns, settings and Wi-Fi will all be forgotten.')&&confirm('Are you sure? This cannot be undone.')))return;
  if(a=='restart'&&!confirm('Restart the ticker? It comes back in about a minute.'))return;
- api('/do',{method:'POST',body:JSON.stringify({a:a})}).then(function(){msg(a=='restart'||a=='forget'||a=='reset'?'Restarting…':'Look at the ticker.')})}});
+ api('/do',{method:'POST',body:JSON.stringify({a:a})}).then(function(){msg(a=='restart'||a=='forget'||a=='reset'?'Restarting…':a=='update'?'Checking. If there is a new version the ticker installs it and restarts.':'Look at the ticker.')})}});
 $('add').onclick=function(){$('pick').hidden=false;$('add').hidden=true;$('tl').innerHTML='';$('pmsg').textContent='';$('find').hidden=true;var l=$('lgs');l.innerHTML='';S.all.forEach(function(g){var b=el('button','chip',LG[g]);b.onclick=function(){Array.prototype.forEach.call(l.children,function(k){k.className='chip'+(k==b?' on':'')});list(g)};l.appendChild(b)})};
 $('wok').onclick=function(){send({welcomed:true}).then(function(){msg('Your ticker is starting.')})};
 $('pclose').onclick=function(){$('pick').hidden=true;draw()};

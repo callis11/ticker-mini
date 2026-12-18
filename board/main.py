@@ -12,9 +12,9 @@ import tk_data
 import tk_gfx
 import tk_screens as scr
 import tk_web
-from tk_gfx import WHITE, GREY, GOLD, exists
+from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "1.12"
+VERSION = "1.13"
 CFG = "config.json"
 AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -25,7 +25,8 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            "bot": "scores", "bot_all": False, "hold": False, "delay": 0,
            "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
            "order": "RGB", "panel": "generic", "pin": "", "ap_key": "", "places": [], "welcomed": False,
-           "setup_lock": False}
+           "setup_lock": False, "night": "off", "note": "", "note_until": 0, "upsets": True, "wxwarn": True,
+           "auto_update": True}
 KEEP = ("order", "panel", "ap_key")     # belong to the panels and the board, not the owner: Erase everything keeps them
 
 
@@ -68,6 +69,17 @@ class App:
         self.boards = {}            # league -> list of games from its score page
         self.team_games = {}        # "NFL8" -> that team's current/next game from its own page
         self.last = {}              # "NFL8" -> that team's last finished game (last night's or last week's)
+        self.tstats = {}            # "NFL8" -> (record, standing) from the team's own page
+        self.useen = {}             # college game id -> how far its upset alerts have gone
+        self.warns = []             # weather service warnings for the first town: (event, until)
+        self.warn_seen = set()
+        self.accent = None          # a team colour on days one of "my" teams plays
+        self.skip = False           # button A was tapped: move on to the next screen
+        self.upd_now = False        # "Check for an update now" was tapped on the phone page
+        self.upd_day = None         # the day the overnight check last ran
+        self.upd_state = ""
+        self.started = time.time()
+        self.confirmed = False
         self.wx = None              # the first town's weather (also used for the time zone)
         self.wxs = {}               # every town's weather, by what was typed for it
         self.off = c.get("off", 0)  # hours from UTC, in seconds (comes with the weather)
@@ -120,7 +132,9 @@ class App:
                 "welcomed": c["welcomed"], "setup_lock": c["setup_lock"], "place": c["place"], "town": c["town"], "teams": c["teams"],
                 "leagues": c["leagues"], "all": list(tk_data.LEAGUE_ORDER), "cats": self.trivia.cats,
                 "cats_off": c["cats_off"], "sleep": c["sleep"], "order": c["order"], "ip": self.ip,
-                "busy": list(self.lists)}
+                "busy": list(self.lists), "night": c["night"], "note": c["note"], "note_until": c["note_until"],
+                "upsets": c["upsets"], "wxwarn": c["wxwarn"], "auto_update": c["auto_update"],
+                "update": "Version " + VERSION + (". " + self.upd_state if self.upd_state else "")}
 
     def apply(self, d):
         """Take changes sent from the phone page. Anything odd is ignored."""
@@ -132,7 +146,7 @@ class App:
             if "bright" in d:
                 c["bright"] = max(5, min(100, int(d["bright"])))
                 self.set_bright()
-            for k in ("logos", "alerts", "bot_all", "hold"):
+            for k in ("logos", "alerts", "bot_all", "hold", "upsets", "wxwarn", "auto_update"):
                 if k in d:
                     c[k] = bool(d[k])
                     self.replan = True
@@ -162,6 +176,19 @@ class App:
                 # whose time zone takes over once its weather arrives
                 if c["off"] != d["tz"]:
                     c["off"] = self.off = d["tz"]
+            if d.get("night") in ("off", "dim"):
+                c["night"] = d["night"]
+            if "note" in d:
+                # a message from whoever set it up ("Merry Christmas Mike - from Andrew"), shown every round
+                c["note"] = " ".join(str(d["note"]).split())[:120]
+                days = int(d.get("note_days", 0))
+                if not c["note"] or days <= 0:
+                    c["note_until"] = 0                       # until it is cleared
+                else:
+                    t = time.gmtime(time.time() + self.off)   # to midnight tonight, plus whole days after
+                    left = 86400 - (t[3] * 3600 + t[4] * 60 + t[5])
+                    c["note_until"] = int(time.time()) + left + (days - 1) * 86400
+                self.replan = True
             if "setup_lock" in d:
                 c["setup_lock"] = bool(d["setup_lock"])
             if "welcomed" in d:
@@ -200,6 +227,9 @@ class App:
                                 tk_data.team_rgb(t[4], t[5])))
         elif a == "link":
             self.link_until = time.ticks_add(time.ticks_ms(), 15000)
+        elif a == "update":
+            self.upd_now = True
+            self.upd_state = "checking..."
         elif a == "restart":
             save_cfg(self.cfg)
             asyncio.create_task(self.restart_soon())
@@ -376,15 +406,72 @@ class App:
                 except ValueError:
                     won = False
                 self.alerts.append(("FINAL", name + " WIN" if won else name, line, col if won else GREY))
+        self.check_upsets()
         if len(self.seen) > 40:
             self.seen = {}
         if len(self.alerts) > 4:
             self.alerts = self.alerts[-4:]
 
+    def check_upsets(self):
+        """College only: flash when a ranked team is losing late to a lower-ranked or unranked team, and again
+        if it loses. Only games seen while still being played, so switching on mid-evening floods nothing."""
+        if not (self.cfg["upsets"] and self.cfg["alerts"]):
+            return
+        for lg in ("CFB", "CBB"):
+            for gm in self.boards.get(lg) or ():
+                a, h = gm.a, gm.h
+                try:
+                    sa, sh = int(a.score), int(h.score)
+                except ValueError:
+                    continue
+                if sa == sh:
+                    continue
+                lose, win = (a, h) if sa < sh else (h, a)
+                if lose.rank > 25 or win.rank <= lose.rank:
+                    continue                                   # not an upset
+                step = self.useen.get(gm.id, 0)
+                d = gm.detail.upper()
+                late = ("2ND" in d if lg == "CBB" else "4TH" in d) or "OT" in d
+                line = "%s %s  %s %s" % (lose.abbr, lose.score, win.abbr, win.score)
+                if gm.state == "in":
+                    if step == 0:
+                        self.useen[gm.id] = step = 1
+                    if late and step == 1:
+                        self.useen[gm.id] = 2
+                        self.alerts.append(("UPSET ALERT", "#%d %s IN TROUBLE" % (lose.rank, lose.abbr), line, RED))
+                elif gm.state == "post" and step in (1, 2):
+                    self.useen[gm.id] = 3
+                    self.alerts.append(("UPSET", "#%d %s FALLS" % (lose.rank, lose.abbr), line, RED))
+        if len(self.useen) > 60:
+            self.useen = {}
+
     # ------------------------------------------------------------ what goes on the screen next
+    def note_on(self):
+        c = self.cfg
+        if c["note"] and c["note_until"] and time.time() > c["note_until"]:
+            c["note"] = ""                          # its time is up
+            c["note_until"] = 0
+            self.dirty = time.time() + 2
+        return c["note"]
+
+    def game_day(self):
+        """The colour of the first of 'my' teams playing today (local date), or None."""
+        today = scr.local(self)[0:3]
+        for t in self.cfg["teams"]:
+            gm = self.my_game(t)
+            if gm is not None and gm.when and gm.state in ("pre", "in") and \
+                    time.gmtime(gm.when + self.off)[0:3] == today:
+                return tk_data.team_rgb(t[4], t[5])
+        return None
+
     def build_plan(self):
         m = self.cfg["mode"]
         plan = []
+        self.accent = self.game_day()
+        if self.note_on():
+            plan.append(("note", self.cfg["note"], 7000))
+        for w in self.warns:                        # a weather warning gets a turn every round while it lasts
+            plan.append(("warn", w, 6000))
         if self.cfg["hold"] and m in ("sports", "mix"):
             # "stay on my team's game while they play": nothing else takes a turn on top until it ends
             live = [gm for gm in self.featured()[0] if gm.state == "in"]
@@ -395,6 +482,8 @@ class App:
             if m == "sports":
                 for gm in mine + self.lasts() + rest:
                     plan.append(("sports", gm, 7000))
+                if self.tstats:
+                    plan.append(("teams", None, 8000))
                 if not plan:
                     plan.append(("clock", "NO GAMES RIGHT NOW", 8000))
             else:
@@ -404,6 +493,8 @@ class App:
                 if self.laps & 1 == 0:              # every other time round: how my teams did last time
                     for gm in self.lasts():
                         plan.append(("sports", gm, 5000))
+                    if self.tstats:
+                        plan.append(("teams", None, 8000))
                 n = min(2, len(rest))
                 for i in range(n):
                     plan.append(("sports", rest[(self.rot + i) % len(rest)], 5000))
@@ -416,6 +507,11 @@ class App:
             else:
                 plan.append(("weather", None, 8000))
         if m in ("trivia", "mix"):
+            t = scr.local(self)
+            hist = tk_data.history_today(t[1], t[2])     # this day in Detroit sports history
+            if hist:
+                self.hist_i = (getattr(self, "hist_i", -1) + 1) % len(hist)
+                plan.append(("history", hist[self.hist_i], 9000))
             q = self.trivia.pick(self.cfg["cats_off"])
             if q:
                 plan.append(("trivia", q, 9000))
@@ -438,18 +534,32 @@ class App:
         dur = 0
         t0 = 0
         btn = [False, False]
+        held = None
         gen = 0
+        self.msg_until = 0
         while True:
             now = time.ticks_ms()
             a = g.button(0)
             b = g.button(1) or g.button(2)
-            if a and not btn[0]:                       # button A on the board: next mode
+            if a and not btn[0]:
+                held = now
+            if a and btn[0] and held is not None and time.ticks_diff(now, held) > 1500:
+                # button A held down: next mode ("what to show"), named on the screen for a moment
+                held = None
                 self.apply({"mode": MODES[(MODES.index(self.cfg["mode"]) + 1) % len(MODES)]})
+                self.msg = [("SHOWING", GREY, False), (self.cfg["mode"].upper(), GOLD, False)]
+                self.msg_until = time.ticks_add(now, 1500)
+            if not a and btn[0] and held is not None:   # button A tapped: next screen (trivia: the answer)
+                self.skip = True
+                held = None
             if b and not btn[1]:                       # the other buttons: show the phone address and PIN
                 self.link_until = time.ticks_add(now, 15000)
                 self.link_start = False
             btn[0] = a
             btn[1] = b
+            if self.msg and self.msg_until and time.ticks_diff(now, self.msg_until) > 0:
+                self.msg = None
+                self.msg_until = 0
             wait = 30
             if self.setup:
                 scr.setup(g, AP_NAME, self.ip or "192.168.4.1", self.ap_pw, self.lost)
@@ -461,14 +571,18 @@ class App:
                 # after joining Wi-Fi the address (and QR code) stays up until OK is tapped on the phone page
                 scr.link(g, self.ip, self.cfg.get("pin", ""))
                 wait = 250
-            elif self.asleep():
+            elif self.asleep() and self.cfg["night"] != "dim":
                 g.clear()
                 wait = 1000
                 kind = None
             else:
+                g.level = 20 if self.asleep() else max(12, min(256, int(self.cfg["bright"] * 2.56)))
                 if self.alerts and kind != "alert":
                     kind, data, dur, t0 = "alert", self.alerts.pop(0), 5000, now
                 el = time.ticks_diff(now, t0)
+                if self.skip:
+                    self.skip = False
+                    el = dur
                 if kind is None or el >= dur or (self.replan and kind != "alert"):
                     if self.replan or not self.plan:
                         self.plan = self.build_plan()
@@ -500,7 +614,22 @@ class App:
                     scr.trivia(g, self, data, el, dur, kind == "answer", low)
                 elif kind == "alert":
                     low = False
-                    scr.alert(g, self, data, el)
+                    if data[0] == "WARN":
+                        scr.warn(g, self, data[1:], el)
+                    else:
+                        scr.alert(g, self, data, el)
+                elif kind == "history":
+                    low = False
+                    scr.history(g, self, data)
+                elif kind == "note":
+                    low = False
+                    scr.note(g, self, data)
+                elif kind == "teams":
+                    low = False
+                    scr.teams(g, self)
+                elif kind == "warn":
+                    low = False
+                    scr.warn(g, self, data, el)
                 else:
                     scr.clock(g, self, data or "", low)
                     if not (low and self.segs):
@@ -613,6 +742,9 @@ class App:
             gap = 90
             if r:
                 gm = r[0]
+                me = r[1]
+                if me.get("mrec") or me.get("mstand"):
+                    self.tstats[key] = (me.get("mrec", ""), me.get("mstand", ""))
                 self.later("t", key, gm)
                 gap = 600
                 if gm is not None and not on_board:
@@ -660,6 +792,41 @@ class App:
                     tk_data.TLS = not tk_data.TLS
                     self.fails = 0
             self.due["b" + best] = now + gap
+            return
+        # a new version that has run for two minutes is a keeper: drop the old files kept in case it failed
+        if not self.confirmed and now - self.started > 120:
+            self.confirmed = True
+            import tk_boot
+            tk_boot.confirm()
+        # updates: overnight (3 to 5 AM) once a day if switched on, or right away when asked on the phone page
+        t = scr.local(self)
+        if self.upd_now or (c["auto_update"] and 3 <= t[3] < 5 and self.upd_day != t[0:3] and now - self.started > 600):
+            self.upd_now = False
+            self.upd_day = t[0:3]
+            import tk_update
+            try:
+                note = await tk_update.check(self, VERSION)
+            except Exception as e:
+                note = "check failed: " + repr(e)[:40]
+            self.upd_state = "%s (checked %s)" % (note, tk_data.clock_text(scr.local(self)))
+            print("update:", self.upd_state)
+            gc.collect()
+            return
+        # weather service warnings for the first town (US only; elsewhere the service just says no)
+        p0 = c["places"][0] if c["places"] else None
+        if c["wxwarn"] and p0 and p0[2] is not None and self._due("nws", now):
+            w = await tk_data.fetch_warnings(p0[2], p0[3])
+            self.due["nws"] = now + (300 if w is not None else 900)
+            if w is not None:
+                for x in w:
+                    if x not in self.warn_seen:             # a new warning: straight onto the screen
+                        self.warn_seen.add(x)
+                        self.alerts.append(("WARN", x[0], x[1], None))
+                if w != self.warns:
+                    self.warns = w
+                    self.replan_if_idle()
+                if not w:
+                    self.warn_seen = set()
             return
         if c["logos"] and self._due("logo", now):
             self.due["logo"] = now + 3
@@ -729,7 +896,15 @@ class App:
                             ok = f.read(8) == b"\x89PNG\r\n\x1a\n"
                     if ok:
                         import tk_logo
-                        if tk_logo.png_to_lg("logo.part", path):     # clean up the faded edges once, keep that
+                        try:
+                            done = tk_logo.png_to_lg("logo.part", path)   # clean up the faded edges once, keep that
+                        except MemoryError:
+                            # memory too broken up right now: leave the download and try again in a minute
+                            self.logo_tried.discard(path)
+                            self.due["logo"] = time.time() + 60
+                            gc.collect()
+                            return
+                        if done:
                             self.g.no_logo.discard(path)
                             os.remove("logo.part")
                             return

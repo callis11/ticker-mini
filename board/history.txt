@@ -1,0 +1,40 @@
+# This day in Detroit sports history: MM-DD|year|what happened (each one checked against a source, Dec 2026)
+01-01|2014|MSU beats Stanford in the Rose Bowl
+01-01|2014|A record 105,491 fans watch the Red Wings and Maple Leafs at the Big House
+01-14|2024|Lions beat the Rams 24-23 for their first playoff win in 32 years
+01-17|1996|Steve Yzerman scores the 500th goal of his career
+03-26|1979|Magic Johnson and MSU beat Larry Bird's Indiana State for the national title
+04-03|2000|MSU beats Florida 89-76 for its second national championship
+04-07|1984|Jack Morris throws a no-hitter against the White Sox
+04-11|2000|First game at Comerica Park: Tigers 5, Mariners 2 in the snow
+04-18|1936|Michigan declares Champions Day for Detroit's title teams
+04-23|2022|Miguel Cabrera gets his 3,000th hit at Comerica Park
+05-07|2011|Justin Verlander throws his second no-hitter, at Toronto
+06-02|2010|Galarraga loses a perfect game on a missed call with 2 outs in the 9th
+06-04|2008|Red Wings win their 11th Stanley Cup, beating Pittsburgh
+06-07|1997|Red Wings sweep the Flyers to end a 42-year Stanley Cup drought
+06-12|2007|Justin Verlander no-hits the Brewers, the first no-hitter at Comerica Park
+06-13|1989|Pistons sweep the Lakers for their first NBA title
+06-13|2002|Red Wings beat Carolina to win the Stanley Cup in Scotty Bowman's last game
+06-14|1990|Vinnie Johnson's late shot wins the Pistons back-to-back titles
+06-15|2004|Pistons beat the Lakers in Game 5 to win their third NBA title
+06-16|1998|Red Wings sweep Washington for back-to-back Stanley Cups
+06-19|1988|Isiah Thomas scores 25 points in one quarter on a sprained ankle
+08-22|2021|Miguel Cabrera hits his 500th home run, at Toronto
+09-23|1934|The Lions play their first game, a shutout of the Giants
+09-27|1999|Last game at Tiger Stadium, ending with Robert Fick's grand slam
+10-03|2012|Miguel Cabrera clinches baseball's Triple Crown
+10-07|1935|Goose Goslin's hit wins the Tigers their first World Series
+10-09|2002|Alan Trammell is named Tigers manager
+10-10|1945|Tigers beat the Cubs 9-3 in Game 7 to win the World Series
+10-10|1968|Mickey Lolich wins Game 7 and the Tigers are world champions
+10-14|1984|Kirk Gibson homers twice as the Tigers win the World Series
+10-27|2013|Calvin Johnson catches 329 yards against Dallas
+11-21|2011|Justin Verlander is named American League MVP
+11-27|1965|Gordie Howe becomes the first NHL player to score 600 goals
+11-29|1934|The Lions play their first Thanksgiving game, against the Bears
+12-15|1935|Lions beat the Giants 26-7 for their first NFL title
+12-21|1997|Barry Sanders runs past 2,000 yards in the season finale
+12-27|1953|Lions beat the Browns 17-16 for back-to-back NFL titles
+12-28|1952|Lions beat the Browns 17-7 for the NFL championship
+12-29|1957|Lions crush the Browns 59-14 for the NFL title

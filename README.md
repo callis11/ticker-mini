@@ -18,6 +18,12 @@ has the same phone page (sample scores; needs GitHub Pages switched on for this 
 - **Weather**: now, feels like, high / low, and the next four days, for a ZIP code or town.
 - **Trivia**: a question for 9 seconds, then the answer for 4. 355 questions; topics can be switched off.
 - **Mix**: goes round all three.
+- **Extras**: a message you type on the phone page ("Merry Christmas Mike"), My Teams records and standings,
+  a countdown to each team's next game, last week's results, betting line and TV channel before a game, upset
+  alerts for ranked college teams, National Weather Service warnings, sunrise/sunset and "snow around 3 PM",
+  and "on this day" in Detroit sports history (40 dates, each checked against a source).
+- **Buttons**: tap A for the next screen (during trivia: the answer); hold A for the next mode; B shows the
+  phone page address.
 
 ## What you need for each ticker
 
@@ -56,7 +62,8 @@ In Thonny: **View > Files**, open the `board` folder, select everything in it, r
 The `board` folder holds exactly the files the ticker needs and nothing else:
 
 `main.py` `tk_data.py` `tk_gfx.py` `tk_json.py` `tk_net.py` `tk_screens.py` `tk_web.py`
-`tk_logo.py` `tk_font.py` `f14.fnt` `b12.fnt` `b11.fnt` `b10.fnt` `panel_test.py` `page.html` `setup.html` `trivia.txt`
+`tk_logo.py` `tk_font.py` `tk_update.py` `tk_boot.py` `boot.py` `f14.fnt` `b12.fnt` `b11.fnt` `b10.fnt`
+`panel_test.py` `page.html` `setup.html` `trivia.txt` `history.txt`
 
 ## 4. Panel test (5 minutes)
 
@@ -130,7 +137,15 @@ slow to start), but never while someone is using the setup page.
   phone page.
 - The phone page needs the PIN. After 10 wrong tries it locks for 5 minutes. "Change Wi-Fi" and "Restart" ask
   first.
-- Nothing can reach it from the internet; it only fetches scores and weather.
+- Nothing can reach it from the internet; it only fetches scores, weather and updates.
+- **Updates over Wi-Fi** install only if they are signed with the owner's private key
+  (`ticker-release-key.pem`, kept on Andrew's computer, never on GitHub). The ticker holds just the public
+  half, which can check a signature but not make one, and checks every file's size and SHA-256 fingerprint
+  against the signed list. A forged list, a changed file or a tampered download is refused (tested). If a new
+  version fails to start 3 times, the old one comes back by itself and that version is never tried again.
+  To release: commit and push `board/`, run `python3 tools/release.py PATH/TO/ticker-release-key.pem`, commit
+  and push `release/`. Tickers check between 3 and 5 AM, or at once from "Check for an update now".
+  **Back up the key file.** Without it no update can ever reach the tickers again (they would need Thonny).
 - The home Wi-Fi password is stored on the board itself, so anyone who takes the ticker and plugs it into a
   computer could read it (as with most smart gadgets). A guest Wi-Fi network avoids that.
 

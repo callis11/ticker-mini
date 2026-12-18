@@ -5,6 +5,32 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.13 (Dec 18, 2026, ~1:30 AM): all 11 ideas, including signed Wi-Fi updates.** Andrew: "Do all of them.. Again
+  wifi updates from Github, no way expose them to hackers to there internet?" Added:
+  - Buttons: A tap = next screen (trivia: answer), A hold 1.5 s = next mode, B = phone address (as before).
+  - Night: "Dim instead of turning off" (`night: dim` -> brightness level 20 during the sleep hours).
+  - Message: phone page box + Today / 3 days / A week / Until cleared (`note`, `note_until`), first every round.
+  - Countdown ("TONIGHT", "TOMORROW", "IN 3 DAYS") takes turns with the start time on upcoming games.
+  - My Teams screen: record + standing from the team page (`standingSummary`, shortened: "1ST NFC N", "BIG 10").
+  - Game-day colour: bottom-line divider and trivia timer in the team colour when one of my teams plays today.
+  - Upset alerts (CFB/CBB, ranked team losing late to a lower/unranked team, and if it loses; only games seen live).
+  - NWS warnings for the first town (`api.weather.gov/alerts/active?point=`; "...Warning" or Severe/Extreme),
+    streamed with the Walker; new ones flash at once, then a turn every round. Switch on the phone page.
+  - Weather: sunrise/sunset and "SNOW AROUND 3 PM" (Open-Meteo `sunrise,sunset`, `hourly=snowfall`) take turns
+    on the condition line and join the weather strip.
+  - This day in Detroit sports history: `board/history.txt`, 40 entries, each date checked against a source
+    (MLB.com, NHL.com, NBA.com, Wikipedia, Pro Football Reference, msuspartans.com, etc.); one per round on its date.
+  - Signed updates: `board/tk_update.py` (RSA-2048 PKCS#1 v1.5 SHA-256 check in pure MicroPython, public modulus
+    in the file), `board/boot.py` + `board/tk_boot.py` (start counter; 3 failed starts -> restore prev/, write
+    upd_skip; confirm() after 2 minutes), `tools/release.py` (manifest of sizes + SHA-256 pinned to a commit,
+    signed). Files come from raw.githubusercontent.com/callis11/ticker-mini/<commit>/board/. boot.py and
+    tk_boot.py are never replaced over Wi-Fi. **Private key: only on Andrew's laptop**,
+    `C:\\Users\\calli\\Downloads\\ticker-mini-release-key\\ticker-release-key.pem` (Claude deleted its copy). To release,
+    Claude needs that file (stage it from the laptop or have Andrew attach it). Test `t_update.py` (stage 2g):
+    old version, forged signature, tampered file, good install, rollback after 3 failed starts, skip, confirm.
+  - Logo unpack retries in a minute on MemoryError instead of giving up until restart.
+  - Not ported to the demo yet: note, My Teams, warnings, history, upset alerts, countdown (the demo still matches
+    the board dot for dot on its 15 scenes).
 - **v1.12 (Dec 18, 2026, ~12:20 AM): crisp thick trivia, scores centred.** Andrew on the real board: v1.11's
   9 px smooth trivia "doesn't look good but I like the thicker font like answer font"; scores "maybe center".
   Logos confirmed working on the real board (SEA/CBJ photo). Trivia now picks the biggest that fits: `f14`
@@ -199,6 +225,8 @@ before it is called working, and this file updated after every change.
 | `page.html`, `setup.html` | The phone pages (no outside files) |
 | `trivia.txt` | `CATEGORY|question|answer` per line, made from bar-ticker's `trivia.json` (355 lines). Regenerate if trivia.json changes |
 | `tk_font.py`, `f14.fnt`, `b12/b11/b10.fnt` | Trivia font (DejaVu Sans Bold, same as the bar ticker), made by `tools/make_font.py` |
+| `tk_update.py`, `tk_boot.py`, `boot.py` | Signed updates over Wi-Fi and the roll-back safety net (see Safety in the README) |
+| `history.txt` | This day in Detroit sports history (MM-DD|year|text) |
 | `tk_logo.py` | Logos: converts ESPN's PNG once into a .lg file with faded edges blended onto black, and draws it |
 | `panel_test.py` | Standalone panel check; A = next colour order, BOOT = other panel chip; saves into `config.json` |
 

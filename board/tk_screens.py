@@ -24,6 +24,18 @@ LX = 34                 # the middle column, between the two logos
 RX = W - 34
 
 
+def countdown(app, when, now):
+    """'TONIGHT', 'TOMORROW', 'IN 3 DAYS' for a game more than 3 hours off; '' otherwise."""
+    if not when or when - now < 3 * 3600:
+        return ""
+    t = time.gmtime(when + app.off)
+    n = time.gmtime(now + app.off)
+    days = (time.mktime((t[0], t[1], t[2], 12, 0, 0, 0, 0)) - time.mktime((n[0], n[1], n[2], 12, 0, 0, 0, 0))) // 86400
+    if days <= 0:
+        return "TONIGHT" if t[3] >= 17 else "TODAY"
+    return "TOMORROW" if days == 1 else "IN %d DAYS" % days
+
+
 def fit(g, txt, room):
     while txt and g.width(txt) > room:
         txt = txt[:-1]
@@ -59,7 +71,11 @@ def sports(g, app, game, full=False):
             txt = "FINAL " + tk_data.DAYS[time.gmtime(game.when + app.off)[6]]
         g.rtext(txt, W - 2, 0, GREY)
     else:
-        g.rtext(tk_data.when_text(game.when, app.off, now) or game.detail.upper(), W - 2, 0, GOLD)
+        txt = tk_data.when_text(game.when, app.off, now) or game.detail.upper()
+        cd = countdown(app, game.when, now)
+        if cd and (time.ticks_ms() // 2500) & 1:          # takes turns with the start time
+            txt = cd
+        g.rtext(txt, W - 2, 0, GOLD)
     a = game.a
     h = game.h
     la = lh = False
@@ -131,7 +147,7 @@ def game(g, app, gm, elapsed):
 def bottom(g, app):
     """The bottom line: other scores, the weather or the clock, whichever was picked on the phone page."""
     g.rect(0, 53, W, 11, (0, 0, 0))
-    g.rect(0, 53, W, 1, (40, 40, 40))
+    g.rect(0, 53, W, 1, getattr(app, "accent", None) or (40, 40, 40))       # in my team's colour on game days
     segs = app.segs
     if app.cfg["bot"] == "clock" or not segs:
         t = local(app)
@@ -160,6 +176,10 @@ def build_strip(g, app):
                  (tk_data.WX.get(wx["code"], ""), WHITE)]
         if d:
             parts.append(("HI %d LO %d" % (d[0][2], d[0][3]), GREY))
+        if wx.get("snow"):
+            parts.append(("SNOW NOW" if wx["snow"] == "NOW" else "SNOW AROUND " + wx["snow"], ICE))
+        if len(wx.get("sun") or ()) == 2 and wx["sun"][1]:
+            parts.append(("SUNSET " + wx["sun"][1], GOLD))
         for x in d[1:5]:
             parts.append(("%s %d/%d" % (x[0], x[2], x[3]), GREY))
         for txt, c in parts:
@@ -276,7 +296,16 @@ def weather(g, app, compact=False, wx=0, town=None):
         g.rtext("HI %d" % days[0][2], W - 2, 9, (255, 170, 60))
         g.rtext("LO %d" % days[0][3], W - 2, 18, BLUE)
     g.rtext("FEELS %d" % wx["feels"], W - 2, 27, GREY)
-    g.text(tk_data.WX.get(wx["code"], ""), 3, 36, WHITE)
+    lines = [(tk_data.WX.get(wx["code"], ""), WHITE)]
+    if wx.get("snow"):
+        lines.append(("SNOW NOW" if wx["snow"] == "NOW" else "SNOW AROUND " + wx["snow"], ICE))
+    sun = wx.get("sun") or ()
+    if len(sun) == 2 and sun[0]:
+        t = local(app)
+        after = t[3] * 60 + t[4] > _mins(sun[0])         # sunset once the sun is up, sunrise before that
+        lines.append(("SUNSET " + sun[1], GOLD) if after else ("SUNRISE " + sun[0], GOLD))
+    ln = lines[(time.ticks_ms() // 3000) % len(lines)]
+    g.text(ln[0], 3, 36, ln[1])
     if compact:
         g.ctext("   ".join("%s %d/%d" % (d[0], d[2], d[3]) for d in days[1:3]), 45, GREY)
         return
@@ -289,6 +318,17 @@ def weather(g, app, compact=False, wx=0, town=None):
         x0 = i * 32
         g.ctext(d[0], 47, c, 1, False, x0, x0 + 32)
         g.ctext("%d/%d" % (d[2], d[3]), 56, WHITE, 1, False, x0, x0 + 32)
+
+
+def _mins(hm):
+    """'7:58 AM' -> minutes after midnight."""
+    try:
+        h, rest = hm.split(":")
+        m = int(rest[:2])
+        h = int(h) % 12 + (12 if hm.endswith("PM") else 0)
+        return h * 60 + m
+    except ValueError:
+        return 0
 
 
 # ---------------------------------------------------------------- trivia
@@ -327,7 +367,7 @@ def trivia(g, app, q, elapsed, ask_ms, show_answer, compact=False):
                 g.text(ln, 2, y, WHITE)
             y += p
         left = max(0, ask_ms - elapsed)
-        g.rect(0, 52 if compact else 63, W * left // ask_ms, 1, GOLD)
+        g.rect(0, 52 if compact else 63, W * left // ask_ms, 1, getattr(app, "accent", None) or GOLD)
     else:
         g.ftext("ANSWER", 2, 0, GREY)                     # like the bar ticker: "ANSWER" where the category was
         room = 41 if compact else 52
@@ -339,6 +379,97 @@ def trivia(g, app, q, elapsed, ask_ms, show_answer, compact=False):
             else:
                 g.ctext(ln, y, GREEN)
             y += p
+
+
+# ---------------------------------------------------------------- this day in Detroit sports history
+def history(g, app, h):
+    """h = (year, what happened)"""
+    g.clear()
+    g.ftext("ON THIS DAY", 2, 0, BLUE)
+    g.rtext(h[0], W - 2, 1, GOLD)
+    k, ls, p = qfit(g, h[1], 52)
+    y = 11 + (52 - len(ls) * p) // 2
+    for ln in ls[:6]:
+        if k:
+            g.ftext(ln, 2, y, WHITE, k)
+        else:
+            g.text(ln, 2, y, WHITE)
+        y += p
+
+
+# ---------------------------------------------------------------- a message from whoever set it up
+def note(g, app, text):
+    g.clear()
+    k, ls, p = qfit(g, text, 60)
+    y = 2 + (60 - len(ls) * p) // 2
+    for ln in ls[:7]:
+        if k:
+            g.fctext(ln, y, GOLD, k)
+        else:
+            g.ctext(ln, y, GOLD)
+        y += p
+
+
+# ---------------------------------------------------------------- my teams: records and standings
+def teams(g, app):
+    g.clear()
+    g.ftext("MY TEAMS", 2, 0, GOLD)
+    names = [t[3] for t in app.cfg["teams"]]
+    rows = []
+    for t in app.cfg["teams"]:
+        st = app.tstats.get(t[0] + t[1])
+        if not st:
+            continue
+        nm = t[3].upper()
+        if names.count(t[3]) > 1:                    # Michigan St twice: football and basketball
+            nm = nm.replace("MICHIGAN ST", "MSU")[:8] + " " + {"CFB": "FB", "CBB": "BB"}.get(t[0], t[0])
+        rows.append((nm[:12], st, tk_data.team_rgb(t[4], t[5])))
+    if not rows:
+        return
+    xr = 4 + max(g.width(r[0], 1, True) for r in rows) + 4      # records line up after the longest name
+    xs = xr + max(g.width(r[1][0], 1, True) for r in rows) + 4  # and standings after the longest record
+    y = 11
+    for nm, st, col in rows[:6]:
+        g.rect(0, y, 2, 7, col)
+        g.text(nm, 4, y, col, 1, True)
+        g.text(st[0], xr, y, WHITE, 1, True)
+        g.text(fit_small(g, short_stand(st[1]), W - xs), xs, y, GREY, 1, True)
+        y += 9
+
+
+def short_stand(s):
+    """'1st in NFC North' -> '1ST NFC N', '1st in Central Division' -> '1ST CENTRAL'."""
+    s = s.upper().replace(" IN ", " ").replace(" DIVISION", "").replace(" CONFERENCE", "").replace("BIG TEN", "BIG 10")
+    for a, b in (("NORTH", "N"), ("SOUTH", "S"), ("EAST", "E"), ("WEST", "W"), ("CENTRAL", "CEN")):
+        if s.endswith(" " + a) and len(s) > 10:
+            s = s[:-len(a)] + b
+    return s
+
+
+def fit_small(g, txt, room):
+    while txt and g.width(txt, 1, True) > room:
+        txt = txt[:-1]
+    return txt
+
+
+# ---------------------------------------------------------------- weather service warning
+def warn(g, app, w, elapsed):
+    """w = (event, until). Red frame that pulses for the first moments, like a score alert."""
+    g.clear()
+    on = elapsed > 2000 or (elapsed // 250) & 1 == 0
+    if on:
+        g.frame(RED, 2)
+    g.ctext("WEATHER WARNING", 4, GOLD)
+    k, ls, p = qfit(g, w[0], 36)
+    y = 15 + (36 - len(ls) * p) // 2
+    for ln in ls[:3]:
+        if k:
+            g.fctext(ln, y, WHITE, k)
+        else:
+            g.ctext(ln, y, WHITE)
+        y += p
+    if w[1]:
+        g.ctext("UNTIL " + w[1], 53, GREY)
 
 
 # ---------------------------------------------------------------- score alert
