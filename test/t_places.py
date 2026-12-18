@@ -28,3 +28,7 @@ c = main.load_cfg(); print("Erase everything: teams back to", [t[3] for t in c["
 assert c["pin"] == "" and c["order"] == "GRB" and c["ap_key"] == "12345678" and c["places"] == [] and c["teams"][0][3] == "Michigan St"
 d1 = main.load_default(); d1["teams"].append(1); assert len(main.load_default()["teams"]) == 5, "DEFAULT must not be shared"
 print("towns, welcome and erase checks passed")
+app = main.App()
+print("setup Wi-Fi code on by default:", app.cfg["setup_lock"]); assert app.cfg["setup_lock"] is True
+app.apply({"setup_lock": False}); assert app.state()["setup_lock"] is False
+print("setup Wi-Fi code can be switched off: checks passed")

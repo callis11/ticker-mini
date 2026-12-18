@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, exists
 
-VERSION = "1.7"
+VERSION = "1.8"
 CFG = "config.json"
 AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -24,7 +24,8 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            "teams": [["CFB","127","MSU","Michigan St","18453b","ffffff"],["CBB","127","MSU","Michigan St","18453b","ffffff"],["NFL","8","DET","Lions","0076b6","bbbbbb"],["MLB","6","DET","Tigers","0c2340","fa4616"],["NBA","8","DET","Pistons","c8102e","1d42ba"]],  # Spartans (football and basketball), Lions, Tigers, Pistons; changeable on the phone page
            "bot": "scores", "bot_all": False, "hold": False, "delay": 0,
            "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
-           "order": "RGB", "panel": "generic", "pin": "", "ap_key": "", "places": [], "welcomed": False}
+           "order": "RGB", "panel": "generic", "pin": "", "ap_key": "", "places": [], "welcomed": False,
+           "setup_lock": True}
 KEEP = ("order", "panel", "ap_key")     # belong to the panels and the board, not the owner: Erase everything keeps them
 
 
@@ -114,7 +115,7 @@ class App:
         c = self.cfg
         return {"v": VERSION, "name": c["name"], "mode": c["mode"], "bright": c["bright"], "logos": c["logos"],
                 "alerts": c["alerts"], "bot": c["bot"], "bot_all": c["bot_all"], "hold": c["hold"], "delay": c["delay"], "places": [[p[0], p[1]] for p in c["places"]],
-                "welcomed": c["welcomed"], "place": c["place"], "town": c["town"], "teams": c["teams"],
+                "welcomed": c["welcomed"], "setup_lock": c["setup_lock"], "place": c["place"], "town": c["town"], "teams": c["teams"],
                 "leagues": c["leagues"], "all": list(tk_data.LEAGUE_ORDER), "cats": self.trivia.cats,
                 "cats_off": c["cats_off"], "sleep": c["sleep"], "order": c["order"], "ip": self.ip,
                 "busy": list(self.lists)}
@@ -159,6 +160,8 @@ class App:
                 # whose time zone takes over once its weather arrives
                 if c["off"] != d["tz"]:
                     c["off"] = self.off = d["tz"]
+            if "setup_lock" in d:
+                c["setup_lock"] = bool(d["setup_lock"])
             if "welcomed" in d:
                 c["welcomed"] = bool(d["welcomed"])
                 self.replan = True
@@ -498,7 +501,7 @@ class App:
             code = "".join(str(random.randint(0, 9)) for _ in range(4))
             self.cfg["ap_key"] = code + code
             save_cfg(self.cfg)
-        self.ap_pw = self.cfg["ap_key"]
+        self.ap_pw = self.cfg["ap_key"] if self.cfg.get("setup_lock", True) else ""
         self.ip = tk_net.ap_start(AP_NAME, self.ap_pw)
         self.setup = True
         self.lost = retry           # there was a saved Wi-Fi, it just isn't here

@@ -5,6 +5,10 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.8: the setup Wi-Fi code can be switched off.** Andrew: "or can option for a password or leave it off".
+  `cfg["setup_lock"]` (default True); phone page Settings tab "Lock the setup Wi-Fi with a code". Off = open
+  Ticker-Setup network (`tk_net.ap_start` with no password); the screen then says THEN OPEN. Applies from the
+  next time the ticker goes into setup (first setup is always locked, since the switch lives on the phone page).
 - **v1.7 (Dec 17, 2026, about 11:50 pm): setup Wi-Fi password is a 4-digit code typed twice.** Andrew: "4 digit pin
   not password". Wi-Fi (WPA2) refuses passwords under 8 characters, so `ap_key` is 4 random digits repeated
   (e.g. 58205820); the setup screen shows "CODE 5820 TYPE IT TWICE" with the full password under it. An older

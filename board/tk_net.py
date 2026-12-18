@@ -161,12 +161,18 @@ def wifi_scan():
 
 
 def ap_start(name, pw):
-    """Start the ticker's own little Wi-Fi network for first-time setup, locked with a password (WPA2) that
-    only the ticker's own screen shows. Returns its address."""
+    """Start the ticker's own little Wi-Fi network for setup: locked with a password (WPA2) that only the
+    ticker's own screen shows, or open if pw is empty. Returns its address."""
     if network is None:
         return "127.0.0.1"
     ap = network.WLAN(network.AP_IF)
-    ap.config(essid=name, password=pw)
+    if pw:
+        ap.config(essid=name, password=pw)
+    else:                                           # the owner switched the code off: an open setup Wi-Fi
+        try:
+            ap.config(essid=name, security=0)
+        except Exception:
+            ap.config(essid=name, password="")
     ap.active(True)
     return ap.ifconfig()[0]
 

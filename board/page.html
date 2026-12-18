@@ -73,6 +73,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <h2>Wi-Fi</h2>
 <button class="btn q" data-a="forget" style="width:100%">Move to a new Wi-Fi</button>
 <p class="note">Keeps your teams, towns and settings. The ticker forgets this network and restarts in setup mode so you can join another one from your phone.</p>
+<label class="row"><b>Lock the setup Wi-Fi with a code<small>On: joining Ticker-Setup needs the code shown on the ticker. Off: anyone nearby can join it while the ticker is in setup.</small></b><input class="sw" type="checkbox" id="setup_lock"></label>
 <h2>Start over</h2>
 <button class="btn r" data-a="reset" style="width:100%">Erase everything</button>
 <p class="note">For giving the ticker to someone else. Forgets the Wi-Fi and puts every setting back the way it came.</p>
@@ -109,7 +110,7 @@ function draw(){
  todo.forEach(function(x){var b=el('button','todo');b.appendChild(el('span',x[0]?'done':'',x[0]?'✓':'○'));b.appendChild(el('b','',x[1]));b.appendChild(el('span','note','›'));b.onclick=function(){go(x[2],x[3])};td.appendChild(b)});
  $('setup').hidden=todo.every(function(x){return x[0]});
  var m=$('modes');m.innerHTML='';M.forEach(function(x){var b=el('button','big'+(S.mode==x[0]?' on':''));b.appendChild(el('span','',x[1]));b.appendChild(document.createTextNode(x[2]));b.onclick=function(){send({mode:x[0]})};m.appendChild(b);if(S.mode==x[0])$('mhelp').textContent=x[3]});
- $('br').value=S.bright;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('hold').checked=S.hold;if(document.activeElement!=$('delay'))$('delay').value=S.delay||0;$('delayV').textContent=S.delay?S.delay+' seconds':'Off';
+ $('br').value=S.bright;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('setup_lock').checked=S.setup_lock!==false;$('hold').checked=S.hold;if(document.activeElement!=$('delay'))$('delay').value=S.delay||0;$('delayV').textContent=S.delay?S.delay+' seconds':'Off';
  var bb=$('bots');bb.innerHTML='';[['scores','Other games'],['weather','Weather'],['clock','Date and time'],['off','Nothing']].forEach(function(x){var b=el('button','chip'+(S.bot==x[0]?' on':''),x[1]);b.onclick=function(){send({bot:x[0]})};bb.appendChild(b)});
  var t=$('teams');t.innerHTML='';S.teams.forEach(function(x,i){var r=el('div','row');var d=el('span','dot');d.style.background=dc(x[4],x[5]);r.appendChild(d);var n=el('b','',x[3]);n.appendChild(el('small','',LG[x[0]]||x[0]));r.appendChild(n);var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+x[3]);b.onclick=function(){var a=S.teams.slice();a.splice(i,1);send({teams:a}).then(function(){msg('Removed '+x[3]+'.')})};r.appendChild(b);t.appendChild(r)});
  if(!S.teams.length)t.appendChild(el('p','note','No teams yet. Add one below.'));
@@ -126,7 +127,7 @@ function draw(){
  var o=$('order');if(!o.options.length)['RGB','RBG','GRB','GBR','BRG','BGR'].forEach(function(v){var e=el('option','','Color setting '+v);e.value=v;o.appendChild(e)});o.value=S.order;
 }
 $('br').onchange=function(){send({bright:+this.value})};
-$('logos').onchange=function(){send({logos:this.checked})};$('bot_all').onchange=function(){send({bot_all:this.checked})};$('hold').onchange=function(){send({hold:this.checked})};$('delay').oninput=function(){$('delayV').textContent=+this.value?this.value+' seconds':'Off'};$('delay').onchange=function(){send({delay:+this.value})};$('alerts').onchange=function(){send({alerts:this.checked})};
+$('logos').onchange=function(){send({logos:this.checked})};$('bot_all').onchange=function(){send({bot_all:this.checked})};$('hold').onchange=function(){send({hold:this.checked})};$('setup_lock').onchange=function(){send({setup_lock:this.checked})};$('delay').oninput=function(){$('delayV').textContent=+this.value?this.value+' seconds':'Off'};$('delay').onchange=function(){send({delay:+this.value})};$('alerts').onchange=function(){send({alerts:this.checked})};
 function PL(){return S.places||(S.place?[[S.place,S.town]]:[])}
 $('place').onchange=function(){var f=this,v=f.value.trim(),a=PL().map(function(y){return y[0]});if(!v)return;f.value='';
  if(a.some(function(y){return y.toLowerCase()==v.toLowerCase()})){msg('That town is already on the list.');return}
