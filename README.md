@@ -1,4 +1,4 @@
-# Scorebug (Ticker Mini)
+# ScoreBox (Ticker Mini)
 
 A small sports / weather / trivia ticker to give to a friend. No music, no games.
 One Pimoroni **Interstate 75 W (RP2350)** board drives **two 64x64 P2 panels side by side** (128 x 64 dots,
@@ -85,7 +85,7 @@ What works is saved; the real program uses it by itself. Press the red **Stop** 
 
 Unplug and plug back in. The program starts by itself and the screen says **WI-FI SETUP**.
 
-1. On a phone, join the Wi-Fi called **Scorebug-Setup** (no password). If you'd rather lock it, the phone page has
+1. On a phone, join the Wi-Fi called **ScoreBox-Setup** (no password). If you'd rather lock it, the phone page has
    a switch under Settings; the screen then shows a 4-digit code to type twice (Wi-Fi needs 8 characters).
 2. A setup page should pop up. If it does not, open a browser and go to **192.168.4.1**.
 3. Pick the home Wi-Fi, type its password, add a ZIP code for weather, pick a **4-digit PIN** for the phone
@@ -127,7 +127,7 @@ Buttons on the board itself: **A** steps through the four modes, **BOOT** shows 
 ## Moving it to another house
 
 Plug it in at the new place. It tries the Wi-Fi it knows for about a minute, then the screen says
-**NO WI-FI FOUND** with the Scorebug-Setup Wi-Fi and its password. Do step 5 again with the new Wi-Fi.
+**NO WI-FI FOUND** with the ScoreBox-Setup Wi-Fi and its password. Do step 5 again with the new Wi-Fi.
 Teams and other settings are kept. Every 5 minutes it tries the old Wi-Fi again (in case that router was just
 slow to start), but never while someone is using the setup page.
 
@@ -152,7 +152,7 @@ slow to start), but never while someone is using the setup page.
 ## Giving one as a gift
 
 Do steps 1 to 4 yourself. Leave step 5 for your friend: all they need is a phone and their Wi-Fi password.
-Worth writing on a card: *"Plug it in. On your phone, join the Wi-Fi called Scorebug-Setup with the password on the
+Worth writing on a card: *"Plug it in. On your phone, join the Wi-Fi called ScoreBox-Setup with the password on the
 screen, and follow the page."*
 
 ## If something is off

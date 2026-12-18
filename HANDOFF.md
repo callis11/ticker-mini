@@ -5,6 +5,8 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.16 (Dec 18, 2026, ~9 AM): renamed ScoreBox.** Andrew: "Just the ScoreBox. Not Scorebug". Start-up "SCOREBOX",
+  setup Wi-Fi "ScoreBox-Setup", phone page title and heading ScoreBox; same score-box icon.
 - **v1.14 / v1.15 (Dec 18, 2026, morning): out-of-memory fix, and the name Scorebug.** On the real board v1.13 failed
   every download with OSError(12) (ENOMEM): 32x32 logos are 3 KB each and the cache allowed 16. Fixes: logo cache
   4, gc.collect() before every connection, `tk_net.before` hook frees logos and fonts (reloaded from flash) before

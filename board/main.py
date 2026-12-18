@@ -14,9 +14,9 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "1.15"
+VERSION = "1.16"
 CFG = "config.json"
-AP_NAME = "Scorebug-Setup"
+AP_NAME = "ScoreBox-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
 BOTS = ("scores", "weather", "clock", "off")       # what the bottom line can show
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
@@ -94,7 +94,7 @@ class App:
         self.ap_pw = ""
         self.lost = False
         self.nets = []
-        self.msg = [("SCOREBUG", GOLD, False), ("STARTING", GREY, False)]
+        self.msg = [("SCOREBOX", GOLD, False), ("STARTING", GREY, False)]
         self.link_until = 0
         self.link_start = False     # the address is showing because the ticker just started
         self.plan = []
