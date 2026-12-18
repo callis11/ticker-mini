@@ -8,6 +8,7 @@
 # one will not start.
 import binascii
 import gc
+import asyncio
 import hashlib
 import json
 import os
@@ -58,11 +59,17 @@ async def check(app, version):
     On success the ticker restarts and never returns here."""
     if hasattr(app, "g"):
         app.g.lgs = {}                               # free the logo pictures while checking
-    gc.collect()
-    m = await tk_net.get_small(HOST, REPO + "main/release/manifest.json", True, 0, 8000)
-    s = await tk_net.get_small(HOST, REPO + "main/release/manifest.sig", True, 0, 1200)
+    m = s = None
+    for tries in range(3):                           # a busy moment (memory, Wi-Fi) is common: try 3 times
+        gc.collect()
+        m = await tk_net.get_small(HOST, REPO + "main/release/manifest.json", True, 0, 8000)
+        s = await tk_net.get_small(HOST, REPO + "main/release/manifest.sig", True, 0, 1200) if m else None
+        if m and s:
+            break
+        await asyncio.sleep(10)
     if not m or not s:
-        return "could not reach GitHub"
+        why = tk_net.errors[-1] if tk_net.errors else ""
+        return "could not reach GitHub" + (" (" + why + ")" if why else "")
     if not signed(m, s.decode()):
         return "REFUSED: the update is not signed by your key"
     try:

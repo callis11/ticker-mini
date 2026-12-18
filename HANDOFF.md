@@ -5,6 +5,11 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.18 (Dec 18, 2026, ~10 AM): update check retries.** The board updated itself to 1.16 over Wi-Fi (first real
+  Wi-Fi update worked), but a 9:28 AM "Check for an update now" said "could not reach GitHub" with no reason.
+  `tk_update.check` now tries the manifest and signature 3 times, 10 s apart, and if all fail adds the last
+  `tk_net.errors` entry to the note, e.g. "could not reach GitHub (githubusercontent OSError(12))".
+  Brightness: the Home tab slider already exists (5-100, default 60); offered a 35% default, no answer yet.
 - **v1.17 (Dec 18, 2026, ~9:40 AM): short team names, Status line.** Andrew's photo of My Teams on the real board showed
   one row only ("MICHIGAN ST 4-8 15TH BIG 1", cut off). Names over 8 letters now use the abbreviation (MSU), plus
   FB/BB when a name repeats. Cause of the missing rows not yet known (board was unplugged from Thonny). Added a

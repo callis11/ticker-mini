@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "1.17"
+VERSION = "1.18"
 CFG = "config.json"
 AP_NAME = "ScoreBox-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
