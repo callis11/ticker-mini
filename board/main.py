@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, exists
 
-VERSION = "1.6"
+VERSION = "1.7"
 CFG = "config.json"
 AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -490,10 +490,13 @@ class App:
     async def setup_mode(self, retry):
         """No Wi-Fi yet (or it would not join): the ticker makes its own network with a setup page."""
         self.nets = tk_net.wifi_scan()
-        if len(self.cfg.get("ap_key") or "") < 8:
-            # a password for the setup Wi-Fi, made once per ticker and shown only on its own screen
+        k = self.cfg.get("ap_key") or ""
+        if len(k) != 8 or k[:4] != k[4:]:
+            # The setup Wi-Fi's password: a 4-digit code typed twice, made once per ticker and shown only on its
+            # own screen. (Wi-Fi itself will not take a password shorter than 8 characters.)
             import random
-            self.cfg["ap_key"] = "".join(str(random.randint(0, 9)) for _ in range(8))
+            code = "".join(str(random.randint(0, 9)) for _ in range(4))
+            self.cfg["ap_key"] = code + code
             save_cfg(self.cfg)
         self.ap_pw = self.cfg["ap_key"]
         self.ip = tk_net.ap_start(AP_NAME, self.ap_pw)

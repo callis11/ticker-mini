@@ -19,7 +19,7 @@ async def phone():
     a = await req("GET / HTTP/1.1\r\nHost: x\r\n\r\n"); print("setup page ->", a.split("\r\n")[0], "Set up your ticker" in a)
     a = await req("GET /scan HTTP/1.1\r\nHost: x\r\n\r\n"); print("wifi list ->", a.split("\r\n\r\n")[1])
     a = await req("GET /s HTTP/1.1\r\nHost: x\r\n\r\n"); print("settings page while in setup ->", a.split("\r\n")[0])
-    print("setup Wi-Fi password made and shown on screen:", len(app.ap_pw) == 8 and app.ap_pw.isdigit())
+    print("setup Wi-Fi password is a 4-digit code twice:", app.ap_pw, len(app.ap_pw) == 8 and app.ap_pw[:4] == app.ap_pw[4:])
     bad = json.dumps({"ssid": "Home WiFi", "pw": "p@ss word", "place": "49282", "pin": "12a"})
     a = await req("POST /wifi HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n%s" % (len(bad), bad)); print("save with a bad PIN ->", a.split("\r\n\r\n")[1])
     body = json.dumps({"ssid": "Home WiFi", "pw": "p@ss word", "place": "49282", "pin": "4821", "tz": -18000})

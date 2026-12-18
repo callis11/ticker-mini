@@ -5,6 +5,10 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.7 (Dec 17, 2026, about 11:50 pm): setup Wi-Fi password is a 4-digit code typed twice.** Andrew: "4 digit pin
+  not password". Wi-Fi (WPA2) refuses passwords under 8 characters, so `ap_key` is 4 random digits repeated
+  (e.g. 58205820); the setup screen shows "CODE 5820 TYPE IT TWICE" with the full password under it. An older
+  8-digit key is replaced on the next setup. Separate from the 4-digit phone-page PIN the owner picks.
 - **v1.6 (Dec 17, 2026, about 11:50 pm): fixes from a gift walk-through.** Andrew: "Let's review app as friend getting
   it as a gift". Walked the real program's setup page and phone page on a phone-size screen (desk rig). Fixed:
   (1) **clock was UTC if no ZIP was given** (ZIP is optional): setup and the phone page now send the phone's

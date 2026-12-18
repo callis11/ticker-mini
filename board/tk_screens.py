@@ -311,6 +311,15 @@ def message(g, lines):
 
 def setup(g, name, ip, pw="", lost=False):
     """First-time setup, or lost=True when the saved Wi-Fi can't be found (the ticker moved house)."""
+    if pw and len(pw) == 8 and pw[:4] == pw[4:]:
+        g.clear()                                         # the password is a 4-digit code typed twice
+        g.ctext("NO WI-FI FOUND" if lost else "WI-FI SETUP", 2, RED if lost else GOLD)
+        g.ctext("PHONE: JOIN THIS WI-FI", 13, GREY)
+        g.ctext(name, 23, WHITE)
+        g.ctext("CODE " + pw[:4] + " TYPE IT TWICE", 34, GOLD)
+        g.ctext("(" + pw + ")", 44, GREY)
+        g.ctext(ip, 55, WHITE)
+        return
     message(g, [("NO WI-FI FOUND" if lost else "WI-FI SETUP", RED if lost else GOLD, False),
                 ("PHONE: JOIN THIS WI-FI", GREY, False), (name, WHITE, False),
                 ("PASSWORD " + pw if pw else "THEN OPEN", GREY, False), (ip, WHITE, False)])
