@@ -68,7 +68,7 @@ class Game:
 class _Sink:
     """Collects games out of a score page as the reader walks through it."""
 
-    def __init__(self, lg, out, limit=40):
+    def __init__(self, lg, out, limit=24):
         self.lg = lg
         self.out = out
         self.limit = limit

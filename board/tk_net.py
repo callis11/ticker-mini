@@ -11,6 +11,7 @@ except ImportError:          # only missing on a desk computer during testing
 _ctx = None
 _lock = asyncio.Lock()      # one download at a time: a secure connection needs a big slice of memory
 FORCE = None                # test rig only: (address, port) of a stand-in server
+before = None               # set by the program: frees picture and font memory just before a secure connection
 
 
 def _tls():
@@ -27,6 +28,8 @@ def _tls():
 async def _get(host, path, tls, on_chunk, port, piece):
     reader = None
     try:
+        if before:
+            before()
         gc.collect()                # a secure connection needs about 40 KB in one piece: tidy up first
         if FORCE:
             reader, writer = await asyncio.open_connection(FORCE[0], FORCE[1])

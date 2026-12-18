@@ -110,6 +110,7 @@ class App:
         self.dirty = 0
         self.port = 80
         self.web = tk_web.Web(self)
+        tk_net.before = self.free_pictures
         gc.collect()
         gc.threshold(gc.mem_free() // 4 + gc.mem_alloc())     # tidy memory early and often
         for d in ("logos", "teams"):
@@ -117,6 +118,12 @@ class App:
                 os.mkdir(d)
             except OSError:
                 pass
+
+    def free_pictures(self):
+        """Logos and fonts are read back from the board's storage when next drawn; their memory is lent to
+        the secure connection, which needs a big piece of memory in one go."""
+        self.g.lgs = {}
+        self.g.fonts = {}
 
     # ------------------------------------------------------------ settings
     def set_bright(self):
