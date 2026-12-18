@@ -89,6 +89,10 @@ The ticker restarts, joins the Wi-Fi and shows a short address (numbers like 192
 Open that address on the phone and enter the PIN. That page is the remote control; add it to the home screen.
 Forgot the PIN? Press **BOOT** on the back of the ticker: the screen shows the address and the PIN.
 
+Lost the page, or the ticker was unplugged? Every time it starts it shows its address and QR code for 30
+seconds (2 minutes if the router gave it a new address, since an old bookmark won't work then). Scan the code.
+Opening the page makes it go away early. The **B** or **BOOT** button shows it again any time.
+
 If it comes back to WI-FI SETUP, the name or password was wrong. Do the steps again.
 
 ## 6. The phone page

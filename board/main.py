@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, exists
 
-VERSION = "1.4"
+VERSION = "1.5"
 CFG = "config.json"
 AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -82,6 +82,7 @@ class App:
         self.nets = []
         self.msg = [("TICKER MINI", GOLD, False), ("STARTING", GREY, False)]
         self.link_until = 0
+        self.link_start = False     # the address is showing because the ticker just started
         self.plan = []
         self.replan = False
         self.rot = 0
@@ -210,6 +211,17 @@ class App:
     async def restart_soon(self):
         await asyncio.sleep(2)
         reset()
+
+    def show_link_at_start(self, ip):
+        """Every time it starts, the address and QR code show for 30 seconds, in case the phone lost the page.
+        If the router gave it a new address (an old bookmark no longer works) they stay up for 2 minutes.
+        Either way they go away as soon as the phone page is opened."""
+        moved = ip != self.cfg.get("last_ip")
+        if moved:
+            self.cfg["last_ip"] = ip
+            self.dirty = time.time() + 2
+        self.link_until = time.ticks_add(time.ticks_ms(), 120000 if moved else 30000)
+        self.link_start = True
 
     def sync_first(self):
         """The first town is also kept in the old single-town settings (screens and the time zone use it)."""
@@ -404,6 +416,7 @@ class App:
                 self.apply({"mode": MODES[(MODES.index(self.cfg["mode"]) + 1) % len(MODES)]})
             if b and not btn[1]:                       # the other buttons: show the phone address and PIN
                 self.link_until = time.ticks_add(now, 15000)
+                self.link_start = False
             btn[0] = a
             btn[1] = b
             wait = 30
@@ -508,7 +521,7 @@ class App:
         await asyncio.start_server(self.web.handle, "0.0.0.0", self.port)
         tk_net.set_clock()
         self.msg = None
-        self.link_until = time.ticks_add(time.ticks_ms(), 12000)
+        self.show_link_at_start(ip)
         while True:
             try:
                 await self.tick()

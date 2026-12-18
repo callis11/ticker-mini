@@ -5,6 +5,10 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.5 (Dec 17, 2026, about 11:30 pm): address and QR at every start.** Andrew: "If it get turned off should
+  we flash the qr if they lost the app on phone". `App.show_link_at_start`: 30 s on every start; 2 minutes when
+  the address differs from `cfg["last_ip"]` (a bookmark would be stale); cut short as soon as any phone-page
+  request arrives (`tk_web` clears `link_start`). B/BOOT still show it for 15 s. Test `t_startlink.py` (2e).
 - **Dec 17, 2026, about 11:40 pm: branch `claude/phone-tabs` MERGED into main (v1.4).** Andrew asked to "see the
   changes and if we can merge the work". That branch (another chat, 7:40-8:00 pm, entries below) had the tabbed
   phone page, up to 3 weather towns, the welcome box and Move to a new Wi-Fi / Erase everything, but only on the

@@ -52,6 +52,9 @@ class Web:
                 return
             method = parts[0]
             self.last = time.time()
+            if app.link_start and not app.setup:          # the phone page was opened: the start-up address can go
+                app.link_start = False
+                app.link_until = time.ticks_ms()
             path, _, query = parts[1].partition("?")
             length = 0
             pin = ""
