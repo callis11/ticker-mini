@@ -25,7 +25,7 @@ before it is called working, and this file updated after every change.
     upd_skip; confirm() after 2 minutes), `tools/release.py` (manifest of sizes + SHA-256 pinned to a commit,
     signed). Files come from raw.githubusercontent.com/callis11/ticker-mini/<commit>/board/. boot.py and
     tk_boot.py are never replaced over Wi-Fi. **Private key: only on Andrew's laptop**,
-    `C:\\Users\\calli\\Downloads\\ticker-mini-release-key\\ticker-release-key.pem` (Claude deleted its copy). To release,
+    `C:\Users\calli\Downloads\ticker-mini-release-key\ticker-release-key.pem` (Claude deleted its copy). To release,
     Claude needs that file (stage it from the laptop or have Andrew attach it). Test `t_update.py` (stage 2g):
     old version, forged signature, tampered file, good install, rollback after 3 failed starts, skip, confirm.
   - Logo unpack retries in a minute on MemoryError instead of giving up until restart.
