@@ -21,6 +21,9 @@ before it is called working, and this file updated after every change.
     `board/tk_font.py` draws them with viper. Missing files fall back to the old font.
   - Logo unpacking uses a raw 8 KB window (the 32 KB zlib window failed in the 400 KB memory test).
   - Demo ported (fonts embedded by build.py); all 13 demo scenes match; new snapshots 31_ and 32_.
+  - Loaded onto Andrew's board (Dec 18, ~12:12 AM) by Claude through Thonny on his laptop (COM7), from
+    Downloads\ticker-mini-board. Before that the board was on an older version (no tk_logo.py, main.py 22.7 kB).
+    Soft reboot: no errors in the first minute. Not yet confirmed on the panel itself.
 - **v1.10 (Dec 17, 2026, about midnight): logos without stray dots.** Andrew, looking at the real board: "some seem
   to be off or extra picial on" and "i thought with p2 it was be even more clear but seems almost worse". Cause:
   Pimoroni's `pngdec` paints every pixel with alpha > 0 at full strength (pngdec.cpp, `if (a)`), so the faded
