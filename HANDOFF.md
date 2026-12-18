@@ -20,6 +20,13 @@ before it is called working, and this file updated after every change.
   word pieces per game, drawn by `scr.strip_parts`; `scr.strip_text(app)` gives the words for tests;
   (4) `Gfx.logo`: MemoryError = try again next frame; any other failure = look again after 30 s
   (`no_logo` is now a dict of times); (5) logo fetch also tries `500/scoreboard/<team>.png`.
+  PROVEN ON THE BOARD: at 4:49 PM "Check for an update now" (sent from the laptop to the ticker's page) took it
+  from 2.0 to 2.1 by itself: restart, signed download from GitHub, install, restart, about 2.5 minutes. That is
+  the first complete Wi-Fi update on the new path. 14 minutes later its Status line read "Memory free 114 KB.
+  5 of 5 teams' records loaded. 42 logos saved. No download problems." (2.0 at the same point: 35 KB free and
+  weather warnings failing). NOT yet seen: the 3-5 AM automatic check, a full day's run, and the colours and
+  logos judged by eye on the panel (ask Andrew for a photo and which Colour setting he likes).
+  The ticker's page answers on http://192.168.4.65 (no PIN set on Andrew's board); `/s` gives the status JSON.
 - **v2.0 (Dec 18, 2026, afternoon): the full review Andrew asked for** ("complete review ... make this clean ...
   only got a couple days left ... needs to be absolutely perfect", they are gifts he cannot troubleshoot).
   WHAT WAS WRONG (found on his real board over USB and by reading the code):
