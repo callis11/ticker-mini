@@ -117,8 +117,13 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <h2 style="margin-top:6px">Try it</h2>
 <div class="wrap"><button class="btn q" data-a="alert">Test a score alert</button><button class="btn q" data-a="link">Show phone address on ticker</button></div>
 <h2>Fix a problem</h2>
-<div class="wrap"><button class="btn q" data-a="restart">Restart ticker</button><button class="btn r" data-a="forget">Change Wi-Fi</button></div>
-<p class="note">Change Wi-Fi forgets this network. The ticker restarts in setup mode and you join it again from your phone.</p>
+<div class="wrap"><button class="btn q" data-a="restart">Restart ticker</button></div>
+<h2>Wi-Fi</h2>
+<button class="btn q" data-a="forget" style="width:100%">Move to a new Wi-Fi</button>
+<p class="note">Keeps your teams, towns and settings. The ticker forgets this network and restarts in setup mode so you can join another one from your phone.</p>
+<h2>Start over</h2>
+<button class="btn r" data-a="reset" style="width:100%">Erase everything</button>
+<p class="note">For giving the ticker to someone else. Forgets the Wi-Fi and puts every setting back the way it came.</p>
 <details><summary>Advanced: colors look wrong</summary>
 <p class="note">If red shows as blue (or similar), pick another setting, then Restart.</p><select id="order"></select></details>
 </section>
@@ -351,7 +356,8 @@ function action(a){
  if(a==='alert'){var t=app.cfg.teams[0]||['NFL','0','TEAM','YOUR TEAM','ffb81c',''];app.alerts.push([(t[0]==='NFL'||t[0]==='CFB')?'TOUCHDOWN':'SCORE',t[3].toUpperCase(),'TEST ALERT',teamRgb(t[4],t[5])])}
  else if(a==='link')app.linkUntil=app.ms+15000;
  else if(a==='restart'){app.msg=[['TICKER MINI',GOLD],['STARTING',GREY]];app.msgUntil=app.ms+2500}
- else if(a==='forget'){app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['Ticker-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000}
+ else if(a==='reset'){app.cfg=JSON.parse(demo.factory);app.replan=true;S.buildStrip(app);app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['Ticker-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000}
+ else if(a==='forget'){app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['Ticker-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000;app.cfg.welcomed=false}
  else return false;return true}
 function reply(x){return Promise.resolve({ok:true,json:function(){return Promise.resolve(JSON.parse(JSON.stringify(x)))},text:function(){return Promise.resolve(String(x))}})}
 window.MiniBoard={handle:function(url,opts){var path=String(url),body={};try{if(opts&&opts.body)body=JSON.parse(opts.body)}catch(e){}
@@ -441,9 +447,10 @@ $('place').onkeydown=function(e){if(e.key=='Enter')this.blur()};
 $('s0').onchange=$('s1').onchange=function(){send({sleep:[+$('s0').value,+$('s1').value]})};
 $('order').onchange=function(){send({order:this.value}).then(function(){msg('Saved. Press Restart to see it.')})};
 Array.prototype.forEach.call(document.querySelectorAll('[data-a]'),function(b){b.onclick=function(){var a=b.getAttribute('data-a');
- if(a=='forget'&&!confirm('Forget this Wi-Fi? The ticker will restart in setup mode.'))return;
+ if(a=='forget'&&!confirm('Move to a new Wi-Fi? Your teams, towns and settings stay. The ticker forgets this network and restarts in setup mode.'))return;
+ if(a=='reset'&&!(confirm('Erase everything? Your teams, towns, settings and Wi-Fi will all be forgotten.')&&confirm('Are you sure? This cannot be undone.')))return;
  if(a=='restart'&&!confirm('Restart the ticker? It comes back in about a minute.'))return;
- fetch('/do',{method:'POST',body:JSON.stringify({a:a})}).then(function(){msg(a=='restart'||a=='forget'?'Restarting…':'Look at the ticker.')})}});
+ fetch('/do',{method:'POST',body:JSON.stringify({a:a})}).then(function(){msg(a=='restart'||a=='forget'||a=='reset'?'Restarting…':'Look at the ticker.')})}});
 $('add').onclick=function(){$('pick').hidden=false;$('add').hidden=true;$('tl').innerHTML='';$('pmsg').textContent='';$('find').hidden=true;var l=$('lgs');l.innerHTML='';S.all.forEach(function(g){var b=el('button','chip',LG[g]);b.onclick=function(){Array.prototype.forEach.call(l.children,function(k){k.className='chip'+(k==b?' on':'')});list(g)};l.appendChild(b)})};
 $('wok').onclick=function(){send({welcomed:true}).then(function(){msg('Your ticker is starting.')})};
 $('pclose').onclick=function(){$('pick').hidden=true;draw()};
@@ -465,7 +472,7 @@ load();
 function start(triviaText){
  demo.trivia=triviaText.split('\n').map(function(l){return l.split('|')}).filter(function(p){return p.length>=3});
  demo.cats=[];demo.trivia.forEach(function(q){if(demo.cats.indexOf(q[0])<0)demo.cats.push(q[0])});
- checkAlerts();S.buildStrip(app);
+ demo.factory=JSON.stringify(app.cfg);checkAlerts();S.buildStrip(app);
  var root=document.getElementById('phone').attachShadow({mode:'open'});
  root.appendChild(document.getElementById('pg').content.cloneNode(true));
  var doc={getElementById:function(i){return root.getElementById(i)},querySelectorAll:function(q){return root.querySelectorAll(q)},

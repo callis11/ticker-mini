@@ -30,6 +30,13 @@ before it is called working, and this file updated after every change.
   to `http://192.168.1.50`. **Board side still to do:** a `welcomed` setting (False by default, set back to
   False on Change Wi-Fi), in `state()` and `apply()`, and the main loop showing `scr.link` while it is False
   instead of the 12-second `link_until` after joining Wi-Fi; downloads carry on meanwhile.
+- **Dec 17, about 8:00 pm, same branch: Wi-Fi button split in two** (Andrew: "Change WiFi reset everything or
+  keep preferences? Maybe an option"). Settings tab: "Move to a new Wi-Fi" (action `forget`, unchanged: clears
+  ssid/pw only, keeps everything else; one confirm) and "Erase everything" (new action `reset`, two confirms):
+  for handing the ticker to someone else. Demo: `reset` puts the demo settings back as they were at page load.
+  **Board side still to do:** `reset` = write DEFAULT (keep `order` and `panel`, which belong to the panels
+  fitted, not to the owner), delete the downloaded `teams/` lists if wanted, restart into setup mode; and both
+  `forget` and `reset` set `welcomed` back to False.
 - **This is the Mini's own repository, `callis11/ticker-mini`, since Dec 15, 2026 (about 8:50 am).** Andrew:
   "Let's branch this off as new idea", then picked "Its own GitHub repo"; he created the empty repository and
   the `mini/` folder of `callis11/bar-ticker` was moved here with its history (`git subtree split`). bar-ticker
