@@ -57,6 +57,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 18px 40px}
 <footer>
 <p class="note">Team logos are loaded from ESPN when this page opens and belong to their teams; they are not stored here. Where a logo cannot load (some viewers block outside pictures), you get a colour bar instead, exactly as the real ticker does. The team picker here has a short sample list; the real ticker gets every team from ESPN.</p>
 </footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 "use strict";
 // Fonts: Pimoroni's bitmap8 and bitmap6 tables (pimoroni-pico, MIT licence), the same ones the board draws with.
@@ -175,6 +176,12 @@ var S={
  alert:function(app,al,el){g.clear();var on=el>1500||((Math.floor(el/250))&1)===0,col=al[3],sc;
   if(on){g.frame(col,2);sc=g.width(al[0],2)<=118?2:1;g.ctext(al[0],sc===2?7:11,WHITE,sc)}
   sc=g.width(al[1],2)<=118?2:1;g.ctext(al[1],sc===2?27:31,col,sc);g.ctext(al[2],49,WHITE)},
+ link:function(ip){g.clear();var url='http://'+ip,qr=null;
+  try{if(window.qrcode){qr=qrcode(0,'M');qr.addData(url);qr.make()}}catch(e){qr=null}
+  if(!qr){this.message([['PHONE CONTROL',GOLD],['ON YOUR PHONE OPEN',GREY],[ip,WHITE],['(SAME WI-FI AS TICKER)',GREY]]);return}
+  var n=qr.getModuleCount(),px=n*2<=58?2:1,x0=W-n*px-4,y0=Math.floor((H-n*px)/2);g.rect(x0-2,y0-2,n*px+4,n*px+4,WHITE);
+  for(var yy=0;yy<n;yy++)for(var xx=0;xx<n;xx++)if(qr.isDark(yy,xx))g.rect(x0+xx*px,y0+yy*px,px,px,BLACK);
+  g.text('PHONE',3,6,GOLD);g.text('CONTROL',3,16,GOLD);g.text('SCAN OR OPEN',3,30,GREY);var cut=ip.indexOf('.',ip.indexOf('.')+1)+1;g.text(ip.slice(0,cut),3,42,WHITE);g.text(ip.slice(cut),3,52,WHITE)},
  message:function(lines){g.clear();var y=3;lines.forEach(function(l){g.ctext(l[0],y,l[1],1,!!l[2]);y+=l[2]?9:11})}
 };
 
@@ -185,7 +192,7 @@ function game(lg,id,state,a,h,o){o=o||{};return{lg:lg,id:id,state:state,a:a,h:h,
 var HOUR=3600e3,T0=Date.now();
 var demo={logosSeen:0,paused:false};
 var app={ms:0,now:T0,scroll:0,segs:[],segW:0,alerts:[],seen:{},plan:[],replan:true,rot:0,linkUntil:0,msg:null,msgUntil:0,
- cfg:{name:'ticker',mode:'mix',bright:60,logos:true,alerts:true,bot:'scores',bot_all:false,hold:false,place:'49282',town:'Somerset',places:[['49282','Somerset']],
+ cfg:{name:'ticker',mode:'mix',bright:60,logos:true,alerts:true,bot:'scores',bot_all:false,hold:false,welcomed:false,place:'49282',town:'Somerset',places:[['49282','Somerset']],
   teams:[['CFB','127','MSU','Michigan St','18453b','ffffff'],['CBB','127','MSU','Michigan St','18453b','ffffff'],['NFL','8','DET','Lions','0076b6','bbbbbb'],['MLB','6','DET','Tigers','0c2340','fa4616'],['NBA','8','DET','Pistons','c8102e','1d42ba']],
   leagues:LEAGUE_ORDER.slice(),cats_off:[],sleep:null,order:'RGB'},
  wx:{temp:28,feels:19,code:73,days:[['TUE',73,31,22],['WED',3,35,25],['THU',61,41,33],['FRI',0,38,20],['SAT',71,29,15]]},
@@ -245,7 +252,7 @@ function townFor(p){return TOWNS[p]||(/^\d+$/.test(p)?'ZIP '+p:p.split(',')[0].r
 function wxFor(p){if(!p||p===app.cfg.places[0][0])return app.wx;var h=0;for(var i=0;i<p.length;i++)h=(h*31+p.charCodeAt(i))%9973;
  var d=(h%15)-7,codes=[0,2,3,61,73,71,1,80],c=codes[h%codes.length],b=app.wx;
  return{temp:b.temp+d,feels:b.feels+d-2,code:c,days:b.days.map(function(x,j){return[x[0],codes[(h+j*3)%codes.length],x[2]+d,x[3]+d]})}}
-function state(){var c=app.cfg;return{v:'1.1 demo',name:c.name,mode:c.mode,bright:c.bright,logos:c.logos,alerts:c.alerts,bot:c.bot,bot_all:c.bot_all,hold:c.hold,place:c.place,town:c.town,places:c.places,
+function state(){var c=app.cfg;return{v:'1.1 demo',name:c.name,mode:c.mode,bright:c.bright,logos:c.logos,alerts:c.alerts,bot:c.bot,bot_all:c.bot_all,hold:c.hold,place:c.place,town:c.town,places:c.places,welcomed:c.welcomed,
  teams:c.teams,leagues:c.leagues,all:LEAGUE_ORDER,cats:demo.cats,cats_off:c.cats_off,sleep:c.sleep,order:c.order,ip:'192.168.1.50',busy:[]}}
 function apply(d){var c=app.cfg;
  if(MODES.indexOf(d.mode)>=0){c.mode=d.mode;app.replan=true}
@@ -260,6 +267,7 @@ function apply(d){var c=app.cfg;
  if(Array.isArray(d.cats_off))c.cats_off=d.cats_off.map(String);
  if('sleep'in d)c.sleep=(Array.isArray(d.sleep)&&d.sleep.length===2)?[d.sleep[0]%24,d.sleep[1]%24]:null;
  if(d.order)c.order=d.order;
+ if('welcomed'in d){c.welcomed=!!d.welcomed;app.replan=true}
  S.buildStrip(app)}
 function action(a){
  if(a==='alert'){var t=app.cfg.teams[0]||['NFL','0','TEAM','YOUR TEAM','ffb81c',''];app.alerts.push([(t[0]==='NFL'||t[0]==='CFB')?'TOUCHDOWN':'SCORE',t[3].toUpperCase(),'TEST ALERT',teamRgb(t[4],t[5])])}
@@ -285,7 +293,7 @@ function frame(ts){requestAnimationFrame(frame);if(demo.paused||!demo.trivia)ret
  app.ms=ts;app.now=Date.now();var sec=Math.floor(ts/1000);if(sec!==lastSec){lastSec=sec;tickGames()}
  var status='';
  if(app.msg&&app.ms<app.msgUntil)S.message(app.msg);
- else if(app.ms<app.linkUntil)S.message([['PHONE CONTROL',GOLD],['ON YOUR PHONE OPEN',GREY],['192.168.1.50',WHITE],['(SAME WI-FI AS TICKER)',GREY]]);
+ else if(app.ms<app.linkUntil||!app.cfg.welcomed){S.link('192.168.1.50');if(!app.cfg.welcomed)status='Waiting: the ticker keeps showing its address until someone taps OK on the welcome box on the phone page.'}
  else if(asleep()){g.clear();cur.kind=null;status='Asleep: the screen is dark during the sleep hours you set.'}
  else{app.msg=null;
   if(app.alerts.length&&cur.kind!=='alert')cur={kind:'alert',data:app.alerts.shift(),dur:5000,t0:ts};

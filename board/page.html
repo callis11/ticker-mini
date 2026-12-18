@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ticker</title><style>
 *{box-sizing:border-box}body{margin:0;background:#101114;color:#f2f2f2;font:17px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-main{max-width:520px;margin:0 auto;padding:14px 14px 0;min-height:100vh;display:flex;flex-direction:column}
+main{position:relative;max-width:520px;margin:0 auto;padding:14px 14px 0;min-height:100vh;display:flex;flex-direction:column}
 .panes{flex:1;padding-bottom:20px}h1{font-size:22px;margin:6px 0 14px}h2{font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:#f5b93a;margin:26px 0 10px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}button,select,input{font:inherit;color:inherit}
 .big{background:#1c1e24;border:2px solid #2c2f38;border-radius:16px;padding:16px 8px;font-size:19px;font-weight:600}
@@ -20,6 +20,9 @@ nav.tabs{position:sticky;bottom:0;margin:0 -14px;background:#16171b;border-top:1
 nav .tb{display:grid;grid-template-columns:repeat(4,1fr)}nav button{background:none;border:0;color:#a9adb8;padding:6px 2px;font-size:13px;font-weight:600}
 nav button span{display:block;font-size:22px;line-height:1.2}nav button.on{color:#f5b93a}
 #msg{margin:2px 10px 4px;color:#f5b93a;font-size:14px;text-align:center;min-height:0}#msg:empty{display:none}
+#welcome{position:absolute;inset:0;z-index:10;background:rgba(8,9,11,.82)}
+.wbox{position:sticky;top:24px;margin:24px 6px;background:#1c1e24;border:2px solid #f5b93a;border-radius:18px;padding:18px 18px 16px}
+.wbox h2{font-size:22px;letter-spacing:0;text-transform:none;color:#f2f2f2;margin:0 0 10px}.wbox p{margin:0 0 10px}.wbox .btn{width:100%;font-size:19px;margin-top:6px}
 details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none!important}
 </style></head><body><main><div id="top"></div>
 <div class="panes">
@@ -67,6 +70,11 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <p class="note">If red shows as blue (or similar), pick another setting, then Restart.</p><select id="order"></select></details>
 </section>
 </div>
+<div id="welcome" hidden><div class="wbox" role="dialog" aria-labelledby="wt">
+<h2 id="wt">👋 Welcome to your Ticker</h2>
+<p>It's on your Wi-Fi and getting scores and weather ready. It keeps showing this page's address until you tap OK.</p>
+<p class="note">Tip: bookmark this page or add it to your Home Screen. Lost it? Press the B button on the ticker and the address shows again.</p>
+<button class="btn" id="wok">OK, start the ticker</button></div></div>
 <nav class="tabs"><p id="msg"></p><div class="tb" id="tabs"></div></nav>
 </main><script>
 var S=null,LG={NFL:'NFL',NBA:'NBA',NHL:'NHL',MLB:'MLB',CFB:'College football',CBB:'College basketball'};
@@ -82,6 +90,7 @@ function go(t,focus){tab=t;try{localStorage.tab=t}catch(e){}T.forEach(function(x
 function drawTabs(){var b=$('tabs');b.innerHTML='';T.forEach(function(x){var k=el('button',x[0]==tab?'on':'');k.appendChild(el('span','',x[1]));k.appendChild(document.createTextNode(x[2]));k.onclick=function(){go(x[0])};b.appendChild(k)})}
 function draw(){
  $('ver').textContent='v'+S.v;
+ $('welcome').hidden=S.welcomed!==false;
  var todo=[[S.teams.length>0,'Pick your teams','teams','add'],[PL().length>0,'Set your town for weather','screen','place']],td=$('todos');td.innerHTML='';
  todo.forEach(function(x){var b=el('button','todo');b.appendChild(el('span',x[0]?'done':'',x[0]?'✓':'○'));b.appendChild(el('b','',x[1]));b.appendChild(el('span','note','›'));b.onclick=function(){go(x[2],x[3])};td.appendChild(b)});
  $('setup').hidden=todo.every(function(x){return x[0]});
@@ -116,6 +125,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-a]'),function(b){b
  if(a=='restart'&&!confirm('Restart the ticker? It comes back in about a minute.'))return;
  fetch('/do',{method:'POST',body:JSON.stringify({a:a})}).then(function(){msg(a=='restart'||a=='forget'?'Restarting…':'Look at the ticker.')})}});
 $('add').onclick=function(){$('pick').hidden=false;$('add').hidden=true;$('tl').innerHTML='';$('pmsg').textContent='';$('find').hidden=true;var l=$('lgs');l.innerHTML='';S.all.forEach(function(g){var b=el('button','chip',LG[g]);b.onclick=function(){Array.prototype.forEach.call(l.children,function(k){k.className='chip'+(k==b?' on':'')});list(g)};l.appendChild(b)})};
+$('wok').onclick=function(){send({welcomed:true}).then(function(){msg('Your ticker is starting.')})};
 $('pclose').onclick=function(){$('pick').hidden=true;draw()};
 function list(g){$('tl').innerHTML='';$('find').hidden=true;$('pmsg').textContent='Getting the '+LG[g]+' teams…';
  fetch('/teams?lg='+g).then(function(r){return r.text()}).then(function(t){

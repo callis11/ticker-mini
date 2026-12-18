@@ -21,6 +21,15 @@ before it is called working, and this file updated after every change.
   weather. The demo board takes turns showing each town's weather (sample weather made up per town).
   **Before merging, `board/main.py` needs the same:** a `places` setting, a town lookup and weather download per
   town, one weather turn per town in `build_plan`, and `places` in `state()`. Not done yet.
+- **Dec 17, about 7:55 pm, same branch: welcome box.** Andrew: "keep the url and QR code until to site open and
+  click a welcome popup. It can be loading everything in the background but don't go off first screen until
+  the popup is closed by hitting okay". Phone page: a welcome box shows while `S.welcomed === false` (an older
+  board that sends no `welcomed` never shows it); its OK button sends `{welcomed: true}`. Demo: starts with
+  `welcomed:false`, keeps drawing the link screen (now with a real QR code, mirroring `tk_screens.link`, using
+  qrcode-generator 1.4.4 from cdnjs; plain address text if that cannot load) until OK. QR checked: it decodes
+  to `http://192.168.1.50`. **Board side still to do:** a `welcomed` setting (False by default, set back to
+  False on Change Wi-Fi), in `state()` and `apply()`, and the main loop showing `scr.link` while it is False
+  instead of the 12-second `link_until` after joining Wi-Fi; downloads carry on meanwhile.
 - **This is the Mini's own repository, `callis11/ticker-mini`, since Dec 15, 2026 (about 8:50 am).** Andrew:
   "Let's branch this off as new idea", then picked "Its own GitHub repo"; he created the empty repository and
   the `mini/` folder of `callis11/bar-ticker` was moved here with its history (`git subtree split`). bar-ticker
