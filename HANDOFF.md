@@ -29,8 +29,9 @@ before it is called working, and this file updated after every change.
     Claude needs that file (stage it from the laptop or have Andrew attach it). Test `t_update.py` (stage 2g):
     old version, forged signature, tampered file, good install, rollback after 3 failed starts, skip, confirm.
   - Logo unpack retries in a minute on MemoryError instead of giving up until restart.
-  - Board NOT loaded yet: files are on the laptop in Downloads\ticker-mini-v1.13 (21 files); the laptop went offline
-    before Thonny could copy them. Upload all of them with Thonny (boot.py, tk_boot.py, tk_update.py, history.txt are new).
+  - Loaded onto Andrew's board Dec 18 ~8 AM by Claude via Thonny (all 21 files from Downloads\ticker-mini-v1.13);
+    soft reboot ran 85 s with no errors. Not yet confirmed: the new screens on the panel, and "Check for an update
+    now" saying "up to date" (that would prove the signature check works on the real board).
   - Not ported to the demo yet: note, My Teams, warnings, history, upset alerts, countdown (the demo still matches
     the board dot for dot on its 15 scenes).
 - **v1.12 (Dec 18, 2026, ~12:20 AM): crisp thick trivia, scores centred.** Andrew on the real board: v1.11's
