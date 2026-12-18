@@ -31,6 +31,9 @@ S.sports(g, app, live); S.bottom(g, app); snap('1_sports_live_logos')
 app.cfg['logos']=False; S.sports(g, app, live); S.bottom(g, app); snap('2_sports_live_bars')
 fin=mk('NFL','DET','31','TEN','24','post','Final','0076b6','4b92db'); app.scroll=420; S.sports(g, app, fin); S.bottom(g, app); snap('3_sports_final')
 pre=mk('CBB','MSU','','MICH','','pre','',  '18453b','00274c','8-2','9-1',now+3*86400,7,12); app.segs=[]; S.sports(g, app, pre); S.bottom(g, app); snap('4_sports_pregame_ranked')
+odd=mk('NFL','DET','','CHI','','pre','','0076b6','0b162a','11-3','4-10',now+4*86400); odd.odds='DET -3.5'; odd.ou='47.5'; odd.tv='FOX'
+S.sports(g, app, odd, True); snap('31_pregame_line_channel')
+old=mk('NFL','DET','34','CHI','17','post','Final','0076b6','0b162a',when=now-4*86400); S.sports(g, app, old, True); snap('32_last_week_final')
 app.wx={'temp':28,'feels':19,'code':73,'days':[('MON',73,31,22),('TUE',3,35,25),('WED',61,41,33),('THU',0,38,20),('FRI',95,44,30)],'off':-18000}
 S.weather(g, app); snap('5_weather_snow')
 app.wx={'temp':101,'feels':108,'code':2,'days':[('SAT',2,103,78),('SUN',0,99,75),('MON',80,88,70),('TUE',95,84,66),('WED',3,80,61)],'off':-18000}
@@ -39,9 +42,9 @@ tv=tk_data.Trivia('trivia.txt'); print('trivia', len(tv.offs), 'questions,', len
 longest=None
 for i in range(len(tv.offs)):
     f=open('trivia.txt','rb'); f.seek(tv.offs[i]); p=str(f.readline(),'utf-8').strip().split('|'); f.close()
-    n=len(g.lines(p[1],124))
+    n=len(g.flines(p[1],124))
     if longest is None or n>longest[0] or (n==longest[0] and len(p[1])>len(longest[1][1])): longest=(n,p)
-    if g.width(p[2],2)>124 and len(g.lines(p[2],124))>4: print('answer too long', p)
+    if g.fwidth(p[2],True)>124 and len(g.flines(p[2],124))>4: print('answer too long', p)
 print('most lines:', longest[0], longest[1])
 S.trivia(g, app, tuple(longest[1]), 3000, 9000, False); snap('7_trivia_longest_q')
 S.trivia(g, app, tuple(longest[1]), 0, 9000, True); snap('8_trivia_answer')

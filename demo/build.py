@@ -7,7 +7,7 @@
 
 Run it again whenever board/page.html, board/trivia.txt or demo/demo.src.html changes.
 """
-import json, os, re, sys
+import base64, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -26,11 +26,13 @@ def build():
     assert n == 1
     out = src
     for mark, text in (("/*PAGE_CSS*/", css), ("<!--PAGE_BODY-->", body), ("/*PAGE_JS*/", js),
-                       ("/*TRIVIA*/", json.dumps(trivia).replace("</", "<\\/"))):
+                       ("/*TRIVIA*/", json.dumps(trivia).replace("</", "<\\/")),
+                       ("/*FONTS*/", json.dumps({k: base64.b64encode(open(os.path.join(ROOT, "board", k + ".fnt"), "rb").read()).decode()
+                                                for k in ("f9", "f14")}))):
         assert out.count(mark) == 1, mark
         out = out.replace(mark, text)
     assert "</script>" not in js and "</template>" not in body
-    note = "<!-- Built by demo/build.py from demo.src.html, board/page.html and board/trivia.txt. Edit those, not this file. -->"
+    note = "<!-- Built by demo/build.py from demo.src.html, board/page.html, board/trivia.txt and the board's font files. Edit those, not this file. -->"
     return out.replace("<head>", "<head>\n" + note, 1)
 
 

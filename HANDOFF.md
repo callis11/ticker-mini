@@ -5,6 +5,22 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.11 (Dec 18, 2026, after midnight): big logos, betting line and channel, last games, bar-ticker trivia font.**
+  Andrew: "bigger if you can. Do we have last night and last week games and for favorite give spread over/under
+  and time and channel" and "I like the bar ticker font for trivia, can it be the same for mini".
+  - Game screen redrawn: both logos 32x32 side by side (ESPN combiner `h=32&w=32`, saved as `logos/<dir>_<key>_32.lg`),
+    team names under them, scores (or the line) in the middle column; records under the names when there is no
+    bottom line. Upcoming games show ESPN's line (`competitions/odds[0].details`, `overUnder`) and channel
+    (score page `broadcasts[].names`, team page `broadcasts[].media.shortName`; national beats local).
+    `tk_json` now reads lists of plain values (`"names": ["FOX"]`).
+  - Last games: `tk_data.fetch_last` reads `/teams/<id>/schedule` (whole season, ~300 KB NFL) every 6 h and keeps only
+    the newest finished game; finals seen live also count. Shown for 8 days ("FINAL MON" once older than 20 h),
+    every other round in Mix, always in Sports. Last night's other games still show until about 20 h after start.
+  - Trivia uses DejaVu Sans Bold (the bar ticker's "classic" face), smooth edges: `tools/make_font.py` bakes
+    `board/f9.fnt` (questions, 10-dot lines, 5 lines max; every question fits) and `f14.fnt` (short answers);
+    `board/tk_font.py` draws them with viper. Missing files fall back to the old font.
+  - Logo unpacking uses a raw 8 KB window (the 32 KB zlib window failed in the 400 KB memory test).
+  - Demo ported (fonts embedded by build.py); all 13 demo scenes match; new snapshots 31_ and 32_.
 - **v1.10 (Dec 17, 2026, about midnight): logos without stray dots.** Andrew, looking at the real board: "some seem
   to be off or extra picial on" and "i thought with p2 it was be even more clear but seems almost worse". Cause:
   Pimoroni's `pngdec` paints every pixel with alpha > 0 at full strength (pngdec.cpp, `if (a)`), so the faded
@@ -171,6 +187,7 @@ before it is called working, and this file updated after every change.
 | `tk_web.py` | Phone page server: `/`, `/s`, `/set`, `/teams?lg=`, `/do`; in setup mode `/scan`, `/wifi`, everything else redirects (captive portal) |
 | `page.html`, `setup.html` | The phone pages (no outside files) |
 | `trivia.txt` | `CATEGORY|question|answer` per line, made from bar-ticker's `trivia.json` (355 lines). Regenerate if trivia.json changes |
+| `tk_font.py`, `f9.fnt`, `f14.fnt` | Trivia font (DejaVu Sans Bold, same as the bar ticker), made by `tools/make_font.py` |
 | `tk_logo.py` | Logos: converts ESPN's PNG once into a .lg file with faded edges blended onto black, and draws it |
 | `panel_test.py` | Standalone panel check; A = next colour order, BOOT = other panel chip; saves into `config.json` |
 

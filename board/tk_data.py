@@ -52,6 +52,10 @@ class Game:
         self.spot = ""          # "SF 42"
         self.rz = False         # inside the red zone
         self.poss = ""          # team id with the ball
+        self.odds = ""          # betting line from ESPN, e.g. "DET -3.5" (upcoming games only)
+        self.ou = ""            # over/under, e.g. "47.5"
+        self.tv = ""            # channel, e.g. "FOX"
+        self.tvn = False
 
     def side(self, tid):
         if self.a and self.a.id == tid:
@@ -72,9 +76,13 @@ class _Sink:
         self.s = None
         self.ncomp = 0
         self.me = {}
+        self.bm = ""            # the broadcast being read: its market and channel
+        self.bn = ""
 
     def enter(self, t):
-        if t == "E":
+        if t == "B":
+            self.bm = self.bn = ""
+        elif t == "E":
             self.g = Game(self.lg)
             self.ncomp = 0
         elif t == "M":
@@ -84,6 +92,12 @@ class _Sink:
 
     def leave(self, t):
         g = self.g
+        if t == "B":
+            # a national channel (FOX, ESPN) beats a local one; otherwise the first one listed
+            if g is not None and self.bn and (not g.tv or ("nation" in self.bm and not g.tvn)):
+                g.tv = self.bn[:10]
+                g.tvn = "nation" in self.bm
+            return
         if t == "C":
             s = self.s
             if s is not None and g is not None:
@@ -93,12 +107,23 @@ class _Sink:
                     g.a = s
             self.s = None
         elif t == "E":
-            if g is not None and g.a is not None and g.h is not None and len(self.out) < self.limit:
+            if g is not None and g.a is not None and g.h is not None:
                 g.when = parse_iso(g.date)
-                self.out.append(g)
+                self.keep(g)
             self.g = None
 
+    def keep(self, g):
+        if len(self.out) < self.limit:
+            self.out.append(g)
+
     def val(self, t, v):
+        if t == "bm":
+            self.bm = v.lower()
+            return
+        if t == "bn":
+            if not self.bn:
+                self.bn = v
+            return
         if t[0] == "m":                       # facts about "my" team on a team page
             if t not in self.me:
                 self.me[t] = v
@@ -121,6 +146,16 @@ class _Sink:
             g.poss = v
         elif t == "detail":
             g.detail = v
+        elif t == "odds":
+            if not g.odds:
+                g.odds = v[:12]
+        elif t == "ou":
+            if not g.ou:
+                try:
+                    f = float(v)
+                    g.ou = ("%d" % f) if f == int(f) else ("%.1f" % f)
+                except ValueError:
+                    pass
         elif t == "id":
             if s is None and not g.id:
                 g.id = v
@@ -163,7 +198,8 @@ def _paths(ev):
     ty = {"state": "state", "shortDetail": "detail"}
     branch = {"", ev, ev + "/status", ev + "/status/type", cm, cm + "/status", cm + "/status/type",
               cp, cp + "/team", cp + "/records", cp + "/record", cp + "/curatedRank", cp + "/score",
-              cm + "/situation", cm + "/situation/lastPlay"}
+              cm + "/situation", cm + "/situation/lastPlay", cm + "/odds",
+              cm + "/broadcasts", cm + "/broadcasts/names", cm + "/broadcasts/market", cm + "/broadcasts/media"}
     leaf = {ev: {"id": "id", "date": "date"},
             ev + "/status/type": ty, cm + "/status/type": ty,
             cp: {"homeAway": "home", "score": "score"},
@@ -175,8 +211,13 @@ def _paths(ev):
             cp + "/curatedRank": {"current": "rank"},
             cm + "/situation": {"shortDownDistanceText": "down", "possessionText": "spot", "isRedZone": "rz",
                                 "possession": "poss"},
-            cm + "/situation/lastPlay": {"text": "play"}}
-    mark = {ev: "E", cm: "M", cp: "C"}
+            cm + "/situation/lastPlay": {"text": "play"},
+            cm + "/odds": {"details": "odds", "overUnder": "ou"},
+            cm + "/broadcasts": {"market": "bm"},              # score page: {"market": "national", "names": [...]}
+            cm + "/broadcasts/names": {"names": "bn"},
+            cm + "/broadcasts/market": {"type": "bm"},         # team page: {"market": {"type": "National"},
+            cm + "/broadcasts/media": {"shortName": "bn"}}     #             "media": {"shortName": "FOX"}}
+    mark = {ev: "E", cm: "M", cp: "C", cm + "/broadcasts": "B"}
     return branch, leaf, mark
 
 
@@ -215,6 +256,24 @@ async def fetch_team(lg, tid):
             if not s.rec:
                 s.rec = me.get("mrec", "")
     return g, me
+
+
+class _LastSink(_Sink):
+    """Reads a team's whole season and keeps only its most recent finished game."""
+
+    def keep(self, g):
+        if g.state == "post" and (not self.out or g.when >= self.out[0].when):
+            self.out[:] = [g]
+
+
+async def fetch_last(lg, tid):
+    """A team's last finished game (last night's, or last week's). Game, False if none yet, None if not read."""
+    out = []
+    w = Walker(_B[0], _B[1], _B[2], _LastSink(lg, out, 1))
+    st = await tk_net.get(ESPN, BASE + LEAGUES[lg] + "/teams/" + tid + "/schedule", w.feed, TLS, timeout=120)
+    if st != 200:
+        return None
+    return out[0] if out else False
 
 
 class _TeamSink:

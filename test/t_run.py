@@ -32,6 +32,9 @@ async def watch():
     print('alerts fired:', [(a[0], a[1], a[2]) for a in st['alerts']])
     print('boards:', {k: len(v) for k, v in app.boards.items()}, 'strip pieces', len(app.segs), 'width', app.seg_w)
     print('my games:', [(k, (g.a.abbr, g.a.score, g.h.abbr, g.h.score, g.state, g.detail) if g else None) for k, g in app.team_games.items()])
+    print('last games:', [(k, g.a.abbr, g.a.score, g.h.abbr, g.h.score, g.state) for k, g in app.last.items()])
+    pre = [g for gs in app.boards.values() for g in gs if g.state == 'pre']
+    print('upcoming with line and channel:', [(g.a.abbr, g.h.abbr, g.odds, g.ou, g.tv) for g in pre[:3]])
     print('weather:', app.wx, 'town', app.cfg['town'], 'offset', app.off)
     import os
     print('logos saved:', sorted(os.listdir('logos')), 'teams files:', os.listdir('teams'))

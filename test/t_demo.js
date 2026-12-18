@@ -13,7 +13,7 @@ const server = http.createServer((req, res) => {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = 'http://127.0.0.1:' + server.address().port;
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, timezoneId: 'America/New_York' });
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !/espncdn|ERR_|Failed to load resource/.test(m.text())) errors.push(m.text()); });
@@ -22,15 +22,17 @@ const server = http.createServer((req, res) => {
   await page.waitForFunction(() => window.MiniDemo && window.MiniDemo.demo.trivia);
   await page.evaluate(() => { MiniDemo.demo.paused = true; });
   const scenes = {
-    '7_trivia_longest_q': [0, 64, () => { const D = MiniDemo; let best = null; D.demo.trivia.forEach(q => { const n = D.g.lines(q[1], 124).length; if (!best || n > best.n || (n === best.n && q[1].length > best.q[1].length)) best = { n, q }; }); D.S.trivia(D.app, best.q, 3000, 9000, false, false); }],
+    '7_trivia_longest_q': [0, 64, () => { const D = MiniDemo; let best = null; D.demo.trivia.forEach(q => { const n = D.g.flines(q[1], 124).length; if (!best || n > best.n || (n === best.n && q[1].length > best.q[1].length)) best = { n, q }; }); D.S.trivia(D.app, best.q, 3000, 9000, false, false); }],
     '11_alert': [0, 64, () => { const D = MiniDemo; D.S.alert(D.app, ['TOUCHDOWN', 'LIONS', 'DET 21  GB 14', D.teamRgb('0076b6', 'bbbbbb')], 0); }],
     '12_alert_final': [0, 64, () => { const D = MiniDemo; D.S.alert(D.app, ['FINAL', 'SPARTANS WIN', 'MSU 78  MICH 71', D.teamRgb('18453b', 'ffffff')], 2000); }],
     '3_sports_final': [0, 53, () => { const D = MiniDemo; D.app.cfg.logos = false; D.S.sports(D.app, D.game('NFL', 'x', 'post', D.side('DET', 'DET', '', 31, '0076b6', 'bbbbbb', '10-3'), D.side('TEN', 'TEN', '', 24, '4b92db', 'bbbbbb', '9-4'), { detail: 'Final' }), false); }],
+    '31_pregame_line_channel': [9, 64, () => { const D = MiniDemo; D.app.cfg.logos = false; D.S.sports(D.app, D.game('NFL', 'x', 'pre', D.side('DET', 'DET', '', 0, '0076b6', 'bbbbbb', '11-3'), D.side('CHI', 'CHI', '', 0, '0b162a', 'bbbbbb', '4-10'), { when: D.app.now + 4 * 86400e3, odds: 'DET -3.5', ou: '47.5', tv: 'FOX' }), true); }],
+    '32_last_week_final': [0, 64, () => { const D = MiniDemo; D.app.cfg.logos = false; D.S.sports(D.app, D.game('NFL', 'x', 'post', D.side('DET', 'DET', '', 34, '0076b6', 'bbbbbb', '10-3'), D.side('CHI', 'CHI', '', 17, '0b162a', 'bbbbbb', '9-4'), { detail: 'Final', when: D.app.now - 4 * 86400e3 }), true); }],
     '5_weather_snow': [9, 64, () => { const D = MiniDemo; D.app.cfg.town = 'Somerset'; D.app.wx = { temp: 28, feels: 19, code: 73, days: [['MON', 73, 31, 22], ['TUE', 3, 35, 25], ['WED', 61, 41, 33], ['THU', 0, 38, 20], ['FRI', 95, 44, 30]] }; D.S.weather(D.app, false); }],
     '6_weather_hot': [9, 64, () => { const D = MiniDemo; D.app.wx = { temp: 101, feels: 108, code: 2, days: [['SAT', 2, 103, 78], ['SUN', 0, 99, 75], ['MON', 80, 88, 70], ['TUE', 95, 84, 66], ['WED', 3, 80, 61]] }; D.S.weather(D.app, false); }],
     '19_weather_with_scores_below': [9, 53, () => { const D = MiniDemo; D.app.wx = { temp: 28, feels: 19, code: 73, days: [['MON', 73, 31, 22], ['TUE', 3, 35, 25], ['WED', 61, 41, 33], ['THU', 0, 38, 20], ['FRI', 95, 44, 30]] }; D.S.weather(D.app, true); }],
-    '20_trivia_with_scores_below': [0, 53, () => { const D = MiniDemo; const q = D.demo.trivia.find(q => D.g.lines(q[1], 124).length === 4); D.S.trivia(D.app, q, 3000, 9000, false, true); }],
-    '21_answer_with_scores_below': [0, 53, () => { const D = MiniDemo; const q = D.demo.trivia.find(q => D.g.lines(q[1], 124).length === 4); D.S.trivia(D.app, q, 0, 9000, true, true); }],
+    '20_trivia_with_scores_below': [0, 53, () => { const D = MiniDemo; const q = D.demo.trivia.find(q => D.g.flines(q[1], 124).length === 4); D.S.trivia(D.app, q, 3000, 9000, false, true); }],
+    '21_answer_with_scores_below': [0, 53, () => { const D = MiniDemo; const q = D.demo.trivia.find(q => D.g.flines(q[1], 124).length === 4); D.S.trivia(D.app, q, 0, 9000, true, true); }],
     '28_game_red_zone': [0, 64, () => { const D = MiniDemo; D.S.game(D.app, D.game('NFL', 'x', 'in', D.side('DET', 'DET', '', 17, '0076b6', 'bbbbbb'), D.side('GB', 'GB', '', 14, '204e32', 'bbbbbb'), { detail: '2:05 - 4th', down: '1st & Goal', spot: 'GB 3', rz: true, poss: 'DET', play: 'J.Goff pass short right to A.St. Brown to GB 3 for 21 yards (X.McKinney). Detroit challenged the pass completion ruling, and the play was Upheld.' }), 0); }],
     '30_game_basketball': [0, 64, () => { const D = MiniDemo; D.S.game(D.app, D.game('NBA', 'y', 'in', D.side('DET', 'DET', '', 98, 'c8102e', 'bbbbbb'), D.side('BOS', 'BOS', '', 95, '007a33', 'bbbbbb'), { detail: '4:12 - 4th', play: 'Cade Cunningham makes 26-foot three point jumper (Jalen Duren assists)' }), 0); }],
   };

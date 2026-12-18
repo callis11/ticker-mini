@@ -12,7 +12,7 @@ rm -f "$RIG"/out/screens/*.raw "$RIG"/out/run/*.raw
 # one real ESPN score page, recorded by someone else's public project (not kept in this repository)
 [ -f "$RIG/fixtures/nfl_sample.json" ] || curl -sf -o "$RIG/fixtures/nfl_sample.json" \
   https://raw.githubusercontent.com/WallyMagill/gameday/ff7560fb298279874d3d301ac5f381afc5a0104f/fixtures/replay/nfl-20260911-0210/060.json
-cd "$RIG/out/work"; rm -rf teams config.json logos; mkdir -p logos; cp "$MINI"/page.html "$MINI"/setup.html "$MINI"/trivia.txt .
+cd "$RIG/out/work"; rm -rf teams config.json logos; mkdir -p logos; cp "$MINI"/page.html "$MINI"/setup.html "$MINI"/trivia.txt "$MINI"/*.fnt .
 python3 "$RIG/make_logos.py"
 echo "== 1. page reader on a real ESPN page"; "$MP" "$RIG/t_walk.py"
 echo "== 1b. logos: faded edges blended onto black"; "$MP" "$RIG/t_logo.py"
@@ -37,4 +37,4 @@ if command -v node >/dev/null && node -e "require('playwright')" 2>/dev/null; th
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_a.png" 1_ 2_ 3_ 4_ 5_ 6_ 7_ 8_ 9_ 10_
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_b.png" 11_ 12_ 13_ 14_ 15_ 16_ 17_ 18_
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_c.png" 19_ 20_ 21_ 22_ 23_ 24_
-python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_d.png" 25_ 26_ 27_ 28_ 29_ 30_
+python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_d.png" 25_ 26_ 27_ 28_ 29_ 30_ 31_ 32_

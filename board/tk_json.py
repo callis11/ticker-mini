@@ -35,10 +35,8 @@ class Walker:
         self.stack.append((self.path, self.arr))
         self.path = p
         self.arr = is_arr
-        if is_arr:
-            self.cur = None
-        else:
-            self.cur = self.leaf.get(p)
+        self.cur = self.leaf.get(p)         # a list of plain values ("names": ["FOX"]) is read like the object
+        if not is_arr:
             t = self.mark.get(p)
             if t is not None:
                 self.sink.enter(t)

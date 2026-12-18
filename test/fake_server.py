@@ -29,6 +29,9 @@ def event(i, a, h, asc, hsc, state, detail, date):
     for st in (c['status'], ev['status']):
         st['type']['state']=state; st['type']['shortDetail']=detail; st['type']['completed']=state=='post'
     ev['leadersPad']=[{'name':'passingYards','leaders':[{'displayValue':'21/30, 250 YDS, 2 TD','athlete':{'id':'1','fullName':'A \"Q\" B','headshot':'https://a.espncdn.com/'+'h'*70,'links':[{'href':'l'*90}]*3,'team':{'id':'8'}}}]*6}]*5
+    if state=='pre':
+        c['odds']=[{'provider':{'id':'100','name':'DraftKings'},'details':'%s -3.5'%h[1],'overUnder':44.5,'spread':-3.5}]
+        c['broadcasts']=[{'market':'home','names':['Local TV']},{'market':'national','names':['FOX','FOX Deportes']}]
     ev['name']='He said "go" \\ then é & left'      # awkward text the reader must step over
     return ev
 def board():
@@ -56,6 +59,20 @@ def team(tid):
     return json.dumps({'team':{'abbreviation':t[1],'alternateColor':t[4],'color':t[3],'displayName':t[2],'franchise':{'x':1},'groups':{'id':'7','isConference':True,'parent':{'id':'9'}},'id':t[0],'isActive':True,
         'links':[{'href':'y'*100}]*6,'location':'X','logos':[{'href':'z'*90,'rel':['full','default']}]*8,'name':t[2],'nextEvent':[ne],'nickname':t[2],
         'record':{'items':[{'summary':rec,'type':'total','stats':[{'name':'a','value':1.0}]*20},{'summary':'6-1','type':'home'}]},'shortDisplayName':t[2],'slug':'x','standingSummary':'1st','uid':'u'}}).encode()
+def schedule(tid):
+    """A whole season, big like ESPN's (about 300,000 characters): finished games, the last one 3 days ago."""
+    hits['schedule']=hits.get('schedule',0)+1
+    me=TEAMS[0] if tid=='8' else ('127','MSU','Michigan St','18453b','ffffff')
+    evs=[]
+    for i in range(17):
+        o=TEAMS[2+i]; d=time.time()+(i-13)*7*86400+4*86400        # game 12 was 3 days ago, 13 on is still to come
+        st='post' if d<time.time() else 'pre'
+        ev=event(100+i,o,me,10+i,20+i if i!=12 else 34,st,'Final' if st=='post' else '12/21 - 1:00 PM EST',time.strftime('%Y-%m-%dT%H:%MZ',time.gmtime(d)))
+        for comp in ev['competitions'][0]['competitors']:
+            comp['score']={'value':float(comp['score']),'displayValue':comp['score']}
+            del comp['team']['color'], comp['team']['alternateColor']
+        evs.append(ev)
+    return json.dumps({'timestamp':'x','status':'success','season':{'year':2026},'team':{'id':me[0],'abbreviation':me[1]},'events':evs},separators=(',',':')).encode()
 def team_list():
     return json.dumps({'sports':[{'id':'20','name':'Football','leagues':[{'id':'28','name':'NFL','teams':[{'team':{'id':t[0],'uid':'u','slug':'s','abbreviation':t[1],'displayName':'City '+t[2],'shortDisplayName':t[2],'name':t[2],
         'nickname':t[2],'location':'City','color':t[3],'alternateColor':t[4],'isActive':True,'logos':[{'href':'h'*80,'rel':['full']}]*4,'links':[{'href':'k'*90,'text':'Roster'}]*5}} for t in sorted(TEAMS,key=lambda t:t[2])]}]}]}).encode()
@@ -77,6 +94,7 @@ class H(BaseHTTPRequestHandler):
             if p.endswith('/football/nfl/scoreboard'): body=board()
             elif p.endswith('/scoreboard'): body=b'{"leagues":[],"events":[]}'
             elif '/teams?limit' in p: time.sleep(1.5); body=team_list()
+            elif p.endswith('/schedule'): body=schedule(p.rsplit('/',2)[1])
             elif '/teams/' in p: body=team(p.rsplit('/',1)[1])
         elif host=='api.open-meteo.com': body=json.dumps(WX).encode()
         elif host=='geocoding-api.open-meteo.com': body=json.dumps(GEO).encode()

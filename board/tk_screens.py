@@ -10,44 +10,56 @@ def local(app):
     return time.gmtime(time.time() + app.off)
 
 
+def logo_key(lg, s):
+    d = tk_data.LOGO_DIR[lg]
+    return d, (s.id if d == "ncaa" else s.abbr.lower())
+
+
 def logo_path(lg, s):
-    key = s.id if tk_data.LOGO_DIR[lg] == "ncaa" else s.abbr.lower()
-    return "logos/%s_%s.lg" % (tk_data.LOGO_DIR[lg], key)
+    return "logos/%s_%s_32.lg" % logo_key(lg, s)
 
 
 # ---------------------------------------------------------------- sports
-def _row(g, app, game, s, y, lose):
+LX = 34                 # the middle column, between the two logos
+RX = W - 34
+
+
+def fit(g, txt, room):
+    while txt and g.width(txt) > room:
+        txt = txt[:-1]
+    return txt
+
+
+def _side(g, app, game, s, x0, lose, full):
+    """One team: its logo (32 x 32) with its name under it."""
     col = tk_data.team_rgb(s.color, s.alt)
-    x = 2
-    if app.cfg["logos"] and g.logo(logo_path(game.lg, s), 2, y):
-        x = 26
-    else:
-        g.rect(2, y + 1, 4, 18, col)
-        x = 10
-    g.text(s.abbr[:4], x, y + 2, WHITE if not lose else GREY, 2)
-    ax = x + g.width(s.abbr[:4], 2) + 4
-    sc = s.score if game.state != "pre" else ""
-    sx = W - 2 - g.width(sc, 2) if sc else W
-    if sc:
-        g.text(sc, sx, y + 2, GREY if lose else WHITE, 2)
-    small = ("#%d " % s.rank if s.rank <= 25 else "") + s.rec
-    if small and ax + g.width(small, 1, True) < sx - 3:
-        g.text(small, ax, y + 11, col, 1, True)
+    if not (app.cfg["logos"] and g.logo(logo_path(game.lg, s), x0, 9)):
+        g.rect(x0 + 4, 13, 24, 24, col)
+    g.ctext(s.abbr[:4], 43, GREY if lose else WHITE, 1, False, x0 - 1, x0 + 33)
+    if full:
+        small = ("#%d " % s.rank if s.rank <= 25 else "") + s.rec
+        if small:
+            g.ctext(small, 54, col, 1, True, x0 - 3, x0 + 35)
 
 
 def sports(g, app, game, full=False):
-    """One game, big. full = there is no bottom line, so the two teams get the whole height."""
+    """One game: both logos big, scores (or the line and channel) in between.
+    full = there is no bottom line, so the records fit under the names."""
     g.clear()
     g.text(game.lg, 2, 0, GOLD)
+    now = time.time()
     if game.state == "in":
         txt = game.detail.upper().replace(" - ", " ")
         g.rtext(txt, W - 2, 0, GREEN)
         if (time.ticks_ms() // 600) & 1:
             g.rect(W - 8 - g.width(txt), 2, 3, 3, RED)
     elif game.state == "post":
-        g.rtext(game.detail.upper() or "FINAL", W - 2, 0, GREY)
+        txt = game.detail.upper() or "FINAL"
+        if game.when and now - game.when > 20 * 3600:       # an older result: say which day it was
+            txt = "FINAL " + tk_data.DAYS[time.gmtime(game.when + app.off)[6]]
+        g.rtext(txt, W - 2, 0, GREY)
     else:
-        g.rtext(tk_data.when_text(game.when, app.off, time.time()) or game.detail.upper(), W - 2, 0, GOLD)
+        g.rtext(tk_data.when_text(game.when, app.off, now) or game.detail.upper(), W - 2, 0, GOLD)
     a = game.a
     h = game.h
     la = lh = False
@@ -57,8 +69,30 @@ def sports(g, app, game, full=False):
             lh = int(h.score) < int(a.score)
         except ValueError:
             pass
-    _row(g, app, game, a, 13 if full else 9, la)
-    _row(g, app, game, h, 38 if full else 31, lh)
+    _side(g, app, game, a, 1, la, full)
+    _side(g, app, game, h, W - 33, lh, full)
+    if game.state == "pre":
+        room = RX - LX
+        if game.odds:
+            g.ctext(fit(g, game.odds.upper(), room), 12, GOLD, 1, False, LX, RX)
+            if game.ou:
+                g.ctext("O/U " + game.ou, 22, WHITE, 1, False, LX, RX)
+        else:
+            g.ctext("AT", 17, GREY, 1, False, LX, RX)
+        if game.tv:
+            g.ctext(fit(g, game.tv.upper(), room), 33, ICE, 1, False, LX, RX)
+        return
+    g.text(a.score, LX + 1, 13, GREY if la else WHITE, 2)
+    g.rtext(h.score, RX - 1, 13, GREY if lh else WHITE, 2)
+    if game.state == "in":
+        if game.poss:
+            for s, x in ((a, LX + 1 + g.width(a.score, 2) // 2), (h, RX - 1 - g.width(h.score, 2) // 2)):
+                if game.poss == s.id:
+                    g.circle(x, 31, 1, GOLD)
+        if game.down:
+            g.ctext(game.down.upper(), 35, RED if game.rz else GOLD, 1, True, LX, RX)
+        if game.spot:
+            g.ctext(game.spot.upper(), 42, GREY, 1, True, LX, RX)
 
 
 def game(g, app, gm, elapsed):
@@ -258,29 +292,30 @@ def weather(g, app, compact=False, wx=0, town=None):
 # ---------------------------------------------------------------- trivia
 def trivia_fits(g, q):
     """Does this question leave room for the bottom line? (Four lines or fewer do.)"""
-    return len(g.lines(q[1], 124)) <= 4
+    return len(g.flines(q[1], 124)) <= 4
 
 
 def trivia(g, app, q, elapsed, ask_ms, show_answer, compact=False):
+    """Questions and answers in the bar ticker's font: DejaVu Sans Bold with smooth edges."""
     g.clear()
-    g.text(q[0][:24], 2, 0, BLUE)
+    g.ftext(q[0][:24], 2, -1, BLUE)
     if not show_answer:
         y = 9
-        for ln in g.lines(q[1], 124)[:5]:
-            g.text(ln, 2, y, WHITE)
-            y += 9
+        for ln in g.flines(q[1], 124)[:5]:
+            g.ftext(ln, 2, y, WHITE)
+            y += 10
         left = max(0, ask_ms - elapsed)
-        g.rect(0, 48 if compact else 61, W * left // ask_ms, 3, GOLD)
+        g.rect(0, 51 if compact else 61, W * left // ask_ms, 2 if compact else 3, GOLD)
     else:
-        g.text("ANSWER", 2, 11, GREY)
+        g.ftext("ANSWER", 2, 10, GREY)
         ans = q[2]
-        if g.width(ans, 2) <= 124:
-            g.ctext(ans, 26, GREEN, 2)
+        if g.fwidth(ans, True) <= 124:
+            g.fctext(ans, 25, GREEN, True)
         else:
-            lines = g.lines(ans, 124)[:4]
-            y = 34 - len(lines) * 5
+            lines = g.flines(ans, 124)[:4]
+            y = 33 - len(lines) * 5
             for ln in lines:
-                g.ctext(ln, y, GREEN)
+                g.fctext(ln, y, GREEN)
                 y += 10
 
 

@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, exists
 
-VERSION = "1.10"
+VERSION = "1.11"
 CFG = "config.json"
 AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -67,6 +67,7 @@ class App:
         self.set_bright()
         self.boards = {}            # league -> list of games from its score page
         self.team_games = {}        # "NFL8" -> that team's current/next game from its own page
+        self.last = {}              # "NFL8" -> that team's last finished game (last night's or last week's)
         self.wx = None              # the first town's weather (also used for the time zone)
         self.wxs = {}               # every town's weather, by what was typed for it
         self.off = c.get("off", 0)  # hours from UTC, in seconds (comes with the weather)
@@ -87,6 +88,7 @@ class App:
         self.plan = []
         self.replan = False
         self.rot = 0
+        self.laps = 0
         self.due = {}
         self.lists = set()
         self.fails = 0
@@ -318,6 +320,18 @@ class App:
                         late.append(gm)
         return mine, (rest + late)[:14]
 
+    def lasts(self):
+        """Last results for 'my' teams from the past 8 days that are not already on the screen."""
+        now = time.time()
+        ids = set(gm.id for gm in self.featured()[0])
+        out = []
+        for t in self.cfg["teams"]:
+            gm = self.last.get(t[0] + t[1])
+            if gm is not None and gm.id not in ids and now - gm.when < 8 * 86400:
+                ids.add(gm.id)
+                out.append(gm)
+        return out
+
     def check_alerts(self):
         """Pop a big alert when one of 'my' teams scores, and when their game ends."""
         for t in self.cfg["teams"]:
@@ -332,6 +346,10 @@ class App:
                 sc = int(s.score)
             except ValueError:
                 sc = 0
+            if gm.state == "post":
+                lst = self.last.get(t[0] + t[1])
+                if not lst or lst.when <= gm.when:
+                    self.last[t[0] + t[1]] = gm
             key = gm.id + ":" + t[1]
             old = self.seen.get(key)
             self.seen[key] = (max(sc, old[0]) if old else sc, gm.state)
@@ -375,13 +393,17 @@ class App:
         if m in ("sports", "mix"):
             mine, rest = self.featured()
             if m == "sports":
-                for gm in mine + rest:
+                for gm in mine + self.lasts() + rest:
                     plan.append(("sports", gm, 7000))
                 if not plan:
                     plan.append(("clock", "NO GAMES RIGHT NOW", 8000))
             else:
                 for gm in mine:
                     plan.append(("sports", gm, 6000))
+                self.laps += 1
+                if self.laps & 1 == 0:              # every other time round: how my teams did last time
+                    for gm in self.lasts():
+                        plan.append(("sports", gm, 5000))
                 n = min(2, len(rest))
                 for i in range(n):
                     plan.append(("sports", rest[(self.rot + i) % len(rest)], 5000))
@@ -538,7 +560,7 @@ class App:
             try:
                 await self.tick()
             except Exception as e:
-                print("data", repr(e))
+                print("data", repr(e)); import sys; sys.print_exception(e)
             gc.collect()
             await asyncio.sleep_ms(1000)
 
@@ -599,6 +621,22 @@ class App:
                     elif gm.state == "pre" and -600 < gm.when - now < 7200:
                         gap = 60
             self.due[key] = now + gap
+            return
+        # each team's last finished game, read from its season schedule now and then
+        for t in c["teams"]:
+            key = "L" + t[0] + t[1]
+            if not self._due(key, now):
+                continue
+            gm = await tk_data.fetch_last(t[0], t[1])
+            if gm:
+                me = gm.side(t[1])
+                if me is not None and not me.color:
+                    me.color, me.alt = t[4], t[5]
+                old = self.last.get(t[0] + t[1])
+                if not old or old.when <= gm.when:
+                    self.last[t[0] + t[1]] = gm
+            self.due[key] = now + (300 if gm is None else 6 * 3600)
+            gc.collect()
             return
         # then one league's full score page per pass
         wanted = [lg for lg in tk_data.LEAGUE_ORDER if lg in c["leagues"] or any(t[0] == lg for t in c["teams"])]
@@ -676,15 +714,14 @@ class App:
                 if path in self.logo_tried or exists(path):
                     continue
                 self.logo_tried.add(path)           # one try per team each time the ticker is switched on
-                d = tk_data.LOGO_DIR[gm.lg]
-                key = path[len("logos/") + len(d) + 1:-3]
+                d, key = scr.logo_key(gm.lg, s)
                 tries = ["%s/500-dark/%s.png" % (d, key)]
                 if s.logo:
                     tries.append(s.logo)
                 tries.append("%s/500/%s.png" % (d, key))
                 for src in tries:
                     with open("logo.part", "wb") as f:
-                        st = await tk_net.get("a.espncdn.com", "/combiner/i?img=/i/teamlogos/%s&h=20&w=20" % src,
+                        st = await tk_net.get("a.espncdn.com", "/combiner/i?img=/i/teamlogos/%s&h=32&w=32" % src,
                                               f.write, tk_data.TLS, timeout=20)
                     ok = False
                     if st == 200:

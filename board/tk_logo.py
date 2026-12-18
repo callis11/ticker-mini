@@ -6,6 +6,7 @@
 # dark instead of bright), and drawn straight into the screen picture.
 #
 # .lg file: width, height, then width*height*3 bytes of red, green, blue. Black means "leave the background".
+import gc
 import struct
 import micropython
 
@@ -49,7 +50,11 @@ def png_to_lg(src, dst):
         elif kind == b"IEND":
             break
     bpp = {2: 3, 3: 1, 6: 4}[ctype]
-    data = deflate.DeflateIO(io.BytesIO(b"".join(idat)), deflate.ZLIB).read()
+    # skip the 2-byte zlib header and unpack it raw with an 8 KB window: a 32 x 32 logo is at most 4 KB
+    # unpacked, so nothing can reach further back, and the 32 KB window the header asks for may not fit
+    z = b"".join(idat)
+    gc.collect()
+    data = deflate.DeflateIO(io.BytesIO(z[2:]), deflate.RAW, 13).read()
     stride = w * bpp
     out = bytearray(4 + w * h * 3)
     out[0] = w
