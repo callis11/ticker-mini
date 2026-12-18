@@ -14,25 +14,33 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, exists
 
-VERSION = "1.3"
+VERSION = "1.4"
 CFG = "config.json"
 AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
 BOTS = ("scores", "weather", "clock", "off")       # what the bottom line can show
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
-           "mode": "mix", "bright": 60, "logos": True, "alerts": True, "teams": [],
+           "mode": "mix", "bright": 60, "logos": True, "alerts": True,
+           "teams": [["CFB","127","MSU","Michigan St","18453b","ffffff"],["CBB","127","MSU","Michigan St","18453b","ffffff"],["NFL","8","DET","Lions","0076b6","bbbbbb"],["MLB","6","DET","Tigers","0c2340","fa4616"],["NBA","8","DET","Pistons","c8102e","1d42ba"]],  # Spartans (football and basketball), Lions, Tigers, Pistons; changeable on the phone page
            "bot": "scores", "bot_all": False, "hold": False, "delay": 0,
            "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
-           "order": "RGB", "panel": "generic", "pin": "", "ap_key": ""}
+           "order": "RGB", "panel": "generic", "pin": "", "ap_key": "", "places": [], "welcomed": False}
+KEEP = ("order", "panel", "ap_key")     # belong to the panels and the board, not the owner: Erase everything keeps them
+
+
+def load_default():
+    return json.loads(json.dumps(DEFAULT))       # a deep copy, so lists in DEFAULT are never shared
 
 
 def load_cfg():
-    c = dict(DEFAULT)
+    c = load_default()
     try:
         with open(CFG) as f:
             c.update(json.load(f))
     except (OSError, ValueError):
         pass
+    if not c.get("places") and c.get("place"):            # settings saved before there could be 3 towns
+        c["places"] = [[c["place"], c["town"], c["lat"], c["lon"]]]
     return c
 
 
@@ -58,7 +66,8 @@ class App:
         self.set_bright()
         self.boards = {}            # league -> list of games from its score page
         self.team_games = {}        # "NFL8" -> that team's current/next game from its own page
-        self.wx = None
+        self.wx = None              # the first town's weather (also used for the time zone)
+        self.wxs = {}               # every town's weather, by what was typed for it
         self.off = c.get("off", 0)  # hours from UTC, in seconds (comes with the weather)
         self.segs = []
         self.seg_w = 0
@@ -103,7 +112,8 @@ class App:
     def state(self):
         c = self.cfg
         return {"v": VERSION, "name": c["name"], "mode": c["mode"], "bright": c["bright"], "logos": c["logos"],
-                "alerts": c["alerts"], "bot": c["bot"], "bot_all": c["bot_all"], "hold": c["hold"], "delay": c["delay"], "place": c["place"], "town": c["town"], "teams": c["teams"],
+                "alerts": c["alerts"], "bot": c["bot"], "bot_all": c["bot_all"], "hold": c["hold"], "delay": c["delay"], "places": [[p[0], p[1]] for p in c["places"]],
+                "welcomed": c["welcomed"], "place": c["place"], "town": c["town"], "teams": c["teams"],
                 "leagues": c["leagues"], "all": list(tk_data.LEAGUE_ORDER), "cats": self.trivia.cats,
                 "cats_off": c["cats_off"], "sleep": c["sleep"], "order": c["order"], "ip": self.ip,
                 "busy": list(self.lists)}
@@ -128,15 +138,24 @@ class App:
                 c["bot"] = d["bot"]
                 scr.build_strip(self.g, self)
                 self.replan = True
-            if "place" in d:
-                p = str(d["place"]).strip()[:40]
-                if p != c["place"]:
-                    c["place"] = p
-                    c["town"] = ""
-                    c["lat"] = c["lon"] = None
-                    self.wx = None
-                    self.due.pop("loc", None)
-                    self.due.pop("wx", None)
+            if "place" in d and "places" not in d:            # older pages, and the setup page: the first town
+                d["places"] = [d["place"]] + [p[0] for p in c["places"][1:]]
+            if isinstance(d.get("places"), list):
+                old = {p[0].lower(): p for p in c["places"]}
+                new = []
+                for p in d["places"]:
+                    p = str(p).strip()[:40]
+                    if p and p.lower() not in [x[0].lower() for x in new] and len(new) < 3:
+                        new.append(old.get(p.lower()) or [p, "", None, None])
+                c["places"] = new
+                for k in list(self.wxs):
+                    if k.lower() not in [x[0].lower() for x in new]:
+                        del self.wxs[k]
+                self.sync_first()
+                self.replan = True
+            if "welcomed" in d:
+                c["welcomed"] = bool(d["welcomed"])
+                self.replan = True
             if "teams" in d and isinstance(d["teams"], list):
                 teams = []
                 for t in d["teams"][:6]:
@@ -173,8 +192,15 @@ class App:
         elif a == "restart":
             save_cfg(self.cfg)
             asyncio.create_task(self.restart_soon())
-        elif a == "forget":
+        elif a == "forget":                    # Move to a new Wi-Fi: keeps teams, towns and settings
             self.cfg["ssid"] = self.cfg["pw"] = ""
+            self.cfg["welcomed"] = False
+            save_cfg(self.cfg)
+            asyncio.create_task(self.restart_soon())
+        elif a == "reset":                     # Erase everything: back the way it came, for a new owner
+            keep = {k: self.cfg.get(k) for k in KEEP}
+            self.cfg = load_default()
+            self.cfg.update(keep)
             save_cfg(self.cfg)
             asyncio.create_task(self.restart_soon())
         else:
@@ -184,6 +210,14 @@ class App:
     async def restart_soon(self):
         await asyncio.sleep(2)
         reset()
+
+    def sync_first(self):
+        """The first town is also kept in the old single-town settings (screens and the time zone use it)."""
+        c = self.cfg
+        f = c["places"][0] if c["places"] else ["", "", None, None]
+        c["place"], c["town"], c["lat"], c["lon"] = f[0], f[1], f[2], f[3]
+        self.wx = self.wxs.get(f[0])
+        scr.build_strip(self.g, self)
 
     def save_wifi(self, d):
         ssid = str(d.get("ssid", "")).strip()[:32]
@@ -332,8 +366,12 @@ class App:
                     plan.append(("sports", rest[(self.rot + i) % len(rest)], 5000))
                 self.rot += n
         both = self.cfg["bot"] == "weather" and self.cfg["bot_all"]     # weather is already on every screen
-        if m == "weather" or (m == "mix" and self.cfg["place"] and not both):
-            plan.append(("weather", None, 8000))
+        if m == "weather" or (m == "mix" and self.cfg["places"] and not both):
+            if self.cfg["places"]:
+                for i in range(len(self.cfg["places"])):      # one turn for each weather town
+                    plan.append(("weather", i, 8000))
+            else:
+                plan.append(("weather", None, 8000))
         if m in ("trivia", "mix"):
             q = self.trivia.pick(self.cfg["cats_off"])
             if q:
@@ -375,7 +413,8 @@ class App:
             elif self.msg:
                 scr.message(g, self.msg)
                 wait = 250
-            elif self.ip and time.ticks_diff(self.link_until, now) > 0:
+            elif self.ip and (not self.cfg["welcomed"] or time.ticks_diff(self.link_until, now) > 0):
+                # after joining Wi-Fi the address (and QR code) stays up until OK is tapped on the phone page
                 scr.link(g, self.ip, self.cfg.get("pin", ""))
                 wait = 250
             elif self.asleep():
@@ -407,7 +446,11 @@ class App:
                         data = self.find(data.id) or data
                     scr.sports(g, self, data, not low)
                 elif kind == "weather":
-                    scr.weather(g, self, low)
+                    pl = self.cfg["places"]
+                    if data and data < len(pl):
+                        scr.weather(g, self, low, self.wxs.get(pl[data][0]), pl[data][1])
+                    else:
+                        scr.weather(g, self, low)
                 elif kind == "trivia" or kind == "answer":
                     low = low and scr.trivia_fits(g, data)       # a long question takes the whole screen
                     scr.trivia(g, self, data, el, dur, kind == "answer", low)
@@ -483,24 +526,30 @@ class App:
         if self.dirty and now >= self.dirty:
             self.dirty = 0
             save_cfg(c)
-        if c["place"] and c["lat"] is None and self._due("loc", now):
-            loc = await tk_data.locate(c["place"])
-            if loc:
-                c["lat"], c["lon"], c["town"] = loc["lat"], loc["lon"], loc["title"]
-                self.dirty = now
-            else:
-                self.due["loc"] = now + 120
-        if c["lat"] is not None and self._due("wx", now):
-            wx = await tk_data.fetch_weather(c["lat"], c["lon"])
-            self.due["wx"] = now + (900 if wx else 90)
-            if wx:
-                self.wx = wx
-                self.off = wx["off"]
-                if c["bot"] == "weather":
-                    scr.build_strip(self.g, self)
-                if c["off"] != wx["off"]:
-                    c["off"] = wx["off"]
+        for i, p in enumerate(c["places"]):                    # up to 3 weather towns
+            if p[2] is None and self._due("loc" + p[0], now):
+                loc = await tk_data.locate(p[0])
+                if loc and p in c["places"]:
+                    p[1], p[2], p[3] = loc["title"], loc["lat"], loc["lon"]
+                    self.sync_first()
                     self.dirty = now
+                else:
+                    self.due["loc" + p[0]] = now + 120
+                return
+            if p[2] is not None and self._due("wx" + p[0], now):
+                wx = await tk_data.fetch_weather(p[2], p[3])
+                self.due["wx" + p[0]] = now + (900 if wx else 90)
+                if wx and p in c["places"]:
+                    self.wxs[p[0]] = wx
+                    if i == 0:
+                        self.wx = wx
+                        self.off = wx["off"]
+                        if c["bot"] == "weather":
+                            scr.build_strip(self.g, self)
+                        if c["off"] != wx["off"]:
+                            c["off"] = wx["off"]
+                            self.dirty = now
+                return
         if self._due("clock", now):
             self.due["clock"] = now + 86400
             tk_net.set_clock()

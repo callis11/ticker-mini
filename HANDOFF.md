@@ -5,6 +5,51 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **Dec 17, 2026, about 11:40 pm: branch `claude/phone-tabs` MERGED into main (v1.4).** Andrew asked to "see the
+  changes and if we can merge the work". That branch (another chat, 7:40-8:00 pm, entries below) had the tabbed
+  phone page, up to 3 weather towns, the welcome box and Move to a new Wi-Fi / Erase everything, but only on the
+  page and the demo. Merged with main's v1.2-v1.3 (PIN, setup-Wi-Fi password, NO WI-FI FOUND, TV delay, game
+  view): the tabbed page now also has the PIN prompt (`api()` sends `X-Pin`), the TV delay slider and the game
+  view wording, both in the Teams tab. **The board side those entries list as "still to do" is now done** in
+  `board/main.py`: `places` (up to 3 `[place, town, lat, lon]`, the first mirrored into place/town/lat/lon,
+  old one-town settings carried over, a town lookup and weather download per town, one weather turn each,
+  `scr.weather` takes a town's weather and name), `welcomed` (address + QR stay up until OK; `forget` sets it
+  back), `reset` (DEFAULT again, keeping `order`, `panel`, `ap_key`). Default teams from that branch kept: MSU
+  football and basketball, Lions, Tigers, Pistons. Test `t_places.py` (stage 2d); all stages pass. The demo
+  artifact (which the other chat had republished from the branch) was republished from the merge. Branch left
+  in place.
+- **Dec 17, 2026 (about 7:45 pm): tabbed phone page, on branch `claude/phone-tabs` (merged into main at 11:40 pm, see above).** Andrew
+  asked for a first-time-user review, then "Fix everything. Make Michigan state, lions tigers pistons favorites
+  and they can change out or add", then "Demo is fine for now". So: `board/page.html` now has four tabs along
+  the bottom (Home: modes + brightness + a "Finish setting up" card until a team and a town are set; Teams;
+  Screen: weather town, bottom line, trivia, sleep; Settings: test alert, restart (now asks first), Wi-Fi,
+  colour order tucked under "Advanced"). The town saves on Done like everything else (no Save button), the
+  team picker has Cancel and marks teams already added, and messages show above the tabs. Default teams in
+  `main.py` DEFAULT and the demo: Michigan St (football and basketball), Lions, Tigers, Pistons. The demo
+  artifact was republished from this branch. Checked in the demo with Playwright only; `test/run.sh` was not
+  run (no MicroPython here). Merge to main only when Andrew says to.
+- **Dec 17, about 7:50 pm, same branch: up to 3 weather towns** (Andrew: "More then one weather pick"). The page
+  sends `{places: [..up to 3 strings..]}` and reads `S.places` = `[[place, town], ...]` (it falls back to the old
+  `place`/`town` if `places` is missing). Towns can be removed or moved up; the first one is the bottom-line
+  weather. The demo board takes turns showing each town's weather (sample weather made up per town).
+  **Before merging, `board/main.py` needs the same:** a `places` setting, a town lookup and weather download per
+  town, one weather turn per town in `build_plan`, and `places` in `state()`. Not done yet.
+- **Dec 17, about 7:55 pm, same branch: welcome box.** Andrew: "keep the url and QR code until to site open and
+  click a welcome popup. It can be loading everything in the background but don't go off first screen until
+  the popup is closed by hitting okay". Phone page: a welcome box shows while `S.welcomed === false` (an older
+  board that sends no `welcomed` never shows it); its OK button sends `{welcomed: true}`. Demo: starts with
+  `welcomed:false`, keeps drawing the link screen (now with a real QR code, mirroring `tk_screens.link`, using
+  qrcode-generator 1.4.4 from cdnjs; plain address text if that cannot load) until OK. QR checked: it decodes
+  to `http://192.168.1.50`. **Board side still to do:** a `welcomed` setting (False by default, set back to
+  False on Change Wi-Fi), in `state()` and `apply()`, and the main loop showing `scr.link` while it is False
+  instead of the 12-second `link_until` after joining Wi-Fi; downloads carry on meanwhile.
+- **Dec 17, about 8:00 pm, same branch: Wi-Fi button split in two** (Andrew: "Change WiFi reset everything or
+  keep preferences? Maybe an option"). Settings tab: "Move to a new Wi-Fi" (action `forget`, unchanged: clears
+  ssid/pw only, keeps everything else; one confirm) and "Erase everything" (new action `reset`, two confirms):
+  for handing the ticker to someone else. Demo: `reset` puts the demo settings back as they were at page load.
+  **Board side still to do:** `reset` = write DEFAULT (keep `order` and `panel`, which belong to the panels
+  fitted, not to the owner), delete the downloaded `teams/` lists if wanted, restart into setup mode; and both
+  `forget` and `reset` set `welcomed` back to False.
 - **This is the Mini's own repository, `callis11/ticker-mini`, since Dec 15, 2026 (about 8:50 am).** Andrew:
   "Let's branch this off as new idea", then picked "Its own GitHub repo"; he created the empty repository and
   the `mini/` folder of `callis11/bar-ticker` was moved here with its history (`git subtree split`). bar-ticker

@@ -22,6 +22,7 @@ echo "== 1. page reader on a real ESPN page"; "$MP" "$RIG/t_walk.py"
 echo "== 2. every screen";                    "$MP" "$RIG/t_screens.py"
 echo "== 2b. top and bottom choices";       rm -f config.json; "$MP" "$RIG/t_plan.py"
 echo "== 3. panel test file";                 rm -f config.json; "$MP" "$RIG/t_panel.py" || true
+echo "== 2d. weather towns, welcome, erase";  rm -f config.json; "$MP" "$RIG/t_places.py"
 echo "== 2c. TV delay";                         rm -f config.json; "$MP" "$RIG/t_delay.py"
 echo "== 4. first-time Wi-Fi setup";          rm -f config.json; "$MP" "$RIG/t_setup.py"
 echo "== 4b. phone-page PIN";                  rm -f config.json; "$MP" "$RIG/t_pin.py"

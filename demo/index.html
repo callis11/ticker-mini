@@ -54,56 +54,98 @@ footer{max-width:1120px;margin:0 auto;padding:0 18px 40px}
   <div class="phone"><div id="phone"></div></div>
   <template id="pg"><style>
 *{box-sizing:border-box}.pg{margin:0;background:#101114;color:#f2f2f2;font:17px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-main{max-width:520px;margin:0 auto;padding:14px 14px 60px}h1{font-size:22px;margin:6px 0 14px}h2{font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:#f5b93a;margin:26px 0 10px}
+main{position:relative;max-width:520px;margin:0 auto;padding:14px 14px 0;min-height:100vh;display:flex;flex-direction:column}
+.panes{flex:1;padding-bottom:20px}h1{font-size:22px;margin:6px 0 14px}h2{font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:#f5b93a;margin:26px 0 10px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}button,select,input{font:inherit;color:inherit}
 .big{background:#1c1e24;border:2px solid #2c2f38;border-radius:16px;padding:16px 8px;font-size:19px;font-weight:600}
 .big span{display:block;font-size:34px;line-height:1.2}.big.on{border-color:#f5b93a;background:#2a2412}
 .chip{background:#1c1e24;border:2px solid #2c2f38;border-radius:999px;padding:9px 15px;margin:0 6px 8px 0}.chip.on{border-color:#4fd16a;background:#12251a}
 .row{display:flex;gap:10px;align-items:center;background:#1c1e24;border-radius:14px;padding:12px 14px;margin-bottom:8px}
-.row b{flex:1;font-weight:600}.x{background:#3a1d1d;border:0;border-radius:10px;padding:8px 14px;font-size:18px}
-.btn{background:#f5b93a;color:#16130a;border:0;border-radius:12px;padding:12px 16px;font-weight:700}.btn.q{background:#2c2f38;color:#f2f2f2}
+.row b{flex:1;font-weight:600}.row small{display:block;font-weight:400;color:#a9adb8;font-size:14px}.x{background:#3a1d1d;border:0;border-radius:10px;padding:8px 14px;font-size:18px}
+.btn{background:#f5b93a;color:#16130a;border:0;border-radius:12px;padding:12px 16px;font-weight:700}.btn.q{background:#2c2f38;color:#f2f2f2}.btn.r{background:#4a2020;color:#f2f2f2}
 input[type=text],select{background:#1c1e24;border:2px solid #2c2f38;border-radius:12px;padding:12px;width:100%}
 input[type=range]{width:100%;height:36px}.note{color:#a9adb8;font-size:15px;margin:6px 0}.sw{width:26px;height:26px}
 .list{max-height:330px;overflow:auto;border-radius:14px}.dot{width:14px;height:14px;border-radius:50%;flex:none}
-</style><div class="pg"><main>
-<div id="pinbox" hidden><h1>Enter the ticker's PIN</h1><p class="note">It's the 4-digit PIN picked during setup. Forgot it? Press the BOOT button on the back of the ticker: the screen shows it.</p>
-<div style="display:flex;gap:8px"><input type="text" id="pinin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digits"><button class="btn" id="pingo">OK</button></div><p class="note" id="pinmsg"></p></div>
-<div id="main" hidden>
+.card{background:#1d1a10;border:2px solid #5a4614;border-radius:16px;padding:12px 14px;margin-bottom:16px}.card h2{margin:2px 0 8px}
+.todo{display:flex;width:100%;align-items:center;gap:10px;background:#1c1e24;border:0;border-radius:12px;padding:12px;margin-bottom:8px;text-align:left}
+.todo b{flex:1}.done{color:#4fd16a}.wrap{display:flex;flex-wrap:wrap;gap:10px}.wrap .btn{flex:1 1 45%}
+nav.tabs{position:sticky;bottom:0;margin:0 -14px;background:#16171b;border-top:1px solid #2c2f38;padding:4px 4px 8px}
+nav .tb{display:grid;grid-template-columns:repeat(4,1fr)}nav button{background:none;border:0;color:#a9adb8;padding:6px 2px;font-size:13px;font-weight:600}
+nav button span{display:block;font-size:22px;line-height:1.2}nav button.on{color:#f5b93a}
+#msg{margin:2px 10px 4px;color:#f5b93a;font-size:14px;text-align:center;min-height:0}#msg:empty{display:none}
+#welcome{position:absolute;inset:0;z-index:10;background:rgba(8,9,11,.82)}#pinbox{position:absolute;inset:0;z-index:11;background:#101114}
+.wbox{position:sticky;top:24px;margin:24px 6px;background:#1c1e24;border:2px solid #f5b93a;border-radius:18px;padding:18px 18px 16px}
+.wbox h2{font-size:22px;letter-spacing:0;text-transform:none;color:#f2f2f2;margin:0 0 10px}.wbox p{margin:0 0 10px}.wbox .btn{width:100%;font-size:19px;margin-top:6px}
+details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none!important}
+</style><div class="pg"><main><div id="top"></div>
+<div id="pinbox" hidden><div class="wbox" role="dialog" aria-labelledby="pt"><h2 id="pt">Enter the ticker's PIN</h2>
+<p class="note">The 4-digit PIN picked during setup. Forgot it? Press the B button on the ticker: the screen shows it.</p>
+<input type="text" id="pinin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digits"><button class="btn" id="pingo">OK</button><p class="note" id="pinmsg"></p></div></div>
+<div class="panes">
+<section id="p_home">
 <h1>Ticker <small id="ver" class="note"></small></h1>
-<div class="grid" id="modes"></div>
+<div class="card" id="setup"><h2>Finish setting up</h2><div id="todos"></div></div>
+<h2 style="margin-top:6px">What to show</h2>
+<div class="grid" id="modes"></div><p class="note" id="mhelp"></p>
 <h2>Brightness</h2><input type="range" id="br" min="5" max="100" step="5">
-<h2>My teams</h2><div id="teams"></div>
+</section>
+<section id="p_teams" hidden>
+<h2 style="margin-top:6px">My teams</h2>
+<p class="note">Your teams' games always get a turn on the big screen. Up to 6.</p>
+<div id="teams"></div>
 <button class="btn" id="add">+ Add a team</button>
-<div id="pick" hidden><p class="note">Pick the league, then the team.</p><div id="lgs"></div>
+<div id="pick" hidden><div style="display:flex;align-items:center;gap:8px"><p class="note" style="flex:1">Pick the league, then the team.</p><button class="btn q" id="pclose">Cancel</button></div><div id="lgs"></div>
 <input type="text" id="find" placeholder="Type to search" hidden><p class="note" id="pmsg"></p><div class="list" id="tl"></div></div>
-<p class="note">Your teams' games always show, and the screen flashes when they score.</p>
+<h2>During my teams' games</h2>
 <label class="row"><b>Flash when my team scores</b><input class="sw" type="checkbox" id="alerts"></label>
-<label class="row"><b>Show team logos</b><input class="sw" type="checkbox" id="logos"></label>
-<h2>Other scores to show</h2><div id="leagues"></div>
-<h2>Top and bottom</h2>
-<p class="note">The big top part takes turns. Pick what the line along the bottom shows:</p><div id="bots"></div>
-<label class="row"><b>Keep the bottom line on every screen</b><input class="sw" type="checkbox" id="bot_all"></label>
-<label class="row"><b>While my team plays, show their game on the whole screen, with every play</b><input class="sw" type="checkbox" id="hold"></label>
+<label class="row"><b>Show my team's game on the whole screen while they play<small>With every play, down and distance. Nothing else takes a turn until it ends.</small></b><input class="sw" type="checkbox" id="hold"></label>
 <h2>TV delay</h2><p class="note">Streaming and cable TV run behind the real game. Hold the ticker back so a score never shows before you see it: <b id="delayV"></b></p>
 <input type="range" id="delay" min="0" max="120" step="5">
-<h2>Weather for</h2><div style="display:flex;gap:8px"><input type="text" id="place" placeholder="ZIP code or Town, State"><button class="btn" id="psave">Save</button></div>
+<label class="row"><b>Show team logos</b><input class="sw" type="checkbox" id="logos"></label>
+<h2>Other games</h2>
+<p class="note">Besides your teams, show games from these leagues. Live ones get a turn on the big screen; the rest scroll along the bottom line.</p><div id="leagues"></div>
+</section>
+<section id="p_screen" hidden>
+<h2 style="margin-top:6px">Weather towns</h2>
+<p class="note">Up to 3. The ticker takes turns showing each one. The first one is used on the bottom line.</p>
+<div id="places"></div>
+<div id="padd"><input type="text" id="place" placeholder="Add a ZIP code or Town, State" enterkeyhint="done"></div>
 <p class="note" id="town"></p>
-<h2>Trivia topics</h2><div id="cats"></div>
+<h2>Bottom line</h2>
+<p class="note">The big screen takes turns. The thin line along the bottom shows:</p><div id="bots"></div>
+<label class="row"><b>Bottom line on every screen<small>Off: only under games.</small></b><input class="sw" type="checkbox" id="bot_all"></label>
+<h2>Trivia topics</h2><p class="note">Green ones are on. Tap to turn a topic on or off.</p><div id="cats"></div>
 <h2>Sleep at night</h2><div style="display:flex;gap:8px;align-items:center"><select id="s0"></select><span>to</span><select id="s1"></select></div>
 <p class="note">The screen goes dark between these times. Pick the same time twice to keep it on all night.</p>
-<h2>More</h2>
-<p><button class="btn q" data-a="alert">Test a score alert</button> <button class="btn q" data-a="link">Show phone address on ticker</button></p>
-<p class="note">Colors look wrong (red shows as blue, etc.)? Try another setting here, then Restart.</p>
-<select id="order"></select>
-<p style="margin-top:12px"><button class="btn q" data-a="restart">Restart</button> <button class="btn q" data-a="forget">Change Wi-Fi</button></p>
-<p class="note" id="msg"></p>
+</section>
+<section id="p_set" hidden>
+<h2 style="margin-top:6px">Try it</h2>
+<div class="wrap"><button class="btn q" data-a="alert">Test a score alert</button><button class="btn q" data-a="link">Show phone address on ticker</button></div>
+<h2>Fix a problem</h2>
+<div class="wrap"><button class="btn q" data-a="restart">Restart ticker</button></div>
+<h2>Wi-Fi</h2>
+<button class="btn q" data-a="forget" style="width:100%">Move to a new Wi-Fi</button>
+<p class="note">Keeps your teams, towns and settings. The ticker forgets this network and restarts in setup mode so you can join another one from your phone.</p>
+<h2>Start over</h2>
+<button class="btn r" data-a="reset" style="width:100%">Erase everything</button>
+<p class="note">For giving the ticker to someone else. Forgets the Wi-Fi and puts every setting back the way it came.</p>
+<details><summary>Advanced: colors look wrong</summary>
+<p class="note">If red shows as blue (or similar), pick another setting, then Restart.</p><select id="order"></select></details>
+</section>
 </div>
+<div id="welcome" hidden><div class="wbox" role="dialog" aria-labelledby="wt">
+<h2 id="wt">👋 Welcome to your Ticker</h2>
+<p>It's on your Wi-Fi and getting scores and weather ready. It keeps showing this page's address until you tap OK.</p>
+<p class="note">Tip: bookmark this page or add it to your Home Screen. Lost it? Press the B button on the ticker and the address shows again.</p>
+<button class="btn" id="wok">OK, start the ticker</button></div></div>
+<nav class="tabs"><p id="msg"></p><div class="tb" id="tabs"></div></nav>
 </main></div></template>
  </div>
 </div>
 <footer>
 <p class="note">Team logos are loaded from ESPN when this page opens and belong to their teams; they are not stored here. Where a logo cannot load (some viewers block outside pictures), you get a colour bar instead, exactly as the real ticker does. The team picker here has a short sample list; the real ticker gets every team from ESPN.</p>
 </footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 "use strict";
 // Fonts: Pimoroni's bitmap8 and bitmap6 tables (pimoroni-pico, MIT licence), the same ones the board draws with.
@@ -229,6 +271,12 @@ var S={
  alert:function(app,al,el){g.clear();var on=el>1500||((Math.floor(el/250))&1)===0,col=al[3],sc;
   if(on){g.frame(col,2);sc=g.width(al[0],2)<=118?2:1;g.ctext(al[0],sc===2?7:11,WHITE,sc)}
   sc=g.width(al[1],2)<=118?2:1;g.ctext(al[1],sc===2?27:31,col,sc);g.ctext(al[2],49,WHITE)},
+ link:function(ip){g.clear();var url='http://'+ip,qr=null;
+  try{if(window.qrcode){qr=qrcode(0,'M');qr.addData(url);qr.make()}}catch(e){qr=null}
+  if(!qr){this.message([['PHONE CONTROL',GOLD],['ON YOUR PHONE OPEN',GREY],[ip,WHITE],['(SAME WI-FI AS TICKER)',GREY]]);return}
+  var n=qr.getModuleCount(),px=n*2<=58?2:1,x0=W-n*px-4,y0=Math.floor((H-n*px)/2);g.rect(x0-2,y0-2,n*px+4,n*px+4,WHITE);
+  for(var yy=0;yy<n;yy++)for(var xx=0;xx<n;xx++)if(qr.isDark(yy,xx))g.rect(x0+xx*px,y0+yy*px,px,px,BLACK);
+  g.text('PHONE',3,6,GOLD);g.text('CONTROL',3,16,GOLD);g.text('SCAN OR OPEN',3,30,GREY);var cut=ip.indexOf('.',ip.indexOf('.')+1)+1;g.text(ip.slice(0,cut),3,42,WHITE);g.text(ip.slice(cut),3,52,WHITE)},
  message:function(lines){g.clear();var y=3;lines.forEach(function(l){g.ctext(l[0],y,l[1],1,!!l[2]);y+=l[2]?9:11})}
 };
 
@@ -239,8 +287,8 @@ function game(lg,id,state,a,h,o){o=o||{};return{lg:lg,id:id,state:state,a:a,h:h,
 var HOUR=3600e3,T0=Date.now();
 var demo={logosSeen:0,paused:false};
 var app={ms:0,now:T0,scroll:0,segs:[],segW:0,alerts:[],seen:{},plan:[],replan:true,rot:0,linkUntil:0,msg:null,msgUntil:0,
- cfg:{name:'ticker',mode:'mix',bright:60,logos:true,alerts:true,bot:'scores',bot_all:false,hold:false,delay:0,place:'49282',town:'Somerset',
-  teams:[['NFL','8','DET','Lions','0076b6','bbbbbb'],['NBA','8','DET','Pistons','c8102e','1d42ba'],['CBB','127','MSU','Michigan St','18453b','ffffff']],
+ cfg:{name:'ticker',mode:'mix',bright:60,logos:true,alerts:true,bot:'scores',bot_all:false,hold:false,delay:0,welcomed:false,place:'49282',town:'Somerset',places:[['49282','Somerset']],
+  teams:[['CFB','127','MSU','Michigan St','18453b','ffffff'],['CBB','127','MSU','Michigan St','18453b','ffffff'],['NFL','8','DET','Lions','0076b6','bbbbbb'],['MLB','6','DET','Tigers','0c2340','fa4616'],['NBA','8','DET','Pistons','c8102e','1d42ba']],
   leagues:LEAGUE_ORDER.slice(),cats_off:[],sleep:null,order:'RGB'},
  wx:{temp:28,feels:19,code:73,days:[['TUE',73,31,22],['WED',3,35,25],['THU',61,41,33],['FRI',0,38,20],['SAT',71,29,15]]},
  boards:{
@@ -272,7 +320,7 @@ function buildPlan(){var m=app.cfg.mode,plan=[],f;
   if(m==='sports'){f[0].concat(f[1]).forEach(function(x){plan.push(['sports',x,7000])});if(!plan.length)plan.push(['clock','NO GAMES RIGHT NOW',8000])}
   else{f[0].forEach(function(x){plan.push(['sports',x,6000])});var n=Math.min(2,f[1].length);for(var i=0;i<n;i++)plan.push(['sports',f[1][(app.rot+i)%f[1].length],5000]);app.rot+=n}}
  var both=app.cfg.bot==='weather'&&app.cfg.bot_all;
- if(m==='weather'||(m==='mix'&&app.cfg.place&&!both))plan.push(['weather',null,8000]);
+ if(m==='weather'||(m==='mix'&&app.cfg.place&&!both)){if(app.cfg.places.length)app.cfg.places.forEach(function(x,i){plan.push(['weather',i,8000])});else plan.push(['weather',null,8000])}
  if(m==='trivia'||m==='mix'){var q=pickTrivia();if(q){plan.push(['trivia',q,9000]);plan.push(['answer',q,4000])}}
  if(!plan.length)plan.push(['clock','',6000]);return plan}
 function checkAlerts(){app.cfg.teams.forEach(function(t){var gm=myGame(t);if(!gm)return;var s=gm.a.id===t[1]?gm.a:gm.h.id===t[1]?gm.h:null;if(!s)return;var o=s===gm.a?gm.h:gm.a,sc=+s.score||0,key=gm.id+':'+t[1],old=app.seen[key];
@@ -295,7 +343,12 @@ function tickGames(){var changed=false;allGames().forEach(function(gm){if(gm.sta
 // ---------------------------------------------------------------- the phone page talks to this instead of a real board
 var listsAsked={};
 var TEAMLISTS={NFL:"22|ARI|a40227|ffffff|Cardinals|Arizona Cardinals\n1|ATL|a71930|000000|Falcons|Atlanta Falcons\n33|BAL|29126f|000000|Ravens|Baltimore Ravens\n2|BUF|00338d|d50a0a|Bills|Buffalo Bills\n29|CAR|0085ca|000000|Panthers|Carolina Panthers\n3|CHI|0b1c3a|e64100|Bears|Chicago Bears\n4|CIN|fb4f14|000000|Bengals|Cincinnati Bengals\n5|CLE|472a08|ff3c00|Browns|Cleveland Browns\n6|DAL|002a5c|b0b7bc|Cowboys|Dallas Cowboys\n7|DEN|0a2343|fc4c02|Broncos|Denver Broncos\n8|DET|0076b6|bbbbbb|Lions|Detroit Lions\n9|GB|204e32|ffb612|Packers|Green Bay Packers\n34|HOU|00143f|c41230|Texans|Houston Texans\n11|IND|003b75|ffffff|Colts|Indianapolis Colts\n30|JAX|007487|d7a22a|Jaguars|Jacksonville Jaguars\n12|KC|e31837|ffb612|Chiefs|Kansas City Chiefs\n13|LV|000000|a5acaf|Raiders|Las Vegas Raiders\n24|LAC|0080c6|ffc20e|Chargers|Los Angeles Chargers\n14|LAR|003594|ffd100|Rams|Los Angeles Rams\n15|MIA|008e97|fc4c02|Dolphins|Miami Dolphins\n16|MIN|4f2683|ffc62f|Vikings|Minnesota Vikings\n17|NE|002a5c|c60c30|Patriots|New England Patriots\n18|NO|d3bc8d|000000|Saints|New Orleans Saints\n19|NYG|003c7f|c9243f|Giants|New York Giants\n20|NYJ|115740|ffffff|Jets|New York Jets\n21|PHI|06424d|a5acaf|Eagles|Philadelphia Eagles\n23|PIT|000000|ffb612|Steelers|Pittsburgh Steelers\n25|SF|aa0000|b3995d|49ers|San Francisco 49ers\n26|SEA|002a5c|69be28|Seahawks|Seattle Seahawks\n27|TB|bd1c36|3e3a35|Buccaneers|Tampa Bay Buccaneers\n10|TEN|4b92db|002a5c|Titans|Tennessee Titans\n28|WSH|5a1414|ffb612|Commanders|Washington Commanders",NBA:"2|BOS|007a33|ba9653|Celtics|Boston Celtics\n4|CHI|ce1141|000000|Bulls|Chicago Bulls\n5|CLE|860038|bc945c|Cavaliers|Cleveland Cavaliers\n8|DET|c8102e|1d42ba|Pistons|Detroit Pistons\n13|LAL|552583|fdb927|Lakers|Los Angeles Lakers\n15|MIL|00471b|eee1c6|Bucks|Milwaukee Bucks",NHL:"1|BOS|231f20|fdb71a|Bruins|Boston Bruins\n4|CHI|cf0a2c|000000|Blackhawks|Chicago Blackhawks\n5|DET|ce1126|ffffff|Red Wings|Detroit Red Wings",MLB:"16|CHC|0e3386|cc3433|Cubs|Chicago Cubs\n5|CLE|002b5c|e31937|Guardians|Cleveland Guardians\n6|DET|0c2340|fa4616|Tigers|Detroit Tigers",CFB:"127|MSU|18453b|ffffff|Michigan St|Michigan State Spartans\n130|MICH|00274c|ffcb05|Michigan|Michigan Wolverines\n87|ND|062340|c99700|Notre Dame|Notre Dame Fighting Irish\n194|OSU|ce1141|505056|Ohio State|Ohio State Buckeyes",CBB:"127|MSU|18453b|ffffff|Michigan St|Michigan State Spartans\n130|MICH|00274c|ffcb05|Michigan|Michigan Wolverines\n194|OSU|ce1141|505056|Ohio State|Ohio State Buckeyes\n2509|PUR|000000|cfb991|Purdue|Purdue Boilermakers"};
-function state(){var c=app.cfg;return{v:'1.1 demo',name:c.name,mode:c.mode,bright:c.bright,logos:c.logos,alerts:c.alerts,bot:c.bot,bot_all:c.bot_all,hold:c.hold,delay:c.delay,place:c.place,town:c.town,
+var TOWNS={'49282':'Somerset','48933':'Lansing','48824':'East Lansing','48226':'Detroit','49684':'Traverse City','49503':'Grand Rapids','48104':'Ann Arbor','49855':'Marquette'};
+function townFor(p){return TOWNS[p]||(/^\d+$/.test(p)?'ZIP '+p:p.split(',')[0].replace(/\b\w/g,function(ch){return ch.toUpperCase()}))}
+function wxFor(p){if(!p||p===app.cfg.places[0][0])return app.wx;var h=0;for(var i=0;i<p.length;i++)h=(h*31+p.charCodeAt(i))%9973;
+ var d=(h%15)-7,codes=[0,2,3,61,73,71,1,80],c=codes[h%codes.length],b=app.wx;
+ return{temp:b.temp+d,feels:b.feels+d-2,code:c,days:b.days.map(function(x,j){return[x[0],codes[(h+j*3)%codes.length],x[2]+d,x[3]+d]})}}
+function state(){var c=app.cfg;return{v:'1.4 demo',name:c.name,mode:c.mode,bright:c.bright,logos:c.logos,alerts:c.alerts,bot:c.bot,bot_all:c.bot_all,hold:c.hold,delay:c.delay,place:c.place,town:c.town,places:c.places,welcomed:c.welcomed,
  teams:c.teams,leagues:c.leagues,all:LEAGUE_ORDER,cats:demo.cats,cats_off:c.cats_off,sleep:c.sleep,order:c.order,ip:'192.168.1.50',busy:[]}}
 function apply(d){var c=app.cfg;
  if(MODES.indexOf(d.mode)>=0){c.mode=d.mode;app.replan=true}
@@ -303,18 +356,22 @@ function apply(d){var c=app.cfg;
  if('bright'in d)c.bright=Math.max(5,Math.min(100,parseInt(d.bright,10)||60));
  ['logos','alerts','bot_all','hold'].forEach(function(k){if(k in d){c[k]=!!d[k];app.replan=true}});
  if(BOTS.indexOf(d.bot)>=0){c.bot=d.bot;app.replan=true}
- if('place'in d){var p=String(d.place).trim().slice(0,40);if(p!==c.place){c.place=p;c.town=/^\d+$/.test(p)?(p==='49282'?'Somerset':'ZIP '+p):p.split(',')[0]}}
+ if('place'in d)d.places=String(d.place).trim()?[d.place]:[];
+ if(Array.isArray(d.places)){c.places=d.places.slice(0,3).map(function(p){p=String(p).trim().slice(0,40);return[p,townFor(p)]}).filter(function(x){return x[0]});
+  c.place=c.places.length?c.places[0][0]:'';c.town=c.places.length?c.places[0][1]:'';app.replan=true}
  if(Array.isArray(d.teams)){c.teams=d.teams.slice(0,6).filter(function(t){return Array.isArray(t)&&t.length>=6&&LEAGUE_ORDER.indexOf(t[0])>=0}).map(function(t){return t.slice(0,6).map(String)});app.replan=true}
  if(Array.isArray(d.leagues))c.leagues=LEAGUE_ORDER.filter(function(x){return d.leagues.indexOf(x)>=0});
  if(Array.isArray(d.cats_off))c.cats_off=d.cats_off.map(String);
  if('sleep'in d)c.sleep=(Array.isArray(d.sleep)&&d.sleep.length===2)?[d.sleep[0]%24,d.sleep[1]%24]:null;
  if(d.order)c.order=d.order;
+ if('welcomed'in d){c.welcomed=!!d.welcomed;app.replan=true}
  S.buildStrip(app)}
 function action(a){
  if(a==='alert'){var t=app.cfg.teams[0]||['NFL','0','TEAM','YOUR TEAM','ffb81c',''];app.alerts.push([(t[0]==='NFL'||t[0]==='CFB')?'TOUCHDOWN':'SCORE',t[3].toUpperCase(),'TEST ALERT',teamRgb(t[4],t[5])])}
  else if(a==='link')app.linkUntil=app.ms+15000;
  else if(a==='restart'){app.msg=[['TICKER MINI',GOLD],['STARTING',GREY]];app.msgUntil=app.ms+2500}
- else if(a==='forget'){app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['Ticker-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000}
+ else if(a==='reset'){app.cfg=JSON.parse(demo.factory);app.replan=true;S.buildStrip(app);app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['Ticker-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000}
+ else if(a==='forget'){app.msg=[['WI-FI SETUP',GOLD],['PHONE: JOIN THIS WI-FI',GREY],['Ticker-Setup',WHITE],['THEN OPEN',GREY],['192.168.4.1',WHITE]];app.msgUntil=app.ms+8000;app.cfg.welcomed=false}
  else return false;return true}
 function reply(x){return Promise.resolve({ok:true,json:function(){return Promise.resolve(JSON.parse(JSON.stringify(x)))},text:function(){return Promise.resolve(String(x))}})}
 window.MiniBoard={handle:function(url,opts){var path=String(url),body={};try{if(opts&&opts.body)body=JSON.parse(opts.body)}catch(e){}
@@ -334,7 +391,7 @@ function frame(ts){requestAnimationFrame(frame);if(demo.paused||!demo.trivia)ret
  app.ms=ts;app.now=Date.now();var sec=Math.floor(ts/1000);if(sec!==lastSec){lastSec=sec;tickGames()}
  var status='';
  if(app.msg&&app.ms<app.msgUntil)S.message(app.msg);
- else if(app.ms<app.linkUntil)S.message([['PHONE CONTROL',GOLD],['ON YOUR PHONE OPEN',GREY],['192.168.1.50',WHITE],['(SAME WI-FI AS TICKER)',GREY]]);
+ else if(app.ms<app.linkUntil||!app.cfg.welcomed){S.link('192.168.1.50');if(!app.cfg.welcomed)status='Waiting: the ticker keeps showing its address until someone taps OK on the welcome box on the phone page.'}
  else if(asleep()){g.clear();cur.kind=null;status='Asleep: the screen is dark during the sleep hours you set.'}
  else{app.msg=null;
   if(app.alerts.length&&cur.kind!=='alert')cur={kind:'alert',data:app.alerts.shift(),dur:5000,t0:ts};
@@ -343,7 +400,7 @@ function frame(ts){requestAnimationFrame(frame);if(demo.paused||!demo.trivia)ret
   var k=cur.kind,low=app.cfg.bot!=='off'&&(k==='sports'||app.cfg.bot_all);
   if(k==='game'){low=false;S.game(app,cur.data,ts-cur.t0)}
   else if(k==='sports')S.sports(app,cur.data,!low);
-  else if(k==='weather')S.weather(app,low);
+  else if(k==='weather'){var pi=cur.data,pp=pi!=null&&app.cfg.places[pi];if(pp){var keep=[app.wx,app.cfg.town];app.wx=wxFor(pp[0]);app.cfg.town=pp[1];S.weather(app,low);app.wx=keep[0];app.cfg.town=keep[1]}else S.weather(app,low)}
   else if(k==='trivia'||k==='answer'){low=low&&S.triviaFits(cur.data);S.trivia(app,cur.data,el,cur.dur,k==='answer',low)}
   else if(k==='alert'){low=false;S.alert(app,cur.data,el)}
   else S.clock(app,cur.data||'',low);
@@ -362,58 +419,79 @@ document.getElementById('wood').onchange=function(){document.getElementById('fra
 function phonePage(document,fetch,confirm){
 
 var S=null,LG={NFL:'NFL',NBA:'NBA',NHL:'NHL',MLB:'MLB',CFB:'College football',CBB:'College basketball'};
-var M=[['mix','\u{1F500}','Mix'],['sports','\u{1F3C8}','Sports'],['weather','⛅','Weather'],['trivia','❓','Trivia']];
+var M=[['mix','\u{1F500}','Mix','Takes turns: your games, weather and trivia.'],['sports','\u{1F3C8}','Sports','Games only. Shows the clock when nothing is on.'],['weather','⛅','Weather','Weather only.'],['trivia','❓','Trivia','Trivia questions, then the answer.']];
+var T=[['home','\u{1F3E0}','Home'],['teams','\u{1F3C6}','Teams'],['screen','\u{1F4FA}','Screen'],['set','⚙️','Settings']],tab='home',mt=0;
 function $(i){return document.getElementById(i)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
-function msg(t){$('msg').textContent=t}
+function msg(t){$('msg').textContent=t;clearTimeout(mt);if(t)mt=setTimeout(function(){$('msg').textContent=''},6000)}
 var PIN='';try{PIN=localStorage.getItem('tickerPin')||''}catch(e){}
 function api(u,o){o=o||{};o.headers={'X-Pin':PIN};return fetch(u,o).then(function(r){if(r.status==403){return r.text().then(function(t){askPin(t=='LOCKED'?'Too many wrong tries. Wait 5 minutes, then try again.':(PIN?'That PIN is not right.':''));throw 'pin'})}return r})}
-function askPin(why){$('main').hidden=true;$('pinbox').hidden=false;$('pinmsg').textContent=why||'';$('pinin').focus()}
+function askPin(why){$('pinbox').hidden=false;$('pinmsg').textContent=why||'';$('pinin').focus()}
 $('pingo').onclick=function(){PIN=$('pinin').value.trim();try{localStorage.setItem('tickerPin',PIN)}catch(e){}$('pinbox').hidden=true;load()};
 function send(o){return api('/set',{method:'POST',body:JSON.stringify(o)}).then(function(r){return r.json()}).then(function(j){S=j;draw()}).catch(function(e){if(e!='pin')msg('Could not reach the ticker. Is your phone on the same Wi-Fi?')})}
 function hr(h){return (h%12||12)+(h<12?' AM':' PM')}
+function go(t,focus){tab=t;try{localStorage.tab=t}catch(e){}T.forEach(function(x){$('p_'+x[0]).hidden=x[0]!=t});drawTabs();
+ var top=$('top');if(top.getBoundingClientRect().top<0)top.scrollIntoView();if(focus)setTimeout(function(){var f=$(focus);if(f){f.scrollIntoView();if(f.focus)f.focus()}},50)}
+function drawTabs(){var b=$('tabs');b.innerHTML='';T.forEach(function(x){var k=el('button',x[0]==tab?'on':'');k.appendChild(el('span','',x[1]));k.appendChild(document.createTextNode(x[2]));k.onclick=function(){go(x[0])};b.appendChild(k)})}
 function draw(){
  $('ver').textContent='v'+S.v;
- var m=$('modes');m.innerHTML='';M.forEach(function(x){var b=el('button','big'+(S.mode==x[0]?' on':''));b.appendChild(el('span','',x[1]));b.appendChild(document.createTextNode(x[2]));b.onclick=function(){send({mode:x[0]})};m.appendChild(b)});
- $('br').value=S.bright;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('hold').checked=S.hold;if(document.activeElement!=$('delay'))$('delay').value=S.delay;$('delayV').textContent=S.delay?S.delay+' seconds':'Off';
- var bb=$('bots');bb.innerHTML='';[['scores','Other scores'],['weather','Weather'],['clock','Clock'],['off','Nothing']].forEach(function(x){var b=el('button','chip'+(S.bot==x[0]?' on':''),x[1]);b.onclick=function(){send({bot:x[0]})};bb.appendChild(b)});
- var t=$('teams');t.innerHTML='';S.teams.forEach(function(x,i){var r=el('div','row');var d=el('span','dot');d.style.background='#'+(x[4]||'888');r.appendChild(d);r.appendChild(el('b','',x[3]+' ('+x[0]+')'));var b=el('button','x','✕');b.onclick=function(){var a=S.teams.slice();a.splice(i,1);send({teams:a})};r.appendChild(b);t.appendChild(r)});
- if(!S.teams.length)t.appendChild(el('p','note','No teams yet.'));
- $('add').hidden=S.teams.length>=6;
+ $('welcome').hidden=S.welcomed!==false;
+ var todo=[[S.teams.length>0,'Pick your teams','teams','add'],[PL().length>0,'Set your town for weather','screen','place']],td=$('todos');td.innerHTML='';
+ todo.forEach(function(x){var b=el('button','todo');b.appendChild(el('span',x[0]?'done':'',x[0]?'✓':'○'));b.appendChild(el('b','',x[1]));b.appendChild(el('span','note','›'));b.onclick=function(){go(x[2],x[3])};td.appendChild(b)});
+ $('setup').hidden=todo.every(function(x){return x[0]});
+ var m=$('modes');m.innerHTML='';M.forEach(function(x){var b=el('button','big'+(S.mode==x[0]?' on':''));b.appendChild(el('span','',x[1]));b.appendChild(document.createTextNode(x[2]));b.onclick=function(){send({mode:x[0]})};m.appendChild(b);if(S.mode==x[0])$('mhelp').textContent=x[3]});
+ $('br').value=S.bright;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('hold').checked=S.hold;if(document.activeElement!=$('delay'))$('delay').value=S.delay||0;$('delayV').textContent=S.delay?S.delay+' seconds':'Off';
+ var bb=$('bots');bb.innerHTML='';[['scores','Other games'],['weather','Weather'],['clock','Date and time'],['off','Nothing']].forEach(function(x){var b=el('button','chip'+(S.bot==x[0]?' on':''),x[1]);b.onclick=function(){send({bot:x[0]})};bb.appendChild(b)});
+ var t=$('teams');t.innerHTML='';S.teams.forEach(function(x,i){var r=el('div','row');var d=el('span','dot');d.style.background='#'+(x[4]||'888');r.appendChild(d);var n=el('b','',x[3]);n.appendChild(el('small','',LG[x[0]]||x[0]));r.appendChild(n);var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+x[3]);b.onclick=function(){var a=S.teams.slice();a.splice(i,1);send({teams:a}).then(function(){msg('Removed '+x[3]+'.')})};r.appendChild(b);t.appendChild(r)});
+ if(!S.teams.length)t.appendChild(el('p','note','No teams yet. Add one below.'));
+ $('add').hidden=S.teams.length>=6||!$('pick').hidden;
+ if(S.teams.length>=6&&$('pick').hidden)t.appendChild(el('p','note','That is the most. Remove one to add another.'));
  var l=$('leagues');l.innerHTML='';S.all.forEach(function(g){var b=el('button','chip'+(S.leagues.indexOf(g)>=0?' on':''),LG[g]);b.onclick=function(){var a=S.leagues.slice(),i=a.indexOf(g);if(i>=0)a.splice(i,1);else a.push(g);send({leagues:a})};l.appendChild(b)});
- if(document.activeElement!=$('place'))$('place').value=S.place;
- $('town').textContent=S.place?(S.town?'Showing weather for '+S.town+'.':'Looking that up… give it a minute. If it stays blank, try the ZIP code.'):'No weather until you enter a place.';
+ var pl=PL(),pb=$('places');pb.innerHTML='';pl.forEach(function(x,i){var r=el('div','row');var n=el('b','',x[1]||x[0]);n.appendChild(el('small','',x[1]?(i?x[0]:x[0]+' · bottom line'):'Looking that up…'));r.appendChild(n);
+  if(i){var u=el('button','btn q','↑');u.setAttribute('aria-label','Move up');u.onclick=function(){var a=pl.map(function(y){return y[0]});a.splice(i-1,0,a.splice(i,1)[0]);send({places:a})};r.appendChild(u)}
+  var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+(x[1]||x[0]));b.onclick=function(){var a=pl.map(function(y){return y[0]});a.splice(i,1);send({places:a}).then(function(){msg('Removed '+(x[1]||x[0])+'.')})};r.appendChild(b);pb.appendChild(r)});
+ $('padd').hidden=pl.length>=3;
+ $('town').textContent=!pl.length?'No weather until you add a town. It saves when you tap Done.':pl.some(function(x){return !x[1]})?'Looking that up… give it a minute. If it stays blank, try the ZIP code.':pl.length>=3?'That is the most. Remove one to add another.':'';
  var c=$('cats');c.innerHTML='';S.cats.forEach(function(g){var on=S.cats_off.indexOf(g)<0;var b=el('button','chip'+(on?' on':''),g);b.onclick=function(){var a=S.cats_off.slice(),i=a.indexOf(g);if(i>=0)a.splice(i,1);else a.push(g);send({cats_off:a})};c.appendChild(b)});
  var sl=S.sleep||[0,0];['s0','s1'].forEach(function(id,k){var s=$(id);if(!s.options.length)for(var h=0;h<24;h++){var o=el('option','',hr(h));o.value=h;s.appendChild(o)}s.value=sl[k]});
  var o=$('order');if(!o.options.length)['RGB','RBG','GRB','GBR','BRG','BGR'].forEach(function(v){var e=el('option','','Color setting '+v);e.value=v;o.appendChild(e)});o.value=S.order;
 }
 $('br').onchange=function(){send({bright:+this.value})};
 $('logos').onchange=function(){send({logos:this.checked})};$('bot_all').onchange=function(){send({bot_all:this.checked})};$('hold').onchange=function(){send({hold:this.checked})};$('delay').oninput=function(){$('delayV').textContent=+this.value?this.value+' seconds':'Off'};$('delay').onchange=function(){send({delay:+this.value})};$('alerts').onchange=function(){send({alerts:this.checked})};
-$('psave').onclick=function(){send({place:$('place').value}).then(function(){setTimeout(load,6000);setTimeout(load,15000)})};
+function PL(){return S.places||(S.place?[[S.place,S.town]]:[])}
+$('place').onchange=function(){var f=this,v=f.value.trim(),a=PL().map(function(y){return y[0]});if(!v)return;f.value='';
+ if(a.some(function(y){return y.toLowerCase()==v.toLowerCase()})){msg('That town is already on the list.');return}
+ send({places:a.concat([v])}).then(function(){msg('Added. Looking up the weather…');setTimeout(load,6000);setTimeout(load,15000)})};
+$('place').onkeydown=function(e){if(e.key=='Enter')this.blur()};
 $('s0').onchange=$('s1').onchange=function(){send({sleep:[+$('s0').value,+$('s1').value]})};
 $('order').onchange=function(){send({order:this.value}).then(function(){msg('Saved. Press Restart to see it.')})};
 Array.prototype.forEach.call(document.querySelectorAll('[data-a]'),function(b){b.onclick=function(){var a=b.getAttribute('data-a');
- if(a=='forget'&&!confirm('Forget this Wi-Fi? The ticker will restart in setup mode.'))return;
- if(a=='restart'&&!confirm('Restart the ticker?'))return;
- api('/do',{method:'POST',body:JSON.stringify({a:a})}).then(function(){msg(a=='restart'||a=='forget'?'Restarting…':'Look at the ticker.')})}});
-$('add').onclick=function(){$('pick').hidden=false;var l=$('lgs');l.innerHTML='';S.all.forEach(function(g){var b=el('button','chip',LG[g]);b.onclick=function(){list(g)};l.appendChild(b)})};
+ if(a=='forget'&&!confirm('Move to a new Wi-Fi? Your teams, towns and settings stay. The ticker forgets this network and restarts in setup mode.'))return;
+ if(a=='reset'&&!(confirm('Erase everything? Your teams, towns, settings and Wi-Fi will all be forgotten.')&&confirm('Are you sure? This cannot be undone.')))return;
+ if(a=='restart'&&!confirm('Restart the ticker? It comes back in about a minute.'))return;
+ api('/do',{method:'POST',body:JSON.stringify({a:a})}).then(function(){msg(a=='restart'||a=='forget'||a=='reset'?'Restarting…':'Look at the ticker.')})}});
+$('add').onclick=function(){$('pick').hidden=false;$('add').hidden=true;$('tl').innerHTML='';$('pmsg').textContent='';$('find').hidden=true;var l=$('lgs');l.innerHTML='';S.all.forEach(function(g){var b=el('button','chip',LG[g]);b.onclick=function(){Array.prototype.forEach.call(l.children,function(k){k.className='chip'+(k==b?' on':'')});list(g)};l.appendChild(b)})};
+$('wok').onclick=function(){send({welcomed:true}).then(function(){msg('Your ticker is starting.')})};
+$('pclose').onclick=function(){$('pick').hidden=true;draw()};
 function list(g){$('tl').innerHTML='';$('find').hidden=true;$('pmsg').textContent='Getting the '+LG[g]+' teams…';
  api('/teams?lg='+g).then(function(r){return r.text()}).then(function(t){
   if(t=='WAIT'){$('pmsg').textContent='Getting the '+LG[g]+' teams from ESPN. First time only — colleges can take a minute or two…';setTimeout(function(){if(!$('pick').hidden)list(g)},4000);return}
   var rows=t.split('\n').filter(function(x){return x}).map(function(x){return x.split('|')});
   $('pmsg').textContent=rows.length+' teams';var f=$('find');f.hidden=rows.length<40;f.value='';
   function show(){var q=f.value.toLowerCase(),box=$('tl');box.innerHTML='';var n=0;rows.forEach(function(x){if(n>=60||(q&&x[5].toLowerCase().indexOf(q)<0))return;n++;
-   var r=el('button','row');r.style.width='100%';r.style.border='0';r.style.textAlign='left';var d=el('span','dot');d.style.background='#'+(x[2]||'888');r.appendChild(d);r.appendChild(el('b','',x[5]));
-   r.onclick=function(){$('pick').hidden=true;send({teams:S.teams.concat([[g,x[0],x[1],x[4],x[2],x[3]]])})};box.appendChild(r)})}
+   var have=S.teams.some(function(y){return y[0]==g&&y[1]==x[0]});
+   var r=el('button','row');r.style.width='100%';r.style.border='0';r.style.textAlign='left';var d=el('span','dot');d.style.background='#'+(x[2]||'888');r.appendChild(d);r.appendChild(el('b','',x[5]));if(have)r.appendChild(el('span','done','✓ added'));
+   r.onclick=function(){if(have){msg(x[4]+' is already one of your teams.');return}$('pick').hidden=true;send({teams:S.teams.concat([[g,x[0],x[1],x[4],x[2],x[3]]])}).then(function(){msg('Added '+x[4]+'.')})};box.appendChild(r)})}
   f.oninput=show;show()}).catch(function(){$('pmsg').textContent='Could not reach the ticker.'})}
-function load(){api('/s').then(function(r){return r.json()}).then(function(j){S=j;$('main').hidden=false;draw()}).catch(function(e){if(e!='pin')msg('Could not reach the ticker. Is your phone on the same Wi-Fi?')})}
+function load(){api('/s').then(function(r){return r.json()}).then(function(j){S=j;draw()}).catch(function(e){if(e!='pin')msg('Could not reach the ticker. Is your phone on the same Wi-Fi?')})}
+try{if(localStorage.tab)tab=localStorage.tab}catch(e){}if(!$('p_'+tab))tab='home';go(tab);
 load();
 
 }
 function start(triviaText){
  demo.trivia=triviaText.split('\n').map(function(l){return l.split('|')}).filter(function(p){return p.length>=3});
  demo.cats=[];demo.trivia.forEach(function(q){if(demo.cats.indexOf(q[0])<0)demo.cats.push(q[0])});
- checkAlerts();S.buildStrip(app);
+ demo.factory=JSON.stringify(app.cfg);checkAlerts();S.buildStrip(app);
  var root=document.getElementById('phone').attachShadow({mode:'open'});
  root.appendChild(document.getElementById('pg').content.cloneNode(true));
  var doc={getElementById:function(i){return root.getElementById(i)},querySelectorAll:function(q){return root.querySelectorAll(q)},

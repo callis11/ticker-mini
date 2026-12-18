@@ -209,13 +209,15 @@ def icon(g, kind, x, y, tick=0):
             g.line(x + 13, y + 18, x + 9, y + 23, GOLD)
 
 
-def weather(g, app, compact=False):
-    """compact = the bottom line is showing: the four-day row gives way to the next two days on one line."""
+def weather(g, app, compact=False, wx=0, town=None):
+    """compact = the bottom line is showing: the four-day row gives way to the next two days on one line.
+    wx and town: one of the other weather towns (the first town's weather is app.wx)."""
     g.clear()
-    wx = app.wx
+    if wx == 0:
+        wx = app.wx
     now = tk_data.clock_text(local(app))
     g.rtext(now, W - 2, 0, GREY)
-    town = app.cfg.get("town", "").upper()
+    town = (app.cfg.get("town", "") if town is None else town).upper()
     room = W - 10 - g.width(now)
     while town and g.width(town) > room:
         town = town[:-1]
