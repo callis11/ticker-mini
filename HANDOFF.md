@@ -5,6 +5,15 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 15, 2026) -- read this first
+- **v1.10 (Dec 17, 2026, about midnight): logos without stray dots.** Andrew, looking at the real board: "some seem
+  to be off or extra picial on" and "i thought with p2 it was be even more clear but seems almost worse". Cause:
+  Pimoroni's `pngdec` paints every pixel with alpha > 0 at full strength (pngdec.cpp, `if (a)`), so the faded
+  edge ESPN's 20x20 resize leaves becomes a ring of bright stray dots. New `board/tk_logo.py`: each downloaded
+  PNG is converted once (pure MicroPython: zlib via `deflate`, PNG unfilter; colour types 2, 3, 6) to
+  `logos/*.lg` = w, h, then RGB blended onto black (alpha < 40 dropped, partial alpha scaled), and drawn with a
+  viper blit straight into the frame buffer. Old `.png` logos on a board are converted on first use. Test
+  `t_logo.py` (stage 1b) matches a desk-computer blend exactly and finds no lit dots outside the logo. P2 vs
+  P2.5 does not add detail: both are 128x64 dots, so a logo is 20x20 dots either way.
 - **v1.9: setup Wi-Fi open by default.** Andrew: "no code on setup. thought code was for app logn in". So
   `setup_lock` defaults to False (open Ticker-Setup, screen says THEN OPEN); the 4-digit PIN is only for the
   phone page. The lock switch stays in Settings for anyone who wants it.
@@ -162,6 +171,7 @@ before it is called working, and this file updated after every change.
 | `tk_web.py` | Phone page server: `/`, `/s`, `/set`, `/teams?lg=`, `/do`; in setup mode `/scan`, `/wifi`, everything else redirects (captive portal) |
 | `page.html`, `setup.html` | The phone pages (no outside files) |
 | `trivia.txt` | `CATEGORY|question|answer` per line, made from bar-ticker's `trivia.json` (355 lines). Regenerate if trivia.json changes |
+| `tk_logo.py` | Logos: converts ESPN's PNG once into a .lg file with faded edges blended onto black, and draws it |
 | `panel_test.py` | Standalone panel check; A = next colour order, BOOT = other panel chip; saves into `config.json` |
 
 Outside `board/`: `demo/index.html` (the demo site, see above), `index.html` (forwards to it), `test/` (the rig).

@@ -53,10 +53,10 @@ In the Shell at the bottom type `import interstate75` and press Enter.
 On GitHub (<https://github.com/callis11/ticker-mini>): green **Code** button, **Download ZIP**, unzip.
 In Thonny: **View > Files**, open the `board` folder, select everything in it, right-click, **Upload to /**.
 
-The `board` folder holds exactly the 11 files the ticker needs and nothing else:
+The `board` folder holds exactly the files the ticker needs and nothing else:
 
 `main.py` `tk_data.py` `tk_gfx.py` `tk_json.py` `tk_net.py` `tk_screens.py` `tk_web.py`
-`panel_test.py` `page.html` `setup.html` `trivia.txt`
+`tk_logo.py` `panel_test.py` `page.html` `setup.html` `trivia.txt`
 
 ## 4. Panel test (5 minutes)
 

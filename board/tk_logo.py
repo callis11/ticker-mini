@@ -1,0 +1,132 @@
+# Ticker Mini - team logos.
+#
+# ESPN sends a small PNG whose edges fade out (see-through pixels). The board's own PNG drawer paints any pixel
+# that is even 1% visible at full strength, which leaves a ring of stray bright dots around many logos. So each
+# logo is turned, once, into a tiny file of plain colours already blended onto black (faint edge pixels come out
+# dark instead of bright), and drawn straight into the screen picture.
+#
+# .lg file: width, height, then width*height*3 bytes of red, green, blue. Black means "leave the background".
+import struct
+import micropython
+
+try:
+    import deflate
+except ImportError:              # very old firmware: fall back to the board's PNG drawer
+    deflate = None
+import io
+
+MAX = 32                         # biggest logo kept (pixels a side)
+
+
+def png_to_lg(src, dst):
+    """Convert a downloaded PNG into a .lg file. True when it worked."""
+    if deflate is None:
+        return False
+    with open(src, "rb") as f:
+        raw = f.read()
+    if raw[:8] != b"\x89PNG\r\n\x1a\n":
+        return False
+    pos = 8
+    idat = []
+    pal = b""
+    trns = b""
+    w = h = ctype = depth = 0
+    while pos + 8 <= len(raw):
+        ln = struct.unpack(">I", raw[pos:pos + 4])[0]
+        kind = raw[pos + 4:pos + 8]
+        body = raw[pos + 8:pos + 8 + ln]
+        pos += 12 + ln
+        if kind == b"IHDR":
+            w, h, depth, ctype, _, _, inter = struct.unpack(">IIBBBBB", body)
+            if depth != 8 or inter or ctype not in (2, 3, 6) or w > MAX or h > MAX:
+                return False
+        elif kind == b"PLTE":
+            pal = body
+        elif kind == b"tRNS":
+            trns = body
+        elif kind == b"IDAT":
+            idat.append(body)
+        elif kind == b"IEND":
+            break
+    bpp = {2: 3, 3: 1, 6: 4}[ctype]
+    data = deflate.DeflateIO(io.BytesIO(b"".join(idat)), deflate.ZLIB).read()
+    stride = w * bpp
+    out = bytearray(4 + w * h * 3)
+    out[0] = w
+    out[1] = h
+    prev = bytearray(stride)
+    o = 4
+    for y in range(h):
+        f = data[y * (stride + 1)]
+        line = bytearray(data[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        _unfilter(line, prev, f, bpp, stride)
+        for x in range(w):
+            if ctype == 3:
+                i = line[x]
+                r, g, b = pal[i * 3], pal[i * 3 + 1], pal[i * 3 + 2]
+                a = trns[i] if i < len(trns) else 255
+            else:
+                p = x * bpp
+                r, g, b = line[p], line[p + 1], line[p + 2]
+                a = line[p + 3] if bpp == 4 else 255
+            if a < 40:                       # almost see-through: nothing there
+                r = g = b = 0
+            elif a < 255:                    # a faded edge: blend onto black, the way it looks on a screen
+                r, g, b = r * a // 255, g * a // 255, b * a // 255
+            out[o] = r
+            out[o + 1] = g
+            out[o + 2] = b
+            o += 3
+        prev = line
+    with open(dst, "wb") as f:
+        f.write(out)
+    return True
+
+
+def _unfilter(line, prev, f, bpp, n):
+    if f == 0:
+        return
+    for i in range(n):
+        a = line[i - bpp] if i >= bpp else 0
+        b = prev[i]
+        if f == 1:
+            line[i] = (line[i] + a) & 255
+        elif f == 2:
+            line[i] = (line[i] + b) & 255
+        elif f == 3:
+            line[i] = (line[i] + ((a + b) >> 1)) & 255
+        elif f == 4:
+            c = prev[i - bpp] if i >= bpp else 0
+            p = a + b - c
+            pa = abs(p - a)
+            pb = abs(p - b)
+            pc = abs(p - c)
+            line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+
+
+@micropython.viper
+def _blit(fb: ptr8, lg: ptr8, x0: int, y0: int, sw: int, sh: int):
+    w = int(lg[0])
+    h = int(lg[1])
+    yy = 0
+    while yy < h:
+        y = y0 + yy
+        if 0 <= y < sh:
+            xx = 0
+            while xx < w:
+                x = x0 + xx
+                s = 4 + (yy * w + xx) * 3
+                r = int(lg[s])
+                g = int(lg[s + 1])
+                b = int(lg[s + 2])
+                if (r | g | b) and 0 <= x < sw:
+                    d = (y * sw + x) * 4             # the screen picture is blue, green, red, spare per dot
+                    fb[d] = b
+                    fb[d + 1] = g
+                    fb[d + 2] = r
+                xx += 1
+        yy += 1
+
+
+def blit(fb, lg, x, y, sw, sh):
+    _blit(fb, lg, x, y, sw, sh)

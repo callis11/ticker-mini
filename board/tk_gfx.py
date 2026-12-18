@@ -39,7 +39,7 @@ class Gfx:
         self.pens = {}
         self.small = False
         self.d.set_font("bitmap8")
-        self.png = None
+        self.lgs = {}              # logos already read from flash
         self.no_logo = set()
 
     def pen(self, c):
@@ -108,15 +108,24 @@ class Gfx:
         return out
 
     def logo(self, path, x, y):
-        """Draw a small team picture saved on the board. False if there isn't one (or it is bad)."""
+        """Draw a small team picture saved on the board (logos/xxx.lg). False if there isn't one."""
         if path in self.no_logo:
             return False
         try:
-            if self.png is None:
-                import pngdec
-                self.png = pngdec.PNG(self.d)
-            self.png.open_file(path)
-            self.png.decode(x, y)
+            data = self.lgs.get(path)
+            if data is None:
+                if not exists(path) and exists(path[:-3] + ".png"):    # a logo saved by an older version
+                    import tk_logo
+                    tk_logo.png_to_lg(path[:-3] + ".png", path)
+                with open(path, "rb") as f:
+                    data = f.read()
+                if len(data) < 4 or len(data) != 4 + data[0] * data[1] * 3:
+                    raise ValueError("bad logo")
+                if len(self.lgs) > 16:
+                    self.lgs = {}
+                self.lgs[path] = data
+            import tk_logo
+            tk_logo.blit(self.fb, data, x, y, W, H)
             return True
         except Exception:
             self.no_logo.add(path)

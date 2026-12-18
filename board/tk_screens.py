@@ -12,7 +12,7 @@ def local(app):
 
 def logo_path(lg, s):
     key = s.id if tk_data.LOGO_DIR[lg] == "ncaa" else s.abbr.lower()
-    return "logos/%s_%s.png" % (tk_data.LOGO_DIR[lg], key)
+    return "logos/%s_%s.lg" % (tk_data.LOGO_DIR[lg], key)
 
 
 # ---------------------------------------------------------------- sports

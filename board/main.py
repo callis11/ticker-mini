@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, exists
 
-VERSION = "1.9"
+VERSION = "1.10"
 CFG = "config.json"
 AP_NAME = "Ticker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -677,7 +677,7 @@ class App:
                     continue
                 self.logo_tried.add(path)           # one try per team each time the ticker is switched on
                 d = tk_data.LOGO_DIR[gm.lg]
-                key = path[len("logos/") + len(d) + 1:-4]
+                key = path[len("logos/") + len(d) + 1:-3]
                 tries = ["%s/500-dark/%s.png" % (d, key)]
                 if s.logo:
                     tries.append(s.logo)
@@ -691,9 +691,11 @@ class App:
                         with open("logo.part", "rb") as f:
                             ok = f.read(8) == b"\x89PNG\r\n\x1a\n"
                     if ok:
-                        os.rename("logo.part", path)
-                        self.g.no_logo.discard(path)
-                        return
+                        import tk_logo
+                        if tk_logo.png_to_lg("logo.part", path):     # clean up the faded edges once, keep that
+                            self.g.no_logo.discard(path)
+                            os.remove("logo.part")
+                            return
                 try:
                     os.remove("logo.part")
                 except OSError:

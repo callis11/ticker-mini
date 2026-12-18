@@ -13,12 +13,9 @@ rm -f "$RIG"/out/screens/*.raw "$RIG"/out/run/*.raw
 [ -f "$RIG/fixtures/nfl_sample.json" ] || curl -sf -o "$RIG/fixtures/nfl_sample.json" \
   https://raw.githubusercontent.com/WallyMagill/gameday/ff7560fb298279874d3d301ac5f381afc5a0104f/fixtures/replay/nfl-20260911-0210/060.json
 cd "$RIG/out/work"; rm -rf teams config.json logos; mkdir -p logos; cp "$MINI"/page.html "$MINI"/setup.html "$MINI"/trivia.txt .
-python3 - <<'PY'
-from PIL import Image, ImageDraw   # plain shapes standing in for team pictures
-for name, col in (("nfl_sf", (200, 30, 40, 255)), ("nfl_lar", (30, 80, 200, 255))):
-    im = Image.new("RGBA", (20, 20), (0, 0, 0, 0)); d = ImageDraw.Draw(im); d.ellipse((1, 1, 18, 18), fill=col, outline=(255, 255, 255, 255)); im.save("logos/%s.png" % name)
-PY
+python3 "$RIG/make_logos.py"
 echo "== 1. page reader on a real ESPN page"; "$MP" "$RIG/t_walk.py"
+echo "== 1b. logos: faded edges blended onto black"; "$MP" "$RIG/t_logo.py"
 echo "== 2. every screen";                    "$MP" "$RIG/t_screens.py"
 echo "== 2b. top and bottom choices";       rm -f config.json; "$MP" "$RIG/t_plan.py"
 echo "== 3. panel test file";                 rm -f config.json; "$MP" "$RIG/t_panel.py" || true
