@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "2.3"
+VERSION = "2.4"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -67,6 +67,7 @@ class App:
         self.g = tk_gfx.Gfx(c["panel"], c["order"])
         self.set_bright()
         self.boards = {}            # league -> list of games from its score page
+        self.past = {}              # NFL / CFB -> last game day's finals (football is once a week)
         self.team_games = {}        # "NFL8" -> that team's current/next game from its own page
         self.last = {}              # "NFL8" -> that team's last finished game (last night's or last week's)
         self.tstats = {}            # "NFL8" -> (record, standing) from the team's own page
@@ -372,8 +373,15 @@ class App:
                         rest.append(gm)
                     elif self.relevant(gm, now, False):
                         late.append(gm)
+        if not rest and not any(gm.state == "in" for gm in mine):
+            # nothing on right now: last week's football finals take turns too
+            for lg in ("NFL", "CFB"):
+                if lg in self.cfg["leagues"]:
+                    for gm in self.past.get(lg) or ():
+                        if gm.id not in ids and not any(x.id == gm.id for x in late):
+                            late.append(gm)
         rest = [gm for gm in rest + late if self.has_logos(gm)]     # no square boxes: wait for both logos
-        return mine, rest[:14]
+        return mine, rest[:20]
 
     def logo_order(self):
         """Every game held, soonest first: my teams' games, then live ones, then the rest of today and tomorrow.
@@ -385,6 +393,7 @@ class App:
             if lg in self.cfg["leagues"]:
                 for gm in self.boards.get(lg) or ():
                     (live if gm.state == "in" else later).append(gm)
+                later.extend(self.past.get(lg) or ())
         later.sort(key=lambda gm: abs(gm.when - time.time()) if gm.when else 1 << 30)
         return mine + live + later
 
@@ -957,6 +966,20 @@ class App:
             self.due[key] = now + (300 if gm is None else 6 * 3600)
             gc.collect()
             return
+        # football is played once a week: keep the last game day's finals (Sunday for the NFL, Saturday for college)
+        # to show when nothing is on.  One page each, read every 6 hours.
+        for lg, wd in (("NFL", 6), ("CFB", 5)):
+            if lg in c["leagues"] and self._due("p" + lg, now):
+                t = scr.local(self)
+                back = (t[6] - wd) % 7 or 7                 # the last such day before today
+                d = time.gmtime(time.time() + self.off - back * 86400)
+                games = await tk_data.fetch_board(lg, [x[1] for x in c["teams"] if x[0] == lg],
+                                                  "%04d%02d%02d" % (d[0], d[1], d[2]))
+                if games is not None:
+                    self.past[lg] = games
+                self.due["p" + lg] = now + (6 * 3600 if games is not None else 1800)
+                gc.collect()
+                return
         # then one league's full score page per pass
         wanted = [lg for lg in tk_data.LEAGUE_ORDER if lg in c["leagues"] or any(t[0] == lg for t in c["teams"])]
         best = None

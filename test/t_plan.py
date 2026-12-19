@@ -34,3 +34,16 @@ app.apply({"bot": "bogus", "bot_all": 1, "hold": "yes"}); assert app.cfg["bot"] 
 st = app.state(); assert st["bot"] == "clock" and st["bot_all"] is True and st["hold"] is True
 app.apply({"bot": "scores", "leagues": ["NBA"]}); segs = main.scr.strip_text(app); assert segs and segs[0] == "NBA" and not any(x.startswith("CHI") for x in segs)
 print("top and bottom choices: all checks passed")
+
+# football's last game day: shown only when nothing is on, labelled with its day
+import tk_data as TD
+app.apply({"mode": "mix", "leagues": ["NFL", "NBA"], "logos": False})
+old = mk("NFL", "w1", "TEN", "10", "DET", "8", "post", "24", "31"); old.when = time.time() - 6 * 86400
+app.past = {"NFL": [old]}
+assert "w1" in [g.id for g in app.featured()[1]] or any(g.state == "in" for g in app.featured()[1]), "last week only when nothing is on"
+saved = app.boards; app.boards = {}
+ids = [g.id for g in app.featured()[1]]; assert "w1" in ids, ids
+print("nothing on: last week's NFL final takes a turn:", ids)
+app.boards = saved
+assert "w1" not in [g.id for g in app.featured()[1]], "live games first: last week waits"
+print("with games on, last week waits")

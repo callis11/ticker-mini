@@ -129,6 +129,8 @@ class _Sink:
             d = g.when - self.now
             if (g.state == "pre" and d > 108000) or (g.state == "post" and d < -108000):
                 return
+        if getattr(self, "only_final", False) and g.state != "post":
+            return
         if len(self.out) < self.limit:
             self.out.append(g)
 
@@ -246,12 +248,17 @@ _T[1]["/team"] = {"id": "mid", "abbreviation": "mabbr", "color": "mcolor", "alte
 _T[1]["/team/record/items"] = {"summary": "mrec"}
 
 
-async def fetch_board(lg, mine=()):
+async def fetch_board(lg, mine=(), day=None):
     """The games on a league's score page that could be shown. Returns a list of Game, or None if it could not
-    be read. mine = ids of "my" teams in this league."""
+    be read. mine = ids of "my" teams in this league. day = "YYYYMMDD" for one past day's finished games."""
     out = []
-    w = Walker(_B[0], _B[1], _B[2], _Sink(lg, out, 12 if LOGO_DIR[lg] == "ncaa" else 16, time.time(), mine))
-    st = await tk_net.get(ESPN, BASE + LEAGUES[lg] + "/scoreboard", w.feed, TLS)
+    if day:
+        sink = _Sink(lg, out, 16, 0, mine)
+        sink.only_final = True
+    else:
+        sink = _Sink(lg, out, 12 if LOGO_DIR[lg] == "ncaa" else 16, time.time(), mine)
+    w = Walker(_B[0], _B[1], _B[2], sink)
+    st = await tk_net.get(ESPN, BASE + LEAGUES[lg] + "/scoreboard" + ("?dates=" + day if day else ""), w.feed, TLS)
     return out if st == 200 else None
 
 

@@ -5,6 +5,12 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.4 (Dec 19, 2026): last week's football.** Andrew: "Last week for nfl or college football". The league pages
+  only keep finals for 30 h, so on a Saturday there were no NFL finals. Now every 6 h (`due["pNFL"]`, `["pCFB"]`)
+  it reads the last game day's page, `scoreboard?dates=YYYYMMDD` (NFL: last Sunday, CFB: last Saturday, never
+  today), finals only (`_Sink.only_final`, up to 16), into `self.past`. Checked live: Dec 13 NFL = 13 finals,
+  Dec 12 CFB = 5. `featured()` adds them to the rotation only when no game is live (mine or others); they show
+  "FINAL SUN" etc. Logos fetched ahead like any game (`logo_order`). Not on the bottom line. Rotation cap 14 -> 20.
 - **v2.3 (Dec 18, 2026, ~11 PM): no square boxes.** Andrew: "how do we confirm any game that day or tomorrow
   have logos. I don't want to see square boxes." (1) `logo_order()`: logos are fetched for EVERY game held (my
   teams, their last results, live, then today/tomorrow soonest first), not just the 14 featured. (2) Other teams'
