@@ -5,6 +5,9 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **Demo artifact (Dec 19, 4:27 PM)** e6fbf2d1-6c91-4871-8a9b-b9fca6c132b0 updated to the v2.6 demo/index.html
+  (version 1797715624-8790, title "ScoreBoxTicker demo"). It had still been the v1.17 copy. Screens match the
+  board in all 15 desk scenes; the demo's rotation does not do waiting for the scroll / logos or last week.
 - **v2.6 (Dec 19, 2026): last week for NFL AND college football; basketball (NBA, CBB) stays last night**
   (Andrew: "And college football but basketball can be last night").
 - **v2.5 (Dec 19, 2026): last week for the NFL only** (Andrew: "Only for nfl keep longer"). College dropped.
