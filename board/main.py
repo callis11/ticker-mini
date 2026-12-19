@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "2.2"
+VERSION = "2.3"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -149,8 +149,10 @@ class App:
                 "cats_off": c["cats_off"], "sleep": c["sleep"], "order": c["order"], "ip": self.ip,
                 "busy": list(self.lists), "night": c["night"], "note": c["note"], "note_until": c["note_until"],
                 "upsets": c["upsets"], "wxwarn": c["wxwarn"], "auto_update": c["auto_update"],
-                "status": "Memory free %d KB. %d of %d teams' records loaded. %d logos saved. %s%s" % (
+                "status": "Memory free %d KB. %d of %d teams' records loaded. %d logos saved, %s. %s%s" % (
                     self.mem // 1024, len(self.tstats), len(c["teams"]), self.logo_count(),
+                    "every game today and tomorrow has its logos" if not self.logos_missing()
+                    else "%d still to get for today and tomorrow" % self.logos_missing(),
                     ("Recent download problems: " + "; ".join(tk_net.errors)) if tk_net.errors else "No download problems.",
                     self.heal_text()),
                 "update": "Version " + VERSION + (". " + self.upd_state if self.upd_state else "")}
@@ -370,7 +372,39 @@ class App:
                         rest.append(gm)
                     elif self.relevant(gm, now, False):
                         late.append(gm)
-        return mine, (rest + late)[:14]
+        rest = [gm for gm in rest + late if self.has_logos(gm)]     # no square boxes: wait for both logos
+        return mine, rest[:14]
+
+    def logo_order(self):
+        """Every game held, soonest first: my teams' games, then live ones, then the rest of today and tomorrow.
+        Their logos are fetched ahead of time, so a game never has to show without them."""
+        mine = self.featured()[0] + self.lasts()
+        live = []
+        later = []
+        for lg in tk_data.LEAGUE_ORDER:
+            if lg in self.cfg["leagues"]:
+                for gm in self.boards.get(lg) or ():
+                    (live if gm.state == "in" else later).append(gm)
+        later.sort(key=lambda gm: abs(gm.when - time.time()) if gm.when else 1 << 30)
+        return mine + live + later
+
+    def has_logos(self, gm):
+        if not self.cfg["logos"]:
+            return True
+        return exists(scr.logo_path(gm.lg, gm.a)) and exists(scr.logo_path(gm.lg, gm.h))
+
+    def logos_missing(self):
+        """How many teams in today's and tomorrow's games are still without a logo."""
+        n = 0
+        seen = set()
+        for gm in self.logo_order():
+            for s in (gm.a, gm.h):
+                p = scr.logo_path(gm.lg, s)
+                if p not in seen:
+                    seen.add(p)
+                    if not exists(p):
+                        n += 1
+        return n
 
     def lasts(self):
         """Last results for 'my' teams from the past 8 days that are not already on the screen."""
@@ -1060,8 +1094,7 @@ class App:
     async def fetch_one_logo(self):
         """Team pictures come from ESPN the first time a team shows up, then stay on the board.
         True if it went to ESPN for one (so the caller knows this turn is used up)."""
-        mine, rest = self.featured()
-        for gm in mine + rest:
+        for gm in self.logo_order():
             for s in (gm.a, gm.h):
                 path = scr.logo_path(gm.lg, s)
                 mark = path + ("+" if s.logo else "")       # tried again once ESPN's page names the picture itself

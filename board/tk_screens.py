@@ -52,11 +52,22 @@ def fit(g, txt, room):
     return txt
 
 
+def badge(g, s, cx, cy, col):
+    """In place of a logo: a round badge in the team's colour with its letters, like a team sticker."""
+    r = 14
+    for dy in range(-r, r + 1):
+        dx = int((r * r - dy * dy) ** 0.5)
+        g.rect(cx - dx, cy + dy, 2 * dx + 1, 1, col)
+    light = col[0] * 3 + col[1] * 6 + col[2] > 1400                 # dark letters on a light colour
+    t = g.ffit(s.abbr[:4], 26, "h10")
+    g.fctext(t, cy - 4, (0, 0, 0) if light else WHITE, "h10", cx - 15, cx + 16)
+
+
 def _side(g, app, game, s, x0, lose, full):
     """One team: its logo (32 x 32) with its name under it in bold."""
     col = tk_data.team_rgb(s.color, s.alt)
     if not (app.cfg["logos"] and g.logo(logo_path(game.lg, s), x0, 9)):
-        g.rect(x0 + 4, 13, 24, 24, col)
+        badge(g, s, x0 + 16, 25, col)       # only for my teams, while their logo is still on its way
     g.fctext(g.ffit(s.abbr[:4], 36), 43, GREY if lose else WHITE, "h10", x0 - 2, x0 + 34)
     if full:
         small = ("#%d " % s.rank if s.rank <= 25 else "") + s.rec

@@ -5,6 +5,12 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.3 (Dec 18, 2026, ~11 PM): no square boxes.** Andrew: "how do we confirm any game that day or tomorrow
+  have logos. I don't want to see square boxes." (1) `logo_order()`: logos are fetched for EVERY game held (my
+  teams, their last results, live, then today/tomorrow soonest first), not just the 14 featured. (2) Other teams'
+  games go on top only once both logos are saved (`has_logos`, in `featured`). (3) My teams' games always show;
+  while a logo is on its way a round badge in team colour with the letters (`scr.badge`) replaces the square.
+  (4) Status line: "N logos saved, every game today and tomorrow has its logos" or "M still to get".
 - **v2.2 (Dec 18, 2026, ~6 PM): looks after itself.** Andrew asked what can be done about the memory (it cannot
   be added to: the Interstate 75 W's RP2350A has 520 KB and no extra RAM chip) and said yes to a self-restart.
   `App.watchdog()` runs after every data pass, straight after gc.collect(): restarts (`self_heal`, writes

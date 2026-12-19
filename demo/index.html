@@ -234,7 +234,8 @@ function dayWord(when,now){if(!when)return'';var t=new Date(when),n=new Date(now
 // ---------------------------------------------------------------- the screens (mirror board/tk_screens.py line for line)
 var S={
  side:function(app,game,s,x0,lose,full){var col=teamRgb(s.color,s.alt);
-  if(!(app.cfg.logos&&g.logo(game.lg,s,x0,9)))g.rect(x0+4,13,24,24,col);
+  if(!(app.cfg.logos&&g.logo(game.lg,s,x0,9))){var cx=x0+16,cy=25,r=14;for(var dy=-r;dy<=r;dy++){var dx=Math.floor(Math.sqrt(r*r-dy*dy));g.rect(cx-dx,cy+dy,2*dx+1,1,col)}
+   var light=col[0]*3+col[1]*6+col[2]>1400;g.fctext(g.ffit(s.abbr.slice(0,4),26,'h10'),cy-4,light?[0,0,0]:WHITE,'h10',cx-15,cx+16)}
   g.fctext(g.ffit(s.abbr.slice(0,4),36),43,lose?GREY:WHITE,'h10',x0-2,x0+34);
   if(full){var small=(s.rank<=25?'#'+s.rank+' ':'')+s.rec;if(small)g.ctext(small,55,col,1,true,x0-3,x0+35)}},
  fit:function(t,room){while(t&&g.width(t)>room)t=t.slice(0,-1);return t},
