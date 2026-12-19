@@ -5,6 +5,7 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.5 (Dec 19, 2026): last week for the NFL only** (Andrew: "Only for nfl keep longer"). College dropped.
 - **v2.4 (Dec 19, 2026): last week's football.** Andrew: "Last week for nfl or college football". The league pages
   only keep finals for 30 h, so on a Saturday there were no NFL finals. Now every 6 h (`due["pNFL"]`, `["pCFB"]`)
   it reads the last game day's page, `scoreboard?dates=YYYYMMDD` (NFL: last Sunday, CFB: last Saturday, never
