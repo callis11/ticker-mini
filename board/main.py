@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "2.5"
+VERSION = "2.6"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -67,7 +67,7 @@ class App:
         self.g = tk_gfx.Gfx(c["panel"], c["order"])
         self.set_bright()
         self.boards = {}            # league -> list of games from its score page
-        self.past = {}              # "NFL" -> last Sunday's finals (the NFL plays once a week)
+        self.past = {}              # NFL / CFB -> last game day's finals (football is once a week)
         self.team_games = {}        # "NFL8" -> that team's current/next game from its own page
         self.last = {}              # "NFL8" -> that team's last finished game (last night's or last week's)
         self.tstats = {}            # "NFL8" -> (record, standing) from the team's own page
@@ -375,7 +375,7 @@ class App:
                         late.append(gm)
         if not rest and not any(gm.state == "in" for gm in mine):
             # nothing on right now: last week's football finals take turns too
-            for lg in ("NFL",):
+            for lg in ("NFL", "CFB"):
                 if lg in self.cfg["leagues"]:
                     for gm in self.past.get(lg) or ():
                         if gm.id not in ids and not any(x.id == gm.id for x in late):
@@ -966,8 +966,9 @@ class App:
             self.due[key] = now + (300 if gm is None else 6 * 3600)
             gc.collect()
             return
-        # the NFL plays once a week: keep last Sunday's finals to show when nothing is on.  Read every 6 hours.
-        for lg, wd in (("NFL", 6),):
+        # football is played once a week: keep the last game day's finals (Sunday for the NFL, Saturday for college)
+        # to show when nothing is on.  Read every 6 hours.  (Basketball plays most nights: last night is enough.)
+        for lg, wd in (("NFL", 6), ("CFB", 5)):
             if lg in c["leagues"] and self._due("p" + lg, now):
                 t = scr.local(self)
                 back = (t[6] - wd) % 7 or 7                 # the last such day before today
