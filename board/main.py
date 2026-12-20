@@ -15,7 +15,7 @@ import tk_web
 import tk_logo
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "2.13"
+VERSION = "2.14"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -131,9 +131,8 @@ class App:
                 pass
 
     def free_pictures(self):
-        """Logos are read back from the board's storage when next drawn; their memory is lent to a secure
-        connection, which needs a big piece of memory in one go. So is the block set aside for unpacking logos."""
-        self.g.lgs = {}
+        """A secure connection needs a big piece of memory in one go: lend it the block set aside for unpacking
+        logos. (The logo buffers themselves stay: they are small and fixed.)"""
         tk_logo._release()
 
     # ------------------------------------------------------------ settings

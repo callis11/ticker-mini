@@ -6,6 +6,33 @@ from tk_gfx import W, H, WHITE, GREY, DIM, RED, GREEN, GOLD, BLUE, ICE
 MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
 
 
+# Long channel names, shortened the way TV listings do instead of being cut off mid-word ("NBA LEAGU").
+TV_SHORT = {"NBA LEAGUE PASS": ("LEAGUE PASS", "LG PASS", "NBA LP"), "NFL NETWORK": ("NFL NET", "NFLN"),
+            "NHL NETWORK": ("NHL NET",), "MLB NETWORK": ("MLB NET",), "BIG TEN NETWORK": ("BTN",),
+            "BIG TEN NET": ("BTN",), "ACC NETWORK": ("ACCN",), "SEC NETWORK": ("SECN",),
+            "CBS SPORTS NETWORK": ("CBSSN",), "CBS SPORTS NET": ("CBSSN",), "PRIME VIDEO": ("PRIME",),
+            "AMAZON PRIME VIDEO": ("PRIME",), "PARAMOUNT+": ("PARA+",), "ESPN UNLIMITED": ("ESPN",),
+            "NBC SPORTS": ("NBCSN",), "FS1": ("FS1",), "TRUTV": ("TRUTV",)}
+
+
+def tv_name(g, tv, room, k="h8"):
+    """The channel in the room there is: whole if it fits, else its usual short name, else its first word."""
+    t = tv.upper()
+    if not t:
+        return ""
+    if g.fwidth(t, k) <= room:
+        return t
+    for c in TV_SHORT.get(t, ()):
+        if g.fwidth(c, k) <= room:
+            return c
+    for p, c in (("FANDUEL SN", "FDSN"), ("NBC SPORTS", "NBCS"), ("BALLY SPORTS", "BALLY"), ("MONUMENTAL", "MSN")):
+        if t.startswith(p) and g.fwidth(c, k) <= room:
+            return c
+    w = t.split(" ")
+    if len(w) > 1 and w[0] not in ("NBA", "NFL", "NHL", "MLB") and g.fwidth(w[0], k) <= room:
+        return w[0]                                            # "NBC SPORTS CHICAGO" -> "NBC"
+    return ""                                                  # rather nothing than a word cut in half
+
 def local(app):
     return time.gmtime(time.time() + app.off)
 
@@ -106,8 +133,8 @@ def sports(g, app, game, full=True):
                 rows.append((game.odds.upper(), WHITE))
         if game.ou:
             rows += [("O/U", GREY), (game.ou, WHITE)]
-        if game.tv:
-            rows.append((game.tv.upper(), ICE))
+        if tv_name(g, game.tv, room):
+            rows.append((tv_name(g, game.tv, room), ICE))
         if not game.when:
             rows.append((game.detail.upper(), GOLD))
         rows = rows[:6]
@@ -169,8 +196,8 @@ def _sports40(g, app, game, now):
             rows.append((game.odds.upper(), WHITE))
         if game.ou:
             rows.append(("O/U " + game.ou, WHITE))
-        if game.tv:
-            rows.append((game.tv.upper(), ICE))
+        if tv_name(g, game.tv, room):
+            rows.append((tv_name(g, game.tv, room), ICE))
         if not game.when:
             rows.append((game.detail.upper(), GOLD))
         y = 12 + (5 - len(rows)) * 4
@@ -236,8 +263,8 @@ def _sports_text(g, app, game, now):
         line = "  ".join(t for t in (game.odds.upper(), ("O/U " + game.ou) if game.ou else "") if t)
         if line:
             g.fctext(g.ffit(line, W - 4, "h8"), 37, WHITE, "h8")
-        if game.tv:
-            g.fctext(g.ffit(game.tv.upper(), W - 4, "h8"), 45, ICE, "h8")
+        if tv_name(g, game.tv, W - 4):
+            g.fctext(tv_name(g, game.tv, W - 4), 45, ICE, "h8")
         return
     g.rect(half - 2, 33, 4, 2, GREY)
     if game.state == "in":

@@ -100,7 +100,7 @@ class _Sink:
         if t == "B":
             # a national channel (FOX, ESPN) beats a local one; otherwise the first one listed
             if g is not None and self.bn and (not g.tv or ("nation" in self.bm and not g.tvn)):
-                g.tv = self.bn[:10]
+                g.tv = self.bn[:24]
                 g.tvn = "nation" in self.bm
             return
         if t == "C":

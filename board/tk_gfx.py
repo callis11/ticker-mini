@@ -74,7 +74,10 @@ class Gfx:
         self.pens = {}
         self.small = False
         self.d.set_font("bitmap8")
-        self.lgs = {}              # logos already read from flash
+        self.lgs = {}              # logo path -> which of the four logo buffers holds it
+        self.slots = [bytearray(4 + 48 * 48 * 3) for _ in range(4)]   # set aside now, while memory is in one piece
+        self.used = [0, 0, 0, 0]
+        self.tick = 0
         self.no_logo = {}          # logo that would not draw -> when that was (looked at again after 30 seconds)
         self.fonts = {}
 
@@ -144,33 +147,40 @@ class Gfx:
         return out
 
     def logo(self, path, x, y):
-        """Draw a small team picture saved on the board (logos/xxx.lg). False if there isn't one."""
+        """Draw a small team picture saved on the board (logos/xxx.lg). False if there isn't one.
+        Logos are read into four buffers set aside when the program starts, so drawing one never needs new
+        memory: a logo cannot flicker to its stand-in badge because memory happened to be busy that moment."""
         t = self.no_logo.get(path)
         if t is not None:
             if time.ticks_diff(time.ticks_ms(), t) < 30000:
                 return False
             del self.no_logo[path]        # worth another look: nothing that goes wrong here should be for good
         try:
-            data = self.lgs.get(path)
-            if data is None:
-                if not exists(path) and exists(path[:-3] + ".png"):    # a logo saved by an older version
-                    import tk_logo
-                    tk_logo.png_to_lg(path[:-3] + ".png", path)
+            i = self.lgs.get(path)
+            if i is None:
+                if self.slots is None:
+                    self.slots = [bytearray(4 + 48 * 48 * 3) for _ in range(4)]
+                    self.used = [0, 0, 0, 0]
+                i = self.used.index(min(self.used))      # the buffer used longest ago
+                for k in [k for k, v in self.lgs.items() if v == i]:
+                    del self.lgs[k]
+                buf = self.slots[i]
                 with open(path, "rb") as f:
-                    data = f.read()
-                if len(data) < 4 or len(data) != 4 + data[0] * data[1] * 3:
+                    n = f.readinto(buf)
+                w, h = buf[0], buf[1]
+                if n < 4 or w > 48 or h > 48 or n != 4 + w * h * 3:
                     raise ValueError("bad logo")
-                if len(self.lgs) >= 4:            # a 32x32 logo is 3 KB: keep only the few on screen now
-                    self.lgs = {}
-                self.lgs[path] = data
+                self.lgs[path] = i
+            self.tick += 1
+            self.used[i] = self.tick
             import tk_logo
-            tk_logo.blit(self.fb, data, x, y, W, H)
+            tk_logo.blit(self.fb, self.slots[i], x, y, W, H)
             return True
         except MemoryError:
-            self.lgs = {}                 # no room this instant: show the stand-in for now and try again next time
-            gc.collect()
+            gc.collect()                  # only possible before the buffers exist: try again next picture
             return False
         except Exception:
+            self.lgs.pop(path, None)
             self.no_logo[path] = time.ticks_ms()     # no such file yet, or not a logo: leave it for 30 seconds
             return False
 

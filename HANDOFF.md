@@ -5,6 +5,13 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.14 (Dec 20, 2026): logos no longer flip to their badge; channel names shortened cleanly.** Andrew: a logo
+  flipped back and forth with its stand-in badge. A logo load that hit MemoryError showed the badge for that frame
+  and the logo the next (worse since 2.12's 34 KB reserve). `Gfx.logo` now reads into four fixed buffers made at
+  start-up (`slots`, `lgs` = path -> slot, least recently used is reused), so drawing never allocates. Channel:
+  "NBA LEAGU" -> `tk_screens.tv_name` (whole if it fits, else TV_SHORT aliases like LG PASS / NBA LP / NFLN / BTN /
+  FDSN, else the network's first word, else nothing; never a cut word). `tk_data` keeps 24 letters of the channel.
+  Power plug choice moved from Home to Settings. Tests: `test/t_tv.py`.
 - **v2.13 (Dec 20, 2026): power limiter, default brightness 75.** Andrew: 100% looks clearly better but flickers on
   his 5 V 3 A USB-C supply (the voltage sags). `tk_gfx.show()` now adds up each picture's light through the panel
   driver's 2.2 gamma (`_load`, viper) and, if it is more than the plug can give (`FULL_A` 8 A for both panels full
