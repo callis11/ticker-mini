@@ -5,6 +5,19 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.8 (Dec 20, 2026): 48-dot logos, 40 as a choice.** Andrew saw a mockup (32 / 40 / 48, drawn in the laptop
+  browser from real ESPN logos and board/*.fnt) and chose 48, "40 ready as well". Setting `logo` (48 default,
+  40) on the Home tab ("Logo size"); `scr.LOGO` set in `set_bright`. Files `logos/<dir>_<key>_<size>.lg`, fetched
+  at that size (`h=%d&w=%d`); old 32 logos cleared once (marker logos/v4); `tk_logo.MAX` 48, deflate window 16 KB.
+  48 layout (`scr.sports`): logos at x -2 and W-46, y 10 (2 dots clipped at the edges); middle column 46..82:
+  away score (top, = left logo) and home score in d18 (h14 if it does not fit), FINAL / day or the live clock
+  and period (football: period takes turns with down and distance every 2.5 s, red in the red zone), gold bar
+  under the score with the ball, blinking live dot; pregame: AT, favourite, spread, O/U, total, channel; top
+  right = start day+time before a game, otherwise the time of day. No team names (logos, or a round badge in
+  team colour with the letters while a logo is missing). No bottom line under games at 48: it runs under
+  weather / trivia / clock instead ("Bottom line on every screen" switch hidden); the wait-for-scroll hold is
+  off. 40 layout (`_sports40`): logos at 0 and W-40, score across the middle (h14 for 3-digit basketball),
+  bottom line kept. Desk snapshots 41/42 show 40. Demo mirrors 48.
 - **v2.7 (Dec 20, 2026): smooth bottom line, stronger colours, standings in full.** Andrew's video: the bottom line
   crept and paused for a second or two at a time. Cause: v2.3's logo checks (`has_logos`, `logos_missing`,
   `fetch_one_logo`) asked the board's file system about every logo of every game, many times a pass (os.stat on

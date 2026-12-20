@@ -14,13 +14,13 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "2.7"
+VERSION = "2.8"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
 BOTS = ("scores", "weather", "clock", "off")       # what the bottom line can show
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
-           "mode": "mix", "bright": 40, "tone": 1, "logos": True, "alerts": True,
+           "mode": "mix", "bright": 40, "tone": 1, "logo": 48, "logos": True, "alerts": True,
            "teams": [["CFB","127","MSU","Michigan St","18453b","ffffff"],["CBB","127","MSU","Michigan St","18453b","ffffff"],["NFL","8","DET","Lions","0076b6","bbbbbb"],["MLB","6","DET","Tigers","0c2340","fa4616"],["NBA","8","DET","Pistons","c8102e","1d42ba"]],  # Spartans (football and basketball), Lions, Tigers, Pistons; changeable on the phone page
            "bot": "scores", "bot_all": False, "hold": False, "delay": 0,
            "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
@@ -135,6 +135,7 @@ class App:
 
     # ------------------------------------------------------------ settings
     def set_bright(self):
+        scr.LOGO = 40 if self.cfg.get("logo") == 40 else 48
         self.g.level = max(12, min(256, int(self.cfg["bright"] * 2.56)))
         self.g.tone = self.cfg.get("tone", 1)
 
@@ -143,7 +144,7 @@ class App:
 
     def state(self):
         c = self.cfg
-        return {"v": VERSION, "name": c["name"], "mode": c["mode"], "bright": c["bright"], "tone": c.get("tone", 1), "logos": c["logos"],
+        return {"v": VERSION, "name": c["name"], "mode": c["mode"], "bright": c["bright"], "tone": c.get("tone", 1), "logo": c.get("logo", 48), "logos": c["logos"],
                 "alerts": c["alerts"], "bot": c["bot"], "bot_all": c["bot_all"], "hold": c["hold"], "delay": c["delay"], "places": [[p[0], p[1]] for p in c["places"]],
                 "welcomed": c["welcomed"], "setup_lock": c["setup_lock"], "place": c["place"], "town": c["town"], "teams": c["teams"],
                 "leagues": c["leagues"], "all": list(tk_data.LEAGUE_ORDER), "cats": self.trivia.cats,
@@ -168,6 +169,13 @@ class App:
             if "bright" in d:
                 c["bright"] = max(5, min(100, int(d["bright"])))
                 self.set_bright()
+            if d.get("logo") in (40, 48) and d["logo"] != c.get("logo", 48):
+                c["logo"] = d["logo"]
+                self.set_bright()
+                self.logo_tried = set()               # the other size is fetched for every team
+                self.g.no_logo = {}
+                self.g.lgs = {}
+                self.replan = True
             if d.get("tone") in (0, 1, 2):
                 c["tone"] = d["tone"]
                 self.set_bright()
@@ -658,7 +666,7 @@ class App:
                         self.plan = self.build_plan()
                         self.replan = False
                     was = kind
-                    scrolling = self.cfg["bot"] == "scores" and bool(self.segs)
+                    scrolling = False          # (the game screens no longer have a bottom line to wait for)
                     if (was == "sports" and self.plan[0][0] not in ("sports", "game") and not forced and cyc
                             and scrolling and not self.lap_done and time.ticks_diff(now, blk_t0) < 90000):
                         # weather and trivia wait until the scores at the bottom have all gone by:
@@ -679,7 +687,9 @@ class App:
                     t0 = now
                     el = 0
                 # is the bottom line showing under this screen?
-                low = self.cfg["bot"] != "off" and (kind == "sports" or self.cfg["bot_all"])
+                # with 48-dot logos the game screens use the whole panel and the bottom line runs under the
+                # weather, trivia and clock screens instead; with 40-dot logos it stays under the games too
+                low = self.cfg["bot"] != "off" and (kind != "sports" or scr.LOGO == 40)
                 if kind == "game":
                     low = False
                     if gen != self.gen:
@@ -1074,7 +1084,7 @@ class App:
         """Logos saved by an older version were drawn a different way (soft edges, then dark colours): clear them
         out once, so they are fetched again and redrawn the new way."""
         try:
-            os.stat("logos/v3")
+            os.stat("logos/v4")
             return
         except OSError:
             pass
@@ -1082,7 +1092,7 @@ class App:
             for n in os.listdir("logos"):
                 os.remove("logos/" + n)
             self._have = None
-            with open("logos/v3", "w") as f:
+            with open("logos/v4", "w") as f:
                 f.write("1")
         except OSError:
             pass
@@ -1146,7 +1156,7 @@ class App:
                 print("logo: getting", path)
                 for src in tries:
                     with open("logo.part", "wb") as f:
-                        st = await tk_net.get("a.espncdn.com", "/combiner/i?img=/i/teamlogos/%s&h=32&w=32" % src,
+                        st = await tk_net.get("a.espncdn.com", "/combiner/i?img=/i/teamlogos/%s&h=%d&w=%d" % (src, scr.LOGO, scr.LOGO),
                                               f.write, tk_data.TLS, timeout=20)
                     if st == -1:
                         net_fail = True             # never reached ESPN (busy memory or Wi-Fi), not "no such picture"

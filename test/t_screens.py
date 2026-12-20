@@ -34,6 +34,11 @@ pre=mk('CBB','MSU','','MICH','','pre','',  '18453b','00274c','8-2','9-1',now+3*8
 odd=mk('NFL','DET','','CHI','','pre','','0076b6','0b162a','11-3','4-10',(now//86400+4)*86400+18*3600); odd.odds='DET -3.5'; odd.ou='47.5'; odd.tv='FOX'
 S.sports(g, app, odd, True); snap('31_pregame_line_channel')
 old=mk('NFL','DET','34','CHI','17','post','Final','0076b6','0b162a',when=now-4*86400); S.sports(g, app, old, True); snap('32_last_week_final')
+# the 40-dot choice: logos a bit smaller, bottom line kept under the games
+S.LOGO = 40; app.cfg['logos']=True
+bb=mk('NBA','DET','102','BOS','99','in','4:12 - 3rd','c8102e','007a33'); S.sports(g, app, bb); S.bottom(g, app); snap('41_logo40_basketball')
+S.sports(g, app, odd); S.bottom(g, app); snap('42_logo40_pregame')
+S.LOGO = 48
 app.wx={'temp':28,'feels':19,'code':73,'days':[('MON',73,31,22),('TUE',3,35,25),('WED',61,41,33),('THU',0,38,20),('FRI',95,44,30)],'off':-18000}
 S.weather(g, app); snap('5_weather_snow')
 app.wx={'temp':101,'feels':108,'code':2,'days':[('SAT',2,103,78),('SUN',0,99,75),('MON',80,88,70),('TUE',95,84,66),('WED',3,80,61)],'off':-18000}

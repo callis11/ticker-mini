@@ -20,7 +20,7 @@ except ImportError:              # very old firmware: fall back to the board's P
     deflate = None
 import io
 
-MAX = 32                         # biggest logo kept (pixels a side)
+MAX = 48                # biggest logo it will take (48 x 48 dots)
 
 
 def png_to_lg(src, dst):
@@ -54,11 +54,11 @@ def png_to_lg(src, dst):
         elif kind == b"IEND":
             break
     bpp = {2: 3, 3: 1, 6: 4}[ctype]
-    # skip the 2-byte zlib header and unpack it raw with an 8 KB window: a 32 x 32 logo is at most 4 KB
+    # skip the 2-byte zlib header and unpack it raw with a 16 KB window: a 48 x 48 logo is at most 9.3 KB
     # unpacked, so nothing can reach further back, and the 32 KB window the header asks for may not fit
     z = b"".join(idat)
     gc.collect()
-    data = deflate.DeflateIO(io.BytesIO(z[2:]), deflate.RAW, 13).read()
+    data = deflate.DeflateIO(io.BytesIO(z[2:]), deflate.RAW, 14).read()
     stride = w * bpp
     out = bytearray(4 + w * h * 3)
     out[0] = w
