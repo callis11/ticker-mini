@@ -5,6 +5,12 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.12 (Dec 20, 2026): logos stopped after 6 on 2.11 — memory.** Unpacking a 96-dot PNG needs a 32 KB window
+  in one piece (MicroPython's deflate refuses a smaller window for these pictures, tested 13/14), which a board that
+  has run a while seldom has. Now `tk_logo.reserve()` sets 34 KB aside right after the start-up update check and
+  hands it over just before each unpack (`_release()`), then takes it back. Secure connections (weather warnings)
+  borrow it too (`tk_net.before`/`after`). The picture is also read twice (find the border, then shrink row by row
+  with two target rows added up at a time), so no full-size copy of it is ever held.
 - **v2.11 (Dec 20, 2026): logos drawn the way the big bar ticker draws them.** Andrew: the bar ticker's logos look
   "night and day" cleaner. `tk_logo.png_to_lg` now: downloads at twice the shown size (96 for 48, 80 for 40), trims
   the empty see-through border, shrinks with a coverage-weighted average (smooth edges blended onto black, details

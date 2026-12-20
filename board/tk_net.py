@@ -15,6 +15,7 @@ errors = []                 # the last few downloads that failed, for the phone 
 oom = 0                     # downloads in a row that failed for lack of memory (any answer puts it back to 0)
 last_ok = 0                 # when a download last got an answer (the board's clock), 0 = not yet
 before = None               # set by the program: frees picture and font memory just before a secure connection
+after = None                # set by the program: takes the logos' unpacking block back once that connection is closed
 
 
 def _tls():
@@ -92,6 +93,9 @@ async def _get(host, path, tls, on_chunk, port, piece):
                 await reader.wait_closed()
             except Exception:
                 pass
+        if after and tls:
+            reader = writer = None
+            after()
 
 
 async def get(host, path, on_chunk, tls=True, port=0, timeout=45, piece=1024):

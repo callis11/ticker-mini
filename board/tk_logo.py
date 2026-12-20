@@ -24,6 +24,27 @@ import io
 
 MAX = 96                # biggest download it will take (96 x 96 dots, shrunk to 48)
 
+# Unpacking a 96-dot picture needs a 32 KB window in one piece. A board that has run for a while seldom has a
+# free piece that big, so one is set aside at start-up (reserve) and handed over just before unpacking.
+_res = None
+
+
+def reserve():
+    """Set the unpacking block aside (again). Harmless if it is already held or memory is short."""
+    global _res
+    if _res is None:
+        gc.collect()
+        try:
+            _res = bytearray(34 * 1024)           # 32 KB window plus a little room for the unpacker itself
+        except MemoryError:
+            _res = None
+
+
+def _release():
+    global _res
+    _res = None
+    gc.collect()
+
 
 def _weights(n, s, tn):
     """For each of n source dots, the one or two target dots it falls in and how much (out of 256)."""
@@ -69,6 +90,13 @@ def colour(r, g, b, a):
 
 async def png_to_lg(src, dst, size=48):
     """Convert a downloaded PNG into a size x size .lg file. True when it worked."""
+    try:
+        return await _convert(src, dst, size)
+    finally:
+        reserve()                                 # take the unpacking block back, whatever happened
+
+
+async def _convert(src, dst, size):
     if deflate is None:
         return False
     with open(src, "rb") as f:
@@ -99,19 +127,121 @@ async def png_to_lg(src, dst, size=48):
             break
     raw = None
     bpp = {2: 3, 3: 1, 6: 4}[ctype]
-    z = b"".join(idat)
+    z = b"".join(idat)[2:]                     # the picture data without its 2-byte zlib header
     idat = None
     gc.collect()
-    # 1. unpack to red, green, blue, see-through per dot (row by row, so the whole unpacked file is never held)
-    px = bytearray(w * h * 4)
+    # 1. find the logo inside its see-through border (a first read of the picture, nothing kept)
+    try:
+        x0, y0, x1, y1 = await _box(z, w, h, ctype, bpp, pal, trns)
+    finally:
+        reserve()
+    if x1 < 0:
+        return False
+    bw = x1 - x0 + 1
+    bh = y1 - y0 + 1
+    s = max(bw, bh) / size
+    if s < 1:
+        s = 1.0                                   # never blown up, only shrunk (like the big ticker)
+    tw = max(1, min(size, int(bw / s + 0.5)))
+    th = max(1, min(size, int(bh / s + 0.5)))
+    xw = _weights(bw, s, tw)
+    yw = _weights(bh, s, th)
+    out = bytearray(4 + size * size * 3)
+    out[0] = size
+    out[1] = size
+    ox = (size - tw) // 2
+    oy = (size - th) // 2
+    # 2. read it again and shrink as the rows go by: each target dot is the coverage-weighted average of the
+    #    source dots it covers. Only two target rows are added up at a time, so very little memory is needed.
+    n = tw * 5                                    # per target dot: red, green, blue (pre-blended), see-through, weight
+    hrow = array("i", bytes(n * 4))
+    ra = array("i", bytes(n * 4))                 # target row "cur"
+    rb = array("i", bytes(n * 4))                 # target row "cur + 1"
+    cur = 0
+    y = 0
+    for line in _rows(z, w, h, ctype, bpp, pal, trns):
+        if y < y0 or y > y1:
+            y += 1
+            continue
+        j = y - y0
+        y += 1
+        while yw[j][0][0] > cur:                  # this source row is past target row "cur": that row is done
+            _finish(ra, tw, out, size, ox, oy + cur)
+            ra, rb = rb, ra
+            for k in range(n):
+                rb[k] = 0
+            cur += 1
+        for k in range(n):
+            hrow[k] = 0
+        o = x0 * 4
+        for i in range(bw):
+            a = line[o + 3]
+            r = line[o] * a >> 8
+            g = line[o + 1] * a >> 8
+            b = line[o + 2] * a >> 8
+            for t, wx in xw[i]:
+                q = t * 5
+                hrow[q] += r * wx
+                hrow[q + 1] += g * wx
+                hrow[q + 2] += b * wx
+                hrow[q + 3] += a * wx
+                hrow[q + 4] += wx
+            o += 4
+        for t, wy in yw[j]:
+            acc = ra if t == cur else rb
+            for k in range(n):
+                acc[k] += (hrow[k] * wy) >> 8
+        if j & 1:
+            await asyncio.sleep_ms(0)
+    _finish(ra, tw, out, size, ox, oy + cur)
+    if cur + 1 < th:
+        _finish(rb, tw, out, size, ox, oy + cur + 1)
+    z = None
+    reserve()
+    with open(dst, "wb") as f:
+        f.write(out)
+    return True
+
+
+async def _box(z, w, h, ctype, bpp, pal, trns):
+    """Where the logo sits inside its see-through border: x0, y0, x1, y1 (x1 is -1 for an empty picture)."""
+    x0, y0, x1, y1 = w, h, -1, -1
+    y = 0
+    for line in _rows(z, w, h, ctype, bpp, pal, trns):
+        o = 3
+        for x in range(w):
+            if line[o] > 8:
+                if x < x0:
+                    x0 = x
+                if x > x1:
+                    x1 = x
+                if y < y0:
+                    y0 = y
+                y1 = y
+            o += 4
+        y += 1
+        if y & 1:
+            await asyncio.sleep_ms(0)
+    gc.collect()
+    return x0, y0, x1, y1
+
+
+def _rows(z, w, h, ctype, bpp, pal, trns):
+    """The picture's rows one at a time, each as red, green, blue, see-through per dot."""
     stride = w * bpp
-    zs = deflate.DeflateIO(io.BytesIO(z[2:]), deflate.RAW, 15)
+    src = io.BytesIO(z)
+    _release()                                    # hand the set-aside block to the unpacker...
+    zs = deflate.DeflateIO(src, deflate.RAW, 15)  # ...whose 32 KB window lands in it
     prev = bytearray(stride)
+    line = bytearray(stride)
+    px = bytearray(w * 4)
     for y in range(h):
         f = zs.read(1)[0]
-        line = bytearray(zs.read(stride))
+        got = zs.readinto(line)
+        if got != stride:
+            raise ValueError("short picture")
         _unfilter(line, prev, f, bpp, stride)
-        o = y * w * 4
+        o = 0
         for x in range(w):
             if ctype == 3:
                 i = line[x]
@@ -126,94 +256,31 @@ async def png_to_lg(src, dst, size=48):
                 px[o + 2] = line[p + 2]
                 px[o + 3] = line[p + 3] if bpp == 4 else 255
             o += 4
-        prev = line
-        if y & 1:
-            await asyncio.sleep_ms(0)
-    zs = z = prev = line = None
-    gc.collect()
-    # 2. trim the empty border
-    x0, y0, x1, y1 = w, h, -1, -1
-    for y in range(h):
-        o = y * w * 4 + 3
-        for x in range(w):
-            if px[o] > 8:
-                if x < x0:
-                    x0 = x
-                if x > x1:
-                    x1 = x
-                if y < y0:
-                    y0 = y
-                y1 = y
-            o += 4
-    if x1 < 0:
-        return False
-    bw = x1 - x0 + 1
-    bh = y1 - y0 + 1
-    s = max(bw, bh) / size
-    if s < 1:
-        s = 1.0                                   # never blown up, only shrunk (like the big ticker)
-    tw = max(1, min(size, int(bw / s + 0.5)))
-    th = max(1, min(size, int(bh / s + 0.5)))
-    xw = _weights(bw, s, tw)
-    yw = _weights(bh, s, th)
-    await asyncio.sleep_ms(0)
-    # 3. shrink: each target dot is the coverage-weighted average of the source dots it covers
-    acc = array("i", bytes(th * tw * 5 * 4))      # per target dot: red, green, blue (pre-blended), see-through, weight
-    hrow = array("i", bytes(tw * 5 * 4))
-    for j in range(bh):
-        for k in range(tw * 5):
-            hrow[k] = 0
-        o = ((y0 + j) * w + x0) * 4
-        for i in range(bw):
-            a = px[o + 3]
-            r = px[o] * a >> 8
-            g = px[o + 1] * a >> 8
-            b = px[o + 2] * a >> 8
-            for t, wx in xw[i]:
-                q = t * 5
-                hrow[q] += r * wx
-                hrow[q + 1] += g * wx
-                hrow[q + 2] += b * wx
-                hrow[q + 3] += a * wx
-                hrow[q + 4] += wx
-            o += 4
-        for t, wy in yw[j]:
-            q = t * tw * 5
-            for k in range(tw * 5):
-                acc[q + k] += (hrow[k] * wy) >> 8
-        if j & 1:
-            await asyncio.sleep_ms(0)
-    px = hrow = None
-    gc.collect()
-    # 4. finish each dot and centre the logo in its size x size box
-    out = bytearray(4 + size * size * 3)
-    out[0] = size
-    out[1] = size
-    ox = (size - tw) // 2
-    oy = (size - th) // 2
-    for ty in range(th):
-        for tx in range(tw):
-            q = (ty * tw + tx) * 5
-            wt = acc[q + 4]
-            if wt <= 0:
-                continue
-            a = acc[q + 3] // wt
-            if a < 24:
-                continue
-            # straight colour = pre-blended average / coverage
-            r = min(255, acc[q] * 256 // (a * wt))
-            g = min(255, acc[q + 1] * 256 // (a * wt))
-            b = min(255, acc[q + 2] * 256 // (a * wt))
-            r, g, b = colour(r, g, b, a)
-            d = 4 + ((oy + ty) * size + ox + tx) * 3
-            out[d] = r
-            out[d + 1] = g
-            out[d + 2] = b
-        if ty & 3 == 3:
-            await asyncio.sleep_ms(0)
-    with open(dst, "wb") as f:
-        f.write(out)
-    return True
+        yield px
+        prev, line = line, prev
+    zs.close()
+
+
+def _finish(acc, tw, out, size, ox, ty):
+    """Turn one added-up target row into finished dots in the .lg picture."""
+    if ty >= size:
+        return
+    for tx in range(tw):
+        q = tx * 5
+        wt = acc[q + 4]
+        if wt <= 0:
+            continue
+        a = acc[q + 3] // wt
+        if a < 24:
+            continue
+        r = min(255, acc[q] * 256 // (a * wt))     # straight colour = pre-blended average / coverage
+        g = min(255, acc[q + 1] * 256 // (a * wt))
+        b = min(255, acc[q + 2] * 256 // (a * wt))
+        r, g, b = colour(r, g, b, a)
+        d = 4 + (ty * size + ox + tx) * 3
+        out[d] = r
+        out[d + 1] = g
+        out[d + 2] = b
 
 
 def _unfilter(line, prev, f, bpp, n):

@@ -12,9 +12,10 @@ import tk_data
 import tk_gfx
 import tk_screens as scr
 import tk_web
+import tk_logo
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "2.11"
+VERSION = "2.12"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -120,6 +121,7 @@ class App:
         self.port = 80
         self.web = tk_web.Web(self)
         tk_net.before = self.free_pictures
+        tk_net.after = tk_logo.reserve
         gc.collect()
         gc.threshold(gc.mem_free() // 4 + gc.mem_alloc())     # tidy memory early and often
         for d in ("logos", "teams"):
@@ -130,8 +132,9 @@ class App:
 
     def free_pictures(self):
         """Logos are read back from the board's storage when next drawn; their memory is lent to a secure
-        connection, which needs a big piece of memory in one go."""
+        connection, which needs a big piece of memory in one go. So is the block set aside for unpacking logos."""
         self.g.lgs = {}
+        tk_logo._release()
 
     # ------------------------------------------------------------ settings
     def set_bright(self):
@@ -789,6 +792,7 @@ class App:
         tk_net.set_clock()
         self.msg = None
         await self.update_at_start()          # before anything else uses memory
+        tk_logo.reserve()                     # then set aside the block that unpacking logos needs
         self.new_logo_style()
         await asyncio.start_server(self.web.handle, "0.0.0.0", self.port)
         self.show_link_at_start(ip)
@@ -1174,7 +1178,6 @@ class App:
                         with open("logo.part", "rb") as f:
                             ok = f.read(8) == b"\x89PNG\r\n\x1a\n"
                     if ok:
-                        import tk_logo
                         try:
                             done = await tk_logo.png_to_lg("logo.part", path, scr.LOGO)   # redraw it for the panel once, keep that
                         except MemoryError:
