@@ -17,7 +17,10 @@ for name, col, ring, mode in (("nfl_sf_32", (200, 30, 40, 255), (255, 255, 255, 
         if a < 110 or max(r, g, b) < 56: px += [0, 0, 0]
         else:
             l = (r * 3 + g * 6 + b) // 10
-            px += [max(0, min(255, l + (c - l) * 27 // 20)) for c in (r, g, b)]
+            q = [max(0, min(255, l + (c - l) * 27 // 20)) for c in (r, g, b)]
+            m = max(q)
+            if 0 < m < 230: q = [c * 230 // m for c in q]
+            px += q
     want[name] = px
     faded = sum(1 for p in im.convert("RGBA").getdata() if 0 < p[3] < 255)
     print(name, mode, "pixels with faded edges:", faded)

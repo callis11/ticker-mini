@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "2.6"
+VERSION = "2.7"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -400,7 +400,7 @@ class App:
     def has_logos(self, gm):
         if not self.cfg["logos"]:
             return True
-        return exists(scr.logo_path(gm.lg, gm.a)) and exists(scr.logo_path(gm.lg, gm.h))
+        return self.have_logo(scr.logo_path(gm.lg, gm.a)) and self.have_logo(scr.logo_path(gm.lg, gm.h))
 
     def logos_missing(self):
         """How many teams in today's and tomorrow's games are still without a logo."""
@@ -411,7 +411,7 @@ class App:
                 p = scr.logo_path(gm.lg, s)
                 if p not in seen:
                     seen.add(p)
-                    if not exists(p):
+                    if not self.have_logo(p):
                         n += 1
         return n
 
@@ -1052,24 +1052,37 @@ class App:
             self.msg = None
         gc.collect()
 
+    def logos_have(self):
+        """The logos saved on the board, as a list in memory: looking each one up on the board's storage takes
+        a few thousandths of a second, and doing that for every game, every pass, made the bottom line stutter."""
+        h = getattr(self, "_have", None)
+        if h is None:
+            try:
+                h = set("logos/" + n for n in os.listdir("logos") if n.endswith(".lg"))
+            except OSError:
+                h = set()
+            self._have = h
+        return h
+
+    def have_logo(self, path):
+        return path in self.logos_have()
+
     def logo_count(self):
-        try:
-            return sum(1 for n in os.listdir("logos") if n.endswith(".lg"))
-        except OSError:
-            return 0
+        return len(self.logos_have())
 
     def new_logo_style(self):
-        """Logos saved by an older version were drawn with soft edges and paler colours: clear them out once,
-        so they are fetched again and redrawn the new way."""
+        """Logos saved by an older version were drawn a different way (soft edges, then dark colours): clear them
+        out once, so they are fetched again and redrawn the new way."""
         try:
-            os.stat("logos/v2")
+            os.stat("logos/v3")
             return
         except OSError:
             pass
         try:
             for n in os.listdir("logos"):
                 os.remove("logos/" + n)
-            with open("logos/v2", "w") as f:
+            self._have = None
+            with open("logos/v3", "w") as f:
                 f.write("1")
         except OSError:
             pass
@@ -1121,15 +1134,14 @@ class App:
             for s in (gm.a, gm.h):
                 path = scr.logo_path(gm.lg, s)
                 mark = path + ("+" if s.logo else "")       # tried again once ESPN's page names the picture itself
-                if mark in self.logo_tried or exists(path):
+                if mark in self.logo_tried or self.have_logo(path):
                     continue
                 self.logo_tried.add(mark)
                 d, key = scr.logo_key(gm.lg, s)
-                tries = ["%s/500-dark/%s.png" % (d, key)]
+                tries = ["%s/500/scoreboard/%s.png" % (d, key), "%s/500-dark/%s.png" % (d, key)]
                 if s.logo:
                     tries.append(s.logo)
                 tries.append("%s/500/%s.png" % (d, key))
-                tries.append("%s/500/scoreboard/%s.png" % (d, key))
                 net_fail = False
                 print("logo: getting", path)
                 for src in tries:
@@ -1158,6 +1170,7 @@ class App:
                             done = False
                         if done:
                             self.g.no_logo.pop(path, None)
+                            self.logos_have().add(path)
                             os.remove("logo.part")
                             return True
                 try:

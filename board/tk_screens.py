@@ -516,30 +516,51 @@ def teams(g, app):
         st = app.tstats.get(t[0] + t[1])
         if not st:
             continue
-        nm = (t[3] if len(t[3]) <= 8 else t[2]).upper()    # "Michigan St" is too long: MSU
+        last = t[3].split()[-1] if t[3] else ""
+        nm = (t[3] if len(t[3]) <= 8 else last if 4 <= len(last) <= 8 else t[2]).upper()
+        # "Red Wings" -> WINGS, "Michigan St" -> MSU (its short name)
         if names.count(t[3]) > 1:                    # Michigan St twice: football and basketball
             nm += " " + {"CFB": "FB", "CBB": "BB"}.get(t[0], t[0])
         rows.append((nm[:11], st, tk_data.team_rgb(t[4], t[5])))
     if not rows:
         return
-    xr = 5 + max(g.fwidth(r[0], "h8") for r in rows) + 5        # records line up after the longest name
-    xs = xr + max(g.fwidth(r[1][0], "h8") for r in rows) + 5    # and standings after the longest record
+    # name on the left; the standing right-aligned to the edge, the record just before it. Both always show in
+    # full; the records line up when there is room, otherwise each sits next to its own standing.
+    stand = [short_stand(r[1][1]) for r in rows]
+    ws = max(g.fwidth(t, "h8") for t in stand)
+    wr = max(g.fwidth(r[1][0], "h8") for r in rows)
+    wn = max(g.fwidth(r[0], "h8") for r in rows)
+    lined = 5 + wn + 5 + wr + 5 + ws <= W
     y = 12
-    for nm, st, col in rows[:6]:
+    for (nm, st, col), sd in zip(rows[:6], stand):
         g.rect(0, y - 1, 2, 8, col)
-        g.ftext(nm, 5, y, col, "h8")
-        g.ftext(st[0], xr, y, WHITE, "h8")
-        g.ftext(g.ffit(short_stand(st[1]), W - xs, "h8"), xs, y, GREY, "h8")
+        xs = W - 1 - (ws if lined else g.fwidth(sd, "h8"))
+        xr = xs - 5 - (wr if lined else g.fwidth(st[0], "h8"))
+        g.ftext(g.ffit(nm, xr - 9, "h8"), 5, y, col, "h8")
+        g.ftext(st[0], xr + (wr if lined else g.fwidth(st[0], "h8")) - g.fwidth(st[0], "h8"), y, WHITE, "h8")
+        g.ftext(sd, W - 1 - g.fwidth(sd, "h8"), y, GREY, "h8")
         y += 9
 
 
+STAND = (("NATIONAL FOOTBALL CONFERENCE", "NFC"), ("AMERICAN FOOTBALL CONFERENCE", "AFC"),
+         ("NATIONAL LEAGUE", "NL"), ("AMERICAN LEAGUE", "AL"),
+         (" DIVISION", ""), (" CONFERENCE", ""), (" LEAGUE", ""), ("BIG TEN", "BIG 10"), ("BIG TWELVE", "BIG 12"),
+         ("ATLANTIC COAST", "ACC"), ("SOUTHEASTERN", "SEC"), ("METROPOLITAN", "METRO"), ("PACIFIC", "PAC"),
+         ("CENTRAL", "CEN"), ("EASTERN", "EAST"), ("WESTERN", "WEST"), ("ATLANTIC", "ATL"),
+         ("SOUTHWEST", "SW"), ("SOUTHEAST", "SE"), ("NORTHWEST", "NW"), ("NORTHEAST", "NE"))
+
+
 def short_stand(s):
-    """'1st in NFC North' -> '1ST NFC N', '1st in Central Division' -> '1ST CENTRAL'."""
-    s = s.upper().replace(" IN ", " ").replace(" DIVISION", "").replace(" CONFERENCE", "").replace("BIG TEN", "BIG 10")
-    for a, b in (("NORTH", "N"), ("SOUTH", "S"), ("EAST", "E"), ("WEST", "W"), ("CENTRAL", "CEN")):
-        if s.endswith(" " + a) and len(s) > 10:
-            s = s[:-len(a)] + b
-    return s
+    """ESPN's standing, short enough for the My Teams screen:
+    '5th in National Football Conference' -> '5TH NFC', '1st in Central Division' -> '1ST CEN',
+    '16th in Eastern Conference' -> '16TH EAST', '1st in NFC North' -> '1ST NFC N', '15th in Big Ten' -> '15TH BIG 10'."""
+    s = " " + s.upper().replace(" IN ", " ") + " "
+    for a, b in STAND:
+        s = s.replace(a, b)
+    for a, b in ((" NORTH ", " N "), (" SOUTH ", " S "), (" EAST ", " E "), (" WEST ", " W ")):
+        if s.count(" ") > 3:                       # 'NFC NORTH' -> 'NFC N', but a lone 'EAST' stays
+            s = s.replace(a, b)
+    return " ".join(s.split())
 
 
 def fit_small(g, txt, room):

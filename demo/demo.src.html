@@ -122,7 +122,7 @@ var WX={0:'CLEAR',1:'MOSTLY CLEAR',2:'PARTLY CLOUDY',3:'CLOUDY',45:'FOG',48:'FOG
 function wxKind(c){if(c===0||c===1)return'sun';if(c===2)return'part';if(c===3||c===45||c===48)return'cloud';if([71,73,75,77,85,86,56,57,66,67].indexOf(c)>=0)return'snow';if(c>=95)return'storm';return'rain'}
 function rgb(h){var v=parseInt(h,16);return isNaN(v)?[200,200,200]:[(v>>16)&255,(v>>8)&255,v&255]}
 function teamRgb(color,alt){var hs=[color,alt];for(var i=0;i<2;i++){if(!hs[i])continue;var c=rgb(hs[i]),m=Math.max(c[0],c[1],c[2]);
-  if(m>=110)return c;if(m>=40){var k=200/m;return[Math.floor(c[0]*k),Math.floor(c[1]*k),Math.floor(c[2]*k)]}}return[200,200,200]}
+  if(m>=230)return c;if(m>=40&&m-Math.min(c[0],c[1],c[2])>=30){var k=230/m;return[Math.floor(c[0]*k),Math.floor(c[1]*k),Math.floor(c[2]*k)]}if(m>=110)return c}return[200,200,200]}
 function dow(d){return (d.getDay()+6)%7}
 function clockText(d){var h=d.getHours()%12||12,m=d.getMinutes();return h+':'+(m<10?'0':'')+m+' '+(d.getHours()<12?'AM':'PM')}
 function whenText(when,now){if(!when)return'';var t=new Date(when),n=new Date(now),txt=clockText(t);

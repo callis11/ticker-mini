@@ -396,11 +396,13 @@ def team_rgb(color, alt):
             continue
         c = rgb(h)
         m = max(c)
+        if m >= 230:
+            return c
+        if m >= 40 and (m - min(c)) >= 30:       # a real colour (not grey): lift it to full strength, same hue,
+            k = 230 / m                           # so it still reads once the panel is dimmed for the room
+            return int(c[0] * k), int(c[1] * k), int(c[2] * k)
         if m >= 110:
             return c
-        if m >= 40:
-            k = 200 / m
-            return int(c[0] * k), int(c[1] * k), int(c[2] * k)
     return (200, 200, 200)
 
 

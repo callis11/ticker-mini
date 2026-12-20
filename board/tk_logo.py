@@ -5,7 +5,8 @@
 # pale, so each logo is turned, once, into a tiny file made for the panel:
 #   - a dot is either part of the logo or not (a clean edge, no dim halo of half-lit dots),
 #   - near-black dots are left dark (black outlines cannot show on a black screen; dim grey ones look like dirt),
-#   - colours are pushed a third further from grey, so reds stay red.
+#   - colours are pushed a third further from grey, so reds stay red, and dark ones are lifted to full
+#     strength (navy and forest green nearly vanish once the panel is dimmed).
 # The file is then drawn straight into the screen picture.
 #
 # .lg file: width, height, then width*height*3 bytes of red, green, blue. Black means "leave the background".
@@ -87,6 +88,12 @@ def png_to_lg(src, dst):
                 r = 0 if r < 0 else 255 if r > 255 else r
                 g = 0 if g < 0 else 255 if g > 255 else g
                 b = 0 if b < 0 else 255 if b > 255 else b
+                m = r if r > g else g
+                m = m if m > b else b
+                if 0 < m < 230:              # lift dark colours (navy, forest green) to full strength, same hue:
+                    r = r * 230 // m         # dimmed for the room they almost vanish on LEDs while the white
+                    g = g * 230 // m         # letters beside them stay bright
+                    b = b * 230 // m
             out[o] = r
             out[o + 1] = g
             out[o + 2] = b

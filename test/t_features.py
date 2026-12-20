@@ -39,9 +39,11 @@ assert cd(100).startswith("IN ") and cd(30) in ("TOMORROW", "IN 2 DAYS")
 # standings screen
 app.cfg["teams"] = [["CFB", "127", "MSU", "Michigan St", "18453b", "ffffff"], ["CBB", "127", "MSU", "Michigan St", "18453b", "ffffff"],
                     ["NFL", "8", "DET", "Lions", "0076b6", "bbbbbb"], ["MLB", "6", "DET", "Tigers", "0c2340", "fa4616"],
-                    ["NBA", "8", "DET", "Pistons", "c8102e", "1d42ba"]]
-app.tstats = {"CFB127": ("4-8", "8th in Big Ten"), "CBB127": ("9-1", "2nd in Big Ten"), "NFL8": ("11-3", "1st in NFC North"),
-              "MLB6": ("86-76", "2nd in AL Central"), "NBA8": ("18-7", "1st in Central Division")}
+                    ["NBA", "8", "DET", "Pistons", "c8102e", "1d42ba"], ["NHL", "5", "DET", "Red Wings", "ce1126", "ffffff"]]
+app.tstats = {"CFB127": ("4-8", "15th in Big Ten"), "CBB127": ("10-1", "1st in Big Ten"),
+              "NFL8": ("10-4", "5th in National Football Conference"),
+              "MLB6": ("86-76", "2nd in AL Central"), "NBA8": ("21-5", "1st in Central Division"),
+              "NHL5": ("14-17-3", "16th in Eastern Conference")}      # what ESPN sent Andrew's board, Dec 2026
 S.teams(g, app); snap('36_my_teams')
 
 # team page facts reach tstats (record and standing are read from ESPN's team page)

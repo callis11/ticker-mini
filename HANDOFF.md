@@ -5,6 +5,18 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.7 (Dec 20, 2026): smooth bottom line, stronger colours, standings in full.** Andrew's video: the bottom line
+  crept and paused for a second or two at a time. Cause: v2.3's logo checks (`has_logos`, `logos_missing`,
+  `fetch_one_logo`) asked the board's file system about every logo of every game, many times a pass (os.stat on
+  flash, a few ms each, hundreds per pass). Now one in-memory set (`App.logos_have()`, from os.listdir once,
+  added to on each save; `have_logo`, `logo_count`). Logos looked dark in person (Celtics green, Pistons navy
+  near black once dimmed): `tk_logo` now lifts any colour whose strongest channel is under 230 to 230, same hue;
+  `team_rgb` does the same for team-coloured text (greys left alone). Old logos cleared once (marker logos/v3)
+  and fetched again. ESPN's `500/scoreboard/` logos tried first (Andrew asked; for the teams compared they are
+  the same picture as 500-dark; colleges have none, falls back). My Teams: real standings were cut off
+  ("5th in National Football Conference"); `short_stand` now maps to 5TH NFC / 1ST CEN / 16TH EAST / 15TH BIG 10;
+  standing right-aligned, record just before it (lined up when everything fits), "Red Wings" -> WINGS.
+  Andrew also asked what font the BIG bar ticker's bottom line is: Barlow Condensed / Oswald (its build-plan).
 - **Demo artifact (Dec 19, 4:27 PM)** e6fbf2d1-6c91-4871-8a9b-b9fca6c132b0 updated to the v2.6 demo/index.html
   (version 1797715624-8790, title "ScoreBoxTicker demo"). It had still been the v1.17 copy. Screens match the
   board in all 15 desk scenes; the demo's rotation does not do waiting for the scroll / logos or last week.
