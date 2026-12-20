@@ -88,7 +88,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <h2 style="margin-top:6px">What to show</h2>
 <div class="grid" id="modes"></div><p class="note" id="mhelp"></p>
 <h2>Brightness</h2><input type="range" id="br" min="5" max="100" step="5">
-<h2>Logo size</h2><p class="note">48: biggest logos, games fill the screen. 40: a bit smaller, and other scores keep scrolling under the games.</p><select id="logo"><option value="48">Big (48)</option><option value="40">Medium (40)</option></select>
+<h2>Logo size</h2><p class="note">48: biggest logos, games fill the screen. 40: a bit smaller, and other scores keep scrolling under the games. No logos: team names in their colours.</p><select id="logo"><option value="48">Big (48)</option><option value="40">Medium (40)</option><option value="0">No logos (team names)</option></select>
 <h2>Colour</h2><p class="note">LED panels lean blue. Natural suits most rooms; pick the one that looks best to you.</p><select id="tone"><option value="0">Cool (the panel's own colours)</option><option value="1">Natural</option><option value="2">Warm</option></select>
 </section>
 <section id="p_teams" hidden>
@@ -238,10 +238,10 @@ var S={
   var light=col[0]*3+col[1]*6+col[2]>1400;g.fctext(g.ffit(s.abbr.slice(0,4),2*r-6,'h10'),cy-4,light?[0,0,0]:WHITE,'h10',cx-r,cx+r+1)},
  side:function(app,game,s,x0){if(!(app.cfg.logos&&g.logo(game.lg,s,x0,10)))this.badge(s,x0+24,34,teamRgb(s.color,s.alt))},
  fit:function(t,room){while(t&&g.width(t)>room)t=t.slice(0,-1);return t},
- sports:function(app,game,full){g.clear();g.ftext(game.lg,2,0,GOLD);var MX0=46,MX1=W-46,room=MX1-MX0,a=game.a,h=game.h,y;
+ sports:function(app,game,full){g.clear();g.ftext(game.lg,2,0,GOLD);var MX0=48,MX1=W-48,room=MX1-MX0,a=game.a,h=game.h,y;
   if(game.state==='pre'&&game.when){var day=dayWord(game.when,app.now);g.frtext((day?day+' ':'')+clockText(new Date(game.when)),W-2,0,GOLD)}
   else g.frtext(clockText(new Date(app.now)),W-2,0,GREY);
-  this.side(app,game,a,-2);this.side(app,game,h,W-48+2);
+  this.side(app,game,a,0);this.side(app,game,h,W-48);
   if(game.state==='pre'){var rows=[['AT',GREY]];
    if(game.odds){var parts=game.odds.toUpperCase().split(' ');if(parts.length===2&&g.fwidth(game.odds,'h8')>room)rows.push([parts[0],WHITE],[parts[1],WHITE]);else rows.push([game.odds.toUpperCase(),WHITE])}
    if(game.ou)rows.push(['O/U',GREY],[game.ou,WHITE]);if(game.tv)rows.push([game.tv.toUpperCase(),ICE]);if(!game.when)rows.push([game.detail.toUpperCase(),GOLD]);
@@ -251,7 +251,7 @@ var S={
   g.fctext(sa,11,la?GREY:WHITE,k,MX0,MX1);g.fctext(sh,28,lh?GREY:WHITE,k,MX0,MX1);
   if(game.state==='in'&&game.poss)[[a,25],[h,42]].forEach(function(p){if(game.poss===p[0].id)g.rect(W/2-4,p[1],9,1,GOLD)});
   if(game.state==='in'){var d=game.detail.toUpperCase().replace(' - ',' '),sp=d.indexOf(' '),clock=sp<0?d:d.slice(0,sp),per=sp<0?'':d.slice(sp+1),pc=GREEN;
-   if(game.down&&(Math.floor(app.ms/2500))&1){per=game.down.toUpperCase();pc=game.rz?RED:GOLD}
+   if(game.down&&(Math.floor(app.ms/2500))&1){per=game.down.toUpperCase();if(g.fwidth(per,'h8')>room+4)per=per.replace(' & ','&');pc=game.rz?RED:GOLD}
    g.fctext(g.ffit(clock,room,'h8'),46,GREEN,'h8',MX0,MX1);g.fctext(g.ffit(per,room+4,'h8'),55,pc,'h8',MX0-2,MX1+2);if((Math.floor(app.ms/600))&1)g.rect(MX0+1,47,3,3,RED)}
   else{g.fctext('FINAL',46,GREY,'h8',MX0,MX1);if(game.when&&app.now-game.when>20*HOUR)g.fctext(DAYS[dow(new Date(game.when))],55,GREY,'h8',MX0,MX1);
    else if(game.detail&&['FINAL',''].indexOf(game.detail.toUpperCase())<0)g.fctext(g.ffit(game.detail.toUpperCase().replace('FINAL/',''),room+4,'h8'),55,GREY,'h8',MX0-2,MX1+2)}},
@@ -491,7 +491,7 @@ function draw(){
  todo.forEach(function(x){var b=el('button','todo');b.appendChild(el('span',x[0]?'done':'',x[0]?'✓':'○'));b.appendChild(el('b','',x[1]));b.appendChild(el('span','note','›'));b.onclick=function(){go(x[2],x[3])};td.appendChild(b)});
  $('setup').hidden=todo.every(function(x){return x[0]});
  var m=$('modes');m.innerHTML='';M.forEach(function(x){var b=el('button','big'+(S.mode==x[0]?' on':''));b.appendChild(el('span','',x[1]));b.appendChild(document.createTextNode(x[2]));b.onclick=function(){send({mode:x[0]})};m.appendChild(b);if(S.mode==x[0])$('mhelp').textContent=x[3]});
- $('br').value=S.bright;$('tone').value=S.tone==null?1:S.tone;$('logo').value=S.logo||48;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('setup_lock').checked=!!S.setup_lock;$('upsets').checked=S.upsets!==false;$('wxwarn').checked=S.wxwarn!==false;$('night').checked=S.night=='dim';$('auto_update').checked=S.auto_update!==false;$('upd').textContent=S.update||'';$('status').textContent=S.status||'';
+ $('br').value=S.bright;$('tone').value=S.tone==null?1:S.tone;$('logo').value=S.logo==null?48:S.logo;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('setup_lock').checked=!!S.setup_lock;$('upsets').checked=S.upsets!==false;$('wxwarn').checked=S.wxwarn!==false;$('night').checked=S.night=='dim';$('auto_update').checked=S.auto_update!==false;$('upd').textContent=S.update||'';$('status').textContent=S.status||'';
  if(document.activeElement!=$('note')&&document.activeElement!=$('ndays'))$('note').value=S.note||'';$('nnow').textContent=S.note?(S.note_until?'Showing until '+new Date(S.note_until*1000).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'}):'Showing until you clear it'):'';$('hold').checked=S.hold;if(document.activeElement!=$('delay'))$('delay').value=S.delay||0;$('delayV').textContent=S.delay?S.delay+' seconds':'Off';
  var bb=$('bots');bb.innerHTML='';[['scores','Other games'],['weather','Weather'],['clock','Date and time'],['off','Nothing']].forEach(function(x){var b=el('button','chip'+(S.bot==x[0]?' on':''),x[1]);b.onclick=function(){send({bot:x[0]})};bb.appendChild(b)});
  var t=$('teams');t.innerHTML='';S.teams.forEach(function(x,i){var r=el('div','row');var d=el('span','dot');d.style.background=dc(x[4],x[5]);r.appendChild(d);var n=el('b','',x[3]);n.appendChild(el('small','',LG[x[0]]||x[0]));r.appendChild(n);var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+x[3]);b.onclick=function(){var a=S.teams.slice();a.splice(i,1);send({teams:a}).then(function(){msg('Removed '+x[3]+'.')})};r.appendChild(b);t.appendChild(r)});

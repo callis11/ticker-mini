@@ -52,7 +52,7 @@ def fit(g, txt, room):
     return txt
 
 
-LOGO = 48                  # team logo size, 48 or 40 dots (setting "logo"; main.py sets this)
+LOGO = 48                  # team logo size, 48 or 40 dots, or 0 for none (setting "logo"; main.py sets this)
                            #   48: the game screens use the whole panel, no bottom line under them
                            #   40: a bit smaller, and the bottom line of other scores stays under the games
 
@@ -90,9 +90,11 @@ def sports(g, app, game, full=True):
         g.frtext(tk_data.clock_text(local(app)), W - 2, 0, GREY)
     if LOGO == 40:
         return _sports40(g, app, game, now)
-    MX0, MX1 = 46, W - 46      # the column between the two logos
-    _side(g, app, game, a, -2)
-    _side(g, app, game, h, W - LOGO + 2)
+    if LOGO == 0:
+        return _sports_text(g, app, game, now)
+    MX0, MX1 = 48, W - 48      # the column between the two logos (each logo fully on the panel)
+    _side(g, app, game, a, 0)
+    _side(g, app, game, h, W - LOGO)
     room = MX1 - MX0
     if game.state == "pre":
         rows = [("AT", GREY)]
@@ -136,6 +138,8 @@ def sports(g, app, game, full=True):
         clock, _, per = d.partition(" ")
         if game.down and (time.ticks_ms() // 2500) & 1:     # football: down and distance take turns with the period
             per = game.down.upper()
+            if g.fwidth(per, "h8") > room + 4:
+                per = per.replace(" & ", "&")              # "2ND&10" when "2ND & 10" is too wide
             pc = RED if game.rz else GOLD
         else:
             pc = GREEN
@@ -202,6 +206,54 @@ def _sports40(g, app, game, now):
         g.fctext("FINAL", 34, GREY, "h8", MX0, MX1)
         if game.when and now - game.when > 20 * 3600:
             g.fctext(tk_data.DAYS[time.gmtime(game.when + app.off)[6]], 43, GREY, "h8", MX0, MX1)
+
+
+def _sports_text(g, app, game, now):
+    """No logos: each team's name big in its own colour, its score under it, the bottom line kept."""
+    a = game.a
+    h = game.h
+    half = W // 2
+    la = lh = False
+    if game.state == "post":
+        try:
+            la = int(a.score) < int(h.score)
+            lh = int(h.score) < int(a.score)
+        except ValueError:
+            pass
+    for s, x0, lose in ((a, 0, la), (h, half, lh)):
+        col = tk_data.team_rgb(s.color, s.alt)
+        nm = (("#%d " % s.rank) if s.rank <= 25 else "") + s.abbr
+        g.fctext(g.ffit(nm, half - 4, "h14"), 11, col, "h14", x0, x0 + half)
+        if game.state == "pre":
+            if s.rec:
+                g.fctext(s.rec, 28, GREY, "h8", x0, x0 + half)
+        else:
+            g.fctext(s.score, 26, GREY if lose else WHITE, "d24" if len(s.score) <= 2 else "d18", x0, x0 + half)
+        if game.state == "in" and game.poss == s.id:
+            g.rect(x0 + half // 2 - 6, 44, 13, 1, GOLD)
+    if game.state == "pre":
+        g.fctext("AT", 28, GREY, "h8")
+        line = "  ".join(t for t in (game.odds.upper(), ("O/U " + game.ou) if game.ou else "") if t)
+        if line:
+            g.fctext(g.ffit(line, W - 4, "h8"), 37, WHITE, "h8")
+        if game.tv:
+            g.fctext(g.ffit(game.tv.upper(), W - 4, "h8"), 45, ICE, "h8")
+        return
+    g.rect(half - 2, 33, 4, 2, GREY)
+    if game.state == "in":
+        txt = game.detail.upper().replace(" - ", " ")
+        if game.down:
+            txt += "  " + game.down.upper()
+        txt = g.ffit(txt, W - 10, "h8")
+        x = half - (g.fwidth(txt, "h8") + 5) // 2
+        g.ftext(txt, x + 5, 46, RED if game.rz else GREEN, "h8")
+        if (time.ticks_ms() // 600) & 1:
+            g.rect(x, 47, 3, 3, RED)
+    else:
+        txt = "FINAL"
+        if game.when and now - game.when > 20 * 3600:
+            txt += " " + tk_data.DAYS[time.gmtime(game.when + app.off)[6]]
+        g.fctext(txt, 46, GREY, "h8")
 
 
 def game(g, app, gm, elapsed):

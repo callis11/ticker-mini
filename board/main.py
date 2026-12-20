@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "2.8"
+VERSION = "2.10"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -135,7 +135,7 @@ class App:
 
     # ------------------------------------------------------------ settings
     def set_bright(self):
-        scr.LOGO = 40 if self.cfg.get("logo") == 40 else 48
+        scr.LOGO = self.cfg.get("logo") if self.cfg.get("logo") in (0, 40) else 48
         self.g.level = max(12, min(256, int(self.cfg["bright"] * 2.56)))
         self.g.tone = self.cfg.get("tone", 1)
 
@@ -169,8 +169,9 @@ class App:
             if "bright" in d:
                 c["bright"] = max(5, min(100, int(d["bright"])))
                 self.set_bright()
-            if d.get("logo") in (40, 48) and d["logo"] != c.get("logo", 48):
+            if d.get("logo") in (0, 40, 48) and d["logo"] != c.get("logo", 48):
                 c["logo"] = d["logo"]
+                c["logos"] = d["logo"] != 0           # "no logos" also stops fetching them
                 self.set_bright()
                 self.logo_tried = set()               # the other size is fetched for every team
                 self.g.no_logo = {}
@@ -388,7 +389,9 @@ class App:
                     for gm in self.past.get(lg) or ():
                         if gm.id not in ids and not any(x.id == gm.id for x in late):
                             late.append(gm)
-        rest = [gm for gm in rest + late if self.has_logos(gm)]     # no square boxes: wait for both logos
+        # live games always get their turn (a badge stands in for a logo still downloading, and live games'
+        # logos are fetched first); games still to come or already over wait until both logos are saved
+        rest = [gm for gm in rest + late if gm.state == "in" or self.has_logos(gm)]
         return mine, rest[:20]
 
     def logo_order(self):
@@ -411,7 +414,7 @@ class App:
         return self.have_logo(scr.logo_path(gm.lg, gm.a)) and self.have_logo(scr.logo_path(gm.lg, gm.h))
 
     def logos_missing(self):
-        """How many teams in today's and tomorrow's games are still without a logo."""
+        """How many teams in today's and tomorrow's games are still without a logo (kept for the data loop)."""
         n = 0
         seen = set()
         for gm in self.logo_order():
@@ -689,7 +692,7 @@ class App:
                 # is the bottom line showing under this screen?
                 # with 48-dot logos the game screens use the whole panel and the bottom line runs under the
                 # weather, trivia and clock screens instead; with 40-dot logos it stays under the games too
-                low = self.cfg["bot"] != "off" and (kind != "sports" or scr.LOGO == 40)
+                low = self.cfg["bot"] != "off" and (kind != "sports" or scr.LOGO != 48)
                 if kind == "game":
                     low = False
                     if gen != self.gen:
@@ -1033,6 +1036,9 @@ class App:
                 if not w:
                     self.warn_seen = set()
             return
+        # nothing else was due this pass: use it for a team picture still to get
+        if c["logos"] and self._due("logo", now):
+            await self.fetch_one_logo()
 
     async def update_at_start(self):
         """Look for a new version now, straight after joining Wi-Fi: GitHub only answers on a secure connection,
@@ -1148,7 +1154,9 @@ class App:
                     continue
                 self.logo_tried.add(mark)
                 d, key = scr.logo_key(gm.lg, s)
-                tries = ["%s/500/scoreboard/%s.png" % (d, key), "%s/500-dark/%s.png" % (d, key)]
+                tries = ["%s/500-dark/%s.png" % (d, key)]
+                if d != "ncaa":                       # ESPN has scoreboard logos for the pro leagues only
+                    tries.insert(0, "%s/500/scoreboard/%s.png" % (d, key))
                 if s.logo:
                     tries.append(s.logo)
                 tries.append("%s/500/%s.png" % (d, key))

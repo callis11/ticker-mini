@@ -38,6 +38,9 @@ old=mk('NFL','DET','34','CHI','17','post','Final','0076b6','0b162a',when=now-4*8
 S.LOGO = 40; app.cfg['logos']=True
 bb=mk('NBA','DET','102','BOS','99','in','4:12 - 3rd','c8102e','007a33'); S.sports(g, app, bb); S.bottom(g, app); snap('41_logo40_basketball')
 S.sports(g, app, odd); S.bottom(g, app); snap('42_logo40_pregame')
+S.LOGO = 0
+S.sports(g, app, bb); S.bottom(g, app); snap('43_no_logos_live')
+S.sports(g, app, odd); S.bottom(g, app); snap('44_no_logos_pregame')
 S.LOGO = 48
 app.wx={'temp':28,'feels':19,'code':73,'days':[('MON',73,31,22),('TUE',3,35,25),('WED',61,41,33),('THU',0,38,20),('FRI',95,44,30)],'off':-18000}
 S.weather(g, app); snap('5_weather_snow')

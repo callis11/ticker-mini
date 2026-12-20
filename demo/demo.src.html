@@ -136,10 +136,10 @@ var S={
   var light=col[0]*3+col[1]*6+col[2]>1400;g.fctext(g.ffit(s.abbr.slice(0,4),2*r-6,'h10'),cy-4,light?[0,0,0]:WHITE,'h10',cx-r,cx+r+1)},
  side:function(app,game,s,x0){if(!(app.cfg.logos&&g.logo(game.lg,s,x0,10)))this.badge(s,x0+24,34,teamRgb(s.color,s.alt))},
  fit:function(t,room){while(t&&g.width(t)>room)t=t.slice(0,-1);return t},
- sports:function(app,game,full){g.clear();g.ftext(game.lg,2,0,GOLD);var MX0=46,MX1=W-46,room=MX1-MX0,a=game.a,h=game.h,y;
+ sports:function(app,game,full){g.clear();g.ftext(game.lg,2,0,GOLD);var MX0=48,MX1=W-48,room=MX1-MX0,a=game.a,h=game.h,y;
   if(game.state==='pre'&&game.when){var day=dayWord(game.when,app.now);g.frtext((day?day+' ':'')+clockText(new Date(game.when)),W-2,0,GOLD)}
   else g.frtext(clockText(new Date(app.now)),W-2,0,GREY);
-  this.side(app,game,a,-2);this.side(app,game,h,W-48+2);
+  this.side(app,game,a,0);this.side(app,game,h,W-48);
   if(game.state==='pre'){var rows=[['AT',GREY]];
    if(game.odds){var parts=game.odds.toUpperCase().split(' ');if(parts.length===2&&g.fwidth(game.odds,'h8')>room)rows.push([parts[0],WHITE],[parts[1],WHITE]);else rows.push([game.odds.toUpperCase(),WHITE])}
    if(game.ou)rows.push(['O/U',GREY],[game.ou,WHITE]);if(game.tv)rows.push([game.tv.toUpperCase(),ICE]);if(!game.when)rows.push([game.detail.toUpperCase(),GOLD]);
@@ -149,7 +149,7 @@ var S={
   g.fctext(sa,11,la?GREY:WHITE,k,MX0,MX1);g.fctext(sh,28,lh?GREY:WHITE,k,MX0,MX1);
   if(game.state==='in'&&game.poss)[[a,25],[h,42]].forEach(function(p){if(game.poss===p[0].id)g.rect(W/2-4,p[1],9,1,GOLD)});
   if(game.state==='in'){var d=game.detail.toUpperCase().replace(' - ',' '),sp=d.indexOf(' '),clock=sp<0?d:d.slice(0,sp),per=sp<0?'':d.slice(sp+1),pc=GREEN;
-   if(game.down&&(Math.floor(app.ms/2500))&1){per=game.down.toUpperCase();pc=game.rz?RED:GOLD}
+   if(game.down&&(Math.floor(app.ms/2500))&1){per=game.down.toUpperCase();if(g.fwidth(per,'h8')>room+4)per=per.replace(' & ','&');pc=game.rz?RED:GOLD}
    g.fctext(g.ffit(clock,room,'h8'),46,GREEN,'h8',MX0,MX1);g.fctext(g.ffit(per,room+4,'h8'),55,pc,'h8',MX0-2,MX1+2);if((Math.floor(app.ms/600))&1)g.rect(MX0+1,47,3,3,RED)}
   else{g.fctext('FINAL',46,GREY,'h8',MX0,MX1);if(game.when&&app.now-game.when>20*HOUR)g.fctext(DAYS[dow(new Date(game.when))],55,GREY,'h8',MX0,MX1);
    else if(game.detail&&['FINAL',''].indexOf(game.detail.toUpperCase())<0)g.fctext(g.ffit(game.detail.toUpperCase().replace('FINAL/',''),room+4,'h8'),55,GREY,'h8',MX0-2,MX1+2)}},

@@ -5,6 +5,15 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.9/2.10 (Dec 20, 2026): logos fully on the panel, "No logos" choice, live games never wait.**
+  Andrew's photo: right logo cut off at 48 -> logos at 0 and W-48, middle column 48..80 (football down "2ND&10"
+  when too wide). "Add no logo option": Logo size select now Big (48) / Medium (40) / No logos (team names);
+  `logo` 0 -> `scr._sports_text` (team abbreviation in team colour h14, score d24/d18 under it, bottom line kept)
+  and sets `logos` False so nothing is fetched. After switching to 40 the board had only 30 logos and 81 to get,
+  and live NFL / college basketball were missing from the big screen: other teams' LIVE games now always show
+  (badge until the logo arrives); only upcoming/finished ones wait for logos. Logo downloads faster: no
+  `scoreboard` try for colleges (ESPN has none: every one was a 404), and a pass with nothing else due fetches
+  a logo too.
 - **v2.8 (Dec 20, 2026): 48-dot logos, 40 as a choice.** Andrew saw a mockup (32 / 40 / 48, drawn in the laptop
   browser from real ESPN logos and board/*.fnt) and chose 48, "40 ready as well". Setting `logo` (48 default,
   40) on the Home tab ("Logo size"); `scr.LOGO` set in `set_bright`. Files `logos/<dir>_<key>_<size>.lg`, fetched
