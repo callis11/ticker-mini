@@ -15,13 +15,13 @@ import tk_web
 import tk_logo
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "2.12"
+VERSION = "2.13"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
 BOTS = ("scores", "weather", "clock", "off")       # what the bottom line can show
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
-           "mode": "mix", "bright": 40, "tone": 1, "logo": 48, "logos": True, "alerts": True,
+           "mode": "mix", "bright": 75, "amps": 3, "tone": 1, "logo": 48, "logos": True, "alerts": True,
            "teams": [["CFB","127","MSU","Michigan St","18453b","ffffff"],["CBB","127","MSU","Michigan St","18453b","ffffff"],["NFL","8","DET","Lions","0076b6","bbbbbb"],["MLB","6","DET","Tigers","0c2340","fa4616"],["NBA","8","DET","Pistons","c8102e","1d42ba"]],  # Spartans (football and basketball), Lions, Tigers, Pistons; changeable on the phone page
            "bot": "scores", "bot_all": False, "hold": False, "delay": 0,
            "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
@@ -141,13 +141,14 @@ class App:
         scr.LOGO = self.cfg.get("logo") if self.cfg.get("logo") in (0, 40) else 48
         self.g.level = max(12, min(256, int(self.cfg["bright"] * 2.56)))
         self.g.tone = self.cfg.get("tone", 1)
+        self.g.amps = self.cfg.get("amps", 3)
 
     def league_names(self):
         return tk_data.LEAGUE_ORDER
 
     def state(self):
         c = self.cfg
-        return {"v": VERSION, "name": c["name"], "mode": c["mode"], "bright": c["bright"], "tone": c.get("tone", 1), "logo": c.get("logo", 48), "logos": c["logos"],
+        return {"v": VERSION, "name": c["name"], "mode": c["mode"], "bright": c["bright"], "tone": c.get("tone", 1), "amps": c.get("amps", 3), "logo": c.get("logo", 48), "logos": c["logos"],
                 "alerts": c["alerts"], "bot": c["bot"], "bot_all": c["bot_all"], "hold": c["hold"], "delay": c["delay"], "places": [[p[0], p[1]] for p in c["places"]],
                 "welcomed": c["welcomed"], "setup_lock": c["setup_lock"], "place": c["place"], "town": c["town"], "teams": c["teams"],
                 "leagues": c["leagues"], "all": list(tk_data.LEAGUE_ORDER), "cats": self.trivia.cats,
@@ -182,6 +183,8 @@ class App:
                 self.replan = True
             if d.get("tone") in (0, 1, 2):
                 c["tone"] = d["tone"]
+            if d.get("amps") in (0, 2, 3, 4):
+                c["amps"] = d["amps"]
                 self.set_bright()
             for k in ("logos", "alerts", "bot_all", "hold", "upsets", "wxwarn", "auto_update"):
                 if k in d:

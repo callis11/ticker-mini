@@ -16,6 +16,7 @@ cd "$RIG/out/work"; rm -rf teams config.json logos; mkdir -p logos; cp "$MINI"/p
 python3 "$RIG/make_logos.py"
 echo "== 1. page reader on a real ESPN page"; "$MP" "$RIG/t_walk.py"
 echo "== 1b. logos: faded edges blended onto black"; "$MP" "$RIG/t_logo.py"
+echo "== 1c. power limiter";                 "$MP" "$RIG/t_power.py"
 echo "== 2. every screen";                    "$MP" "$RIG/t_screens.py"
 echo "== 2f. v1.13 features";                 rm -f config.json; "$MP" "$RIG/t_features.py"
 echo "== 2g. updates over Wi-Fi (signed)";    python3 "$RIG/make_release.py"; echo ok > "$RIG/out/rel/which"

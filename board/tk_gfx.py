@@ -3,6 +3,7 @@ import gc
 import os
 import time
 import micropython
+from array import array
 from interstate75 import Interstate75, DISPLAY_INTERSTATE75_128X64
 
 W = 128
@@ -35,6 +36,27 @@ def _dim(buf: ptr8, n: int, lr: int, lg: int, lb: int):
         i += 4
 
 
+# Power limiter. Two 64x64 panels showing full white draw about 8 A; a USB-C charger gives 3 A or less, and when the
+# panels ask for more the voltage sags and the picture flickers. So, just before each picture goes out, the light it
+# will make is added up the way the panel driver turns colour values into on-time (its 2.2 gamma curve). If that is
+# more than the charger can give, that picture alone is turned down just enough. Mostly-dark screens (scores, text,
+# logos) are never touched; a big bright screen dims a little. It recovers gently, so nothing visibly pumps.
+FULL_A = 8.0            # both panels, every LED fully on
+BOARD_A = 0.3           # the Interstate 75 W itself (Wi-Fi included)
+_LUT = array("H", [int(1024 * (x / 255) ** 2.2 + 0.5) for x in range(256)])
+_FULL = W * 64 * 3 * 1024
+
+
+@micropython.viper
+def _load(buf: ptr8, n: int, lut: ptr16) -> int:
+    s = 0
+    i = 0
+    while i < n:
+        s += lut[buf[i]] + lut[buf[i + 1]] + lut[buf[i + 2]]
+        i += 4
+    return s
+
+
 class Gfx:
     def __init__(self, panel="generic", order="RGB", stb=False):
         pt = Interstate75.PANEL_FM6126A if panel == "fm6126a" else Interstate75.PANEL_GENERIC
@@ -47,6 +69,8 @@ class Gfx:
             self.fb = self.d._fb          # desk-computer test rig
         self.level = 150                  # brightness, 0-256
         self.tone = 1                     # colour balance: see TONES
+        self.amps = 0                     # the charger's amps for the power limiter (0 = no limit)
+        self.lim = 256                    # how far the limiter has the picture turned down right now (256 = not at all)
         self.pens = {}
         self.small = False
         self.d.set_font("bitmap8")
@@ -191,6 +215,17 @@ class Gfx:
         t = TONES[self.tone if 0 <= self.tone < len(TONES) else 0]
         if self.level < 256 or self.tone:
             _dim(self.fb, len(self.fb), self.level, (self.level * t[0]) >> 8, (self.level * t[1]) >> 8)
+        if self.amps:
+            n = len(self.fb)
+            used = _load(self.fb, n, _LUT)
+            cap = int(_FULL * (self.amps - BOARD_A) / FULL_A)
+            want = 256 if used <= cap else int(256 * (cap / used) ** (1 / 2.2))
+            if want < self.lim:
+                self.lim = want                       # too much: down at once, in this very picture
+            elif self.lim < 256:
+                self.lim = min(want, self.lim + 3)    # back up slowly
+            if self.lim < 256:
+                _dim(self.fb, n, self.lim, self.lim, self.lim)
         self.i75.update()
 
     def button(self, n):

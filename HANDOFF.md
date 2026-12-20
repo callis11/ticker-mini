@@ -5,6 +5,12 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.13 (Dec 20, 2026): power limiter, default brightness 75.** Andrew: 100% looks clearly better but flickers on
+  his 5 V 3 A USB-C supply (the voltage sags). `tk_gfx.show()` now adds up each picture's light through the panel
+  driver's 2.2 gamma (`_load`, viper) and, if it is more than the plug can give (`FULL_A` 8 A for both panels full
+  white is an estimate, `BOARD_A` 0.3), turns that picture down just enough; recovers +3/256 per frame. Phone page,
+  Home tab: "Power plug" 2 A / 3 A (default) / 4 A / separate panel power (0 = no limit). New default brightness 75
+  (existing settings keep theirs). Test: `test/t_power.py`. If a 3 A ticker still flickers, FULL_A is too low.
 - **v2.12 (Dec 20, 2026): logos stopped after 6 on 2.11 — memory.** Unpacking a 96-dot PNG needs a 32 KB window
   in one piece (MicroPython's deflate refuses a smaller window for these pictures, tested 13/14), which a board that
   has run a while seldom has. Now `tk_logo.reserve()` sets 34 KB aside right after the start-up update check and
