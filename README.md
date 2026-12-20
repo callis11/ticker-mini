@@ -16,7 +16,8 @@ has the same phone page (sample scores; needs GitHub Pages switched on for this 
   top corner. Before a game: AT, the day, start time, spread, over/under and TV channel down the middle. Other
   scores slide along the bottom in bold, each team in its own colour; weather and trivia wait for them to finish.
   "My teams" always show, and the screen flashes TOUCHDOWN / FIELD GOAL / GOAL / FINAL when they score or finish.
-  Team logos are downloaded from ESPN the first time a team appears and kept on the board (switch on the phone page).
+  Team logos are downloaded from ESPN the first time a team appears, shrunk smoothly on the board (like the big
+  bar ticker does) and kept there (switch on the phone page).
 - **Weather**: now, feels like, high / low, and the next four days, for a ZIP code or town.
 - **Trivia**: a question for 9 seconds, then the answer for 4. 355 questions; topics can be switched off.
 - **Mix**: goes round all three.

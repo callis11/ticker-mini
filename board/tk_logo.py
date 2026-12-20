@@ -1,30 +1,74 @@
 # Ticker Mini - team logos.
 #
-# ESPN sends a small PNG whose edges fade out (see-through pixels) and whose colours are a little washed where
-# two colours meet (shrinking a red-and-white logo to 32 dots makes pink).  On an LED panel that looks soft and
-# pale, so each logo is turned, once, into a tiny file made for the panel:
-#   - a dot is either part of the logo or not (a clean edge, no dim halo of half-lit dots),
-#   - near-black dots are left dark (black outlines cannot show on a black screen; dim grey ones look like dirt),
-#   - colours are pushed a third further from grey, so reds stay red, and dark ones are lifted to full
-#     strength (navy and forest green nearly vanish once the panel is dimmed).
-# The file is then drawn straight into the screen picture.
+# Drawn the way the big bar ticker draws them (it looks far cleaner than hard-edged dots):
+#   - ESPN sends the logo at twice the size it will show (96 dots for a 48-dot logo),
+#   - the empty see-through border is trimmed off, so the logo fills its box,
+#   - it is shrunk smoothly here (each dot is the average of the dots it covers), so curves and details
+#     stay and the edge fades into the black screen instead of stepping,
+#   - colours are made 25% stronger, and only dark colours (navy, forest green, wine) get a small lift so
+#     they do not vanish once the panel is dimmed; near-black stays dark (it cannot show on a black screen).
+# The work is spread out (it pauses every couple of rows) so the bottom line keeps scrolling while it runs.
 #
 # .lg file: width, height, then width*height*3 bytes of red, green, blue. Black means "leave the background".
 import gc
 import struct
 import micropython
+import asyncio
+from array import array
 
 try:
     import deflate
-except ImportError:              # very old firmware: fall back to the board's PNG drawer
+except ImportError:              # very old firmware: no logos
     deflate = None
 import io
 
-MAX = 48                # biggest logo it will take (48 x 48 dots)
+MAX = 96                # biggest download it will take (96 x 96 dots, shrunk to 48)
 
 
-def png_to_lg(src, dst):
-    """Convert a downloaded PNG into a .lg file. True when it worked."""
+def _weights(n, s, tn):
+    """For each of n source dots, the one or two target dots it falls in and how much (out of 256)."""
+    out = []
+    for i in range(n):
+        t0 = int(i / s)
+        b = (t0 + 1) * s
+        if i + 1 <= b or t0 + 1 >= tn:
+            out.append(((min(t0, tn - 1), 256),))
+        else:
+            w0 = int((b - i) * 256)
+            out.append(((t0, w0), (t0 + 1, 256 - w0)))
+    return out
+
+
+def colour(r, g, b, a):
+    """One finished dot: straight colour r, g, b at coverage a (0-255) -> what the panel shows."""
+    if a < 24:
+        return 0, 0, 0
+    l = (r * 3 + g * 6 + b) // 10
+    r = l + (r - l) * 5 // 4                      # colour 25% stronger, like the big ticker
+    g = l + (g - l) * 5 // 4
+    b = l + (b - l) * 5 // 4
+    r = 0 if r < 0 else 255 if r > 255 else r
+    g = 0 if g < 0 else 255 if g > 255 else g
+    b = 0 if b < 0 else 255 if b > 255 else b
+    m = r if r > g else g
+    m = m if m > b else b
+    if m < 40:
+        return 0, 0, 0                            # near-black: leave the screen dark
+    if m < 230:                                   # dark colours a third of the way up to full strength, same hue
+        m2 = m + (230 - m) * 35 // 100
+        r = r * m2 // m
+        g = g * m2 // m
+        b = b * m2 // m
+    r = r * a // 255                              # the faded edge, blended onto black
+    g = g * a // 255
+    b = b * a // 255
+    if (r if r > g else g if g > b else b) < 10:
+        return 0, 0, 0
+    return r, g, b
+
+
+async def png_to_lg(src, dst, size=48):
+    """Convert a downloaded PNG into a size x size .lg file. True when it worked."""
     if deflate is None:
         return False
     with open(src, "rb") as f:
@@ -53,52 +97,120 @@ def png_to_lg(src, dst):
             idat.append(body)
         elif kind == b"IEND":
             break
+    raw = None
     bpp = {2: 3, 3: 1, 6: 4}[ctype]
-    # skip the 2-byte zlib header and unpack it raw with a 16 KB window: a 48 x 48 logo is at most 9.3 KB
-    # unpacked, so nothing can reach further back, and the 32 KB window the header asks for may not fit
     z = b"".join(idat)
+    idat = None
     gc.collect()
-    data = deflate.DeflateIO(io.BytesIO(z[2:]), deflate.RAW, 14).read()
+    # 1. unpack to red, green, blue, see-through per dot (row by row, so the whole unpacked file is never held)
+    px = bytearray(w * h * 4)
     stride = w * bpp
-    out = bytearray(4 + w * h * 3)
-    out[0] = w
-    out[1] = h
+    zs = deflate.DeflateIO(io.BytesIO(z[2:]), deflate.RAW, 15)
     prev = bytearray(stride)
-    o = 4
     for y in range(h):
-        f = data[y * (stride + 1)]
-        line = bytearray(data[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        f = zs.read(1)[0]
+        line = bytearray(zs.read(stride))
         _unfilter(line, prev, f, bpp, stride)
+        o = y * w * 4
         for x in range(w):
             if ctype == 3:
                 i = line[x]
-                r, g, b = pal[i * 3], pal[i * 3 + 1], pal[i * 3 + 2]
-                a = trns[i] if i < len(trns) else 255
+                px[o] = pal[i * 3]
+                px[o + 1] = pal[i * 3 + 1]
+                px[o + 2] = pal[i * 3 + 2]
+                px[o + 3] = trns[i] if i < len(trns) else 255
             else:
                 p = x * bpp
-                r, g, b = line[p], line[p + 1], line[p + 2]
-                a = line[p + 3] if bpp == 4 else 255
-            if a < 110 or (r < 56 and g < 56 and b < 56):
-                r = g = b = 0                # mostly see-through, or near-black: not lit
-            else:
-                l = (r * 3 + g * 6 + b) // 10                 # how bright the dot is
-                r = l + (r - l) * 27 // 20                    # its colour, 35% stronger
-                g = l + (g - l) * 27 // 20
-                b = l + (b - l) * 27 // 20
-                r = 0 if r < 0 else 255 if r > 255 else r
-                g = 0 if g < 0 else 255 if g > 255 else g
-                b = 0 if b < 0 else 255 if b > 255 else b
-                m = r if r > g else g
-                m = m if m > b else b
-                if 0 < m < 230:              # lift dark colours (navy, forest green) to full strength, same hue:
-                    r = r * 230 // m         # dimmed for the room they almost vanish on LEDs while the white
-                    g = g * 230 // m         # letters beside them stay bright
-                    b = b * 230 // m
-            out[o] = r
-            out[o + 1] = g
-            out[o + 2] = b
-            o += 3
+                px[o] = line[p]
+                px[o + 1] = line[p + 1]
+                px[o + 2] = line[p + 2]
+                px[o + 3] = line[p + 3] if bpp == 4 else 255
+            o += 4
         prev = line
+        if y & 1:
+            await asyncio.sleep_ms(0)
+    zs = z = prev = line = None
+    gc.collect()
+    # 2. trim the empty border
+    x0, y0, x1, y1 = w, h, -1, -1
+    for y in range(h):
+        o = y * w * 4 + 3
+        for x in range(w):
+            if px[o] > 8:
+                if x < x0:
+                    x0 = x
+                if x > x1:
+                    x1 = x
+                if y < y0:
+                    y0 = y
+                y1 = y
+            o += 4
+    if x1 < 0:
+        return False
+    bw = x1 - x0 + 1
+    bh = y1 - y0 + 1
+    s = max(bw, bh) / size
+    if s < 1:
+        s = 1.0                                   # never blown up, only shrunk (like the big ticker)
+    tw = max(1, min(size, int(bw / s + 0.5)))
+    th = max(1, min(size, int(bh / s + 0.5)))
+    xw = _weights(bw, s, tw)
+    yw = _weights(bh, s, th)
+    await asyncio.sleep_ms(0)
+    # 3. shrink: each target dot is the coverage-weighted average of the source dots it covers
+    acc = array("i", bytes(th * tw * 5 * 4))      # per target dot: red, green, blue (pre-blended), see-through, weight
+    hrow = array("i", bytes(tw * 5 * 4))
+    for j in range(bh):
+        for k in range(tw * 5):
+            hrow[k] = 0
+        o = ((y0 + j) * w + x0) * 4
+        for i in range(bw):
+            a = px[o + 3]
+            r = px[o] * a >> 8
+            g = px[o + 1] * a >> 8
+            b = px[o + 2] * a >> 8
+            for t, wx in xw[i]:
+                q = t * 5
+                hrow[q] += r * wx
+                hrow[q + 1] += g * wx
+                hrow[q + 2] += b * wx
+                hrow[q + 3] += a * wx
+                hrow[q + 4] += wx
+            o += 4
+        for t, wy in yw[j]:
+            q = t * tw * 5
+            for k in range(tw * 5):
+                acc[q + k] += (hrow[k] * wy) >> 8
+        if j & 1:
+            await asyncio.sleep_ms(0)
+    px = hrow = None
+    gc.collect()
+    # 4. finish each dot and centre the logo in its size x size box
+    out = bytearray(4 + size * size * 3)
+    out[0] = size
+    out[1] = size
+    ox = (size - tw) // 2
+    oy = (size - th) // 2
+    for ty in range(th):
+        for tx in range(tw):
+            q = (ty * tw + tx) * 5
+            wt = acc[q + 4]
+            if wt <= 0:
+                continue
+            a = acc[q + 3] // wt
+            if a < 24:
+                continue
+            # straight colour = pre-blended average / coverage
+            r = min(255, acc[q] * 256 // (a * wt))
+            g = min(255, acc[q + 1] * 256 // (a * wt))
+            b = min(255, acc[q + 2] * 256 // (a * wt))
+            r, g, b = colour(r, g, b, a)
+            d = 4 + ((oy + ty) * size + ox + tx) * 3
+            out[d] = r
+            out[d + 1] = g
+            out[d + 2] = b
+        if ty & 3 == 3:
+            await asyncio.sleep_ms(0)
     with open(dst, "wb") as f:
         f.write(out)
     return True

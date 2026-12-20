@@ -1,12 +1,12 @@
-# The board turns each downloaded logo into a .lg file with faded edges blended onto black; check it against
-# the same blend done by a desk computer's picture library, then draw one and look for stray bright dots.
+# The board shrinks each 96-dot download to a 48-dot .lg file, smooth edges blended onto black; check it against
+# the same arithmetic done on the desk computer, then draw one and look for stray bright dots.
 import sys, os, json
 RIG = os.getenv("RIG"); MINI = os.getenv("MINI")
 sys.path.insert(0, MINI); sys.path.insert(0, RIG + "/shim")
-import tk_logo
+import tk_logo, asyncio
 want = json.load(open("logos/want.json"))
 for name in ("nfl_sf_48", "nfl_lar_48", "rgb_test"):
-    ok = tk_logo.png_to_lg("logos/%s.png" % name, "logos/%s.lg" % name)
+    ok = asyncio.run(tk_logo.png_to_lg("logos/%s.png" % name, "logos/%s.lg" % name, 48))
     d = open("logos/%s.lg" % name, "rb").read()
     got = list(d[4:])
     bad = sum(1 for a, b in zip(got, want[name]) if a != b)

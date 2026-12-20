@@ -5,6 +5,13 @@ things stand and the technical side. Andrew wants direct recommendations, resear
 before it is called working, and this file updated after every change.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.11 (Dec 20, 2026): logos drawn the way the big bar ticker draws them.** Andrew: the bar ticker's logos look
+  "night and day" cleaner. `tk_logo.png_to_lg` now: downloads at twice the shown size (96 for 48, 80 for 40), trims
+  the empty see-through border, shrinks with a coverage-weighted average (smooth edges blended onto black, details
+  kept), colour x1.25, and only a small lift for dark colours (a third of the way to 230, hue kept; the old full lift
+  turned the Cavs pink). Near-black stays off. It is async and pauses every couple of rows so the bottom line keeps
+  scrolling. Old logos are wiped once (marker `logos/v5`) and fetched again. Tests: `test/make_logos.py` repeats the
+  same arithmetic on the desk computer and `t_logo.py` must match it dot for dot.
 - **v2.9/2.10 (Dec 20, 2026): logos fully on the panel, "No logos" choice, live games never wait.**
   Andrew's photo: right logo cut off at 48 -> logos at 0 and W-48, middle column 48..80 (football down "2ND&10"
   when too wide). "Add no logo option": Logo size select now Big (48) / Medium (40) / No logos (team names);

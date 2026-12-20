@@ -14,7 +14,7 @@ import tk_screens as scr
 import tk_web
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "2.10"
+VERSION = "2.11"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -1087,10 +1087,10 @@ class App:
         return len(self.logos_have())
 
     def new_logo_style(self):
-        """Logos saved by an older version were drawn a different way (soft edges, then dark colours): clear them
+        """Logos saved by an older version were drawn a different way (soft edges, then hard edges with lifted colours): clear them
         out once, so they are fetched again and redrawn the new way."""
         try:
-            os.stat("logos/v4")
+            os.stat("logos/v5")
             return
         except OSError:
             pass
@@ -1098,7 +1098,7 @@ class App:
             for n in os.listdir("logos"):
                 os.remove("logos/" + n)
             self._have = None
-            with open("logos/v4", "w") as f:
+            with open("logos/v5", "w") as f:
                 f.write("1")
         except OSError:
             pass
@@ -1164,7 +1164,7 @@ class App:
                 print("logo: getting", path)
                 for src in tries:
                     with open("logo.part", "wb") as f:
-                        st = await tk_net.get("a.espncdn.com", "/combiner/i?img=/i/teamlogos/%s&h=%d&w=%d" % (src, scr.LOGO, scr.LOGO),
+                        st = await tk_net.get("a.espncdn.com", "/combiner/i?img=/i/teamlogos/%s&h=%d&w=%d" % (src, 2 * scr.LOGO, 2 * scr.LOGO),
                                               f.write, tk_data.TLS, timeout=20)
                     if st == -1:
                         net_fail = True             # never reached ESPN (busy memory or Wi-Fi), not "no such picture"
@@ -1176,7 +1176,7 @@ class App:
                     if ok:
                         import tk_logo
                         try:
-                            done = tk_logo.png_to_lg("logo.part", path)   # redraw it for the panel once, keep that
+                            done = await tk_logo.png_to_lg("logo.part", path, scr.LOGO)   # redraw it for the panel once, keep that
                         except MemoryError:
                             # memory too broken up right now: leave the download and try again in a minute
                             self.logo_tried.discard(mark)
