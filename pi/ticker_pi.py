@@ -1299,7 +1299,7 @@ class App:
                 self.ip = tp_net.ip()
                 if not self.ip and c["ssid"]:
                     tp_net.join(DATA)
-                end = time.monotonic() + (75 if c["ssid"] else 25)
+                end = time.monotonic() + (75 if c["ssid"] else 25) * float(os.environ.get("SBT_WAIT", 1))      # (the tests wait less)
                 while not self.ip and time.monotonic() < end and not self.quit:
                     self.data_beat = time.monotonic()
                     time.sleep(1)

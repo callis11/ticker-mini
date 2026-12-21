@@ -7,6 +7,9 @@ about 10" x 5"). Everything is set from a phone; nothing to type on the ticker i
 It is a separate program from the bar ticker (`callis11/bar-ticker`), in its own repository since Dec 15, 2026.
 Nothing here runs on the bar's Pi.
 
+**Raspberry Pi version (the upgrade, Dec 2026):** see [`pi/`](pi/README.md) and its printed holder in
+[`hardware/pi-mount/`](hardware/pi-mount/README.md). The rest of this page is about the Interstate version.
+
 **Try it without a board:** <https://callis11.github.io/ticker-mini/> is a demo that draws the same screens and
 has the same phone page (sample scores; needs GitHub Pages switched on for this repository).
 

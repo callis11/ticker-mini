@@ -444,4 +444,102 @@ finally:
     if pr.poll() is None:
         pr.kill()
 assert "Traceback" not in open(os.path.join(screens.OUT, "program.log")).read(), "see out/program.log"
+
+# ---------------------------------------------------------------- 11
+stage("11. a gift's first evening, with a stand-in for the Pi's network program")
+box = tempfile.mkdtemp()
+json.dump({"up": "", "house": {"FriendWiFi": "friendly-pw"}, "log": []}, open(box + "/net.json", "w"))
+open(box + "/nmcli", "w").write("""#!%s
+import json, sys, os, re
+P = %r
+s = json.load(open(P + "/net.json"))
+a = sys.argv[1:]
+s["log"].append(" ".join(a))
+rc, out = 0, ""
+if a[-1] == "device" and "-f" in a:
+    out = ("wlan0:wifi:connected:%%s" %% s["up"]) if s["up"] else "wlan0:wifi:disconnected:"
+    out += "\\nlo:loopback:connected (externally):lo\\n"
+elif a[:2] == ["-g", "IP4.ADDRESS"]:
+    out = "192.168.1.50/24\\n"
+elif "list" in a and "wifi" in a:
+    out = "80:FriendWiFi\\n40:Next\\\\:Door\\n70:FriendWiFi\\n:--\\n"
+elif a[:2] == ["connection", "up"]:
+    if a[2] == "sbt-setup":
+        s["up"] = "sbt-setup"
+    else:
+        t = open(P + "/run/sbt-home.nmconnection").read()
+        ssid = bytes(int(x) for x in re.search(r"ssid=([0-9;]+)", t)[1].strip(";").split(";")).decode()
+        m = re.search(r"psk=(.*)", t)
+        if s["house"].get(ssid) == (m[1] if m else ""):
+            s["up"] = "sbt-home"
+        else:
+            rc = 4
+elif a[:2] == ["connection", "delete"]:
+    s["up"] = ""
+elif a[-1] == "show" and "UUID,TYPE,NAME" in a:
+    out = "11-22:802-11-wireless:%%s\\n33-44:loopback:lo\\n" %% s["up"] if s["up"] else ""
+elif a[-1] == "show":
+    out = "sbt-setup\\n" if s["up"] == "sbt-setup" else ""
+json.dump(s, open(P + "/net.json", "w"))
+sys.stdout.write(out)
+sys.exit(rc)
+""" % (sys.executable, box))
+os.chmod(box + "/nmcli", 0o755)
+data = box + "/data"
+os.makedirs(data)
+env = dict(os.environ, SBT_DATA=data, SBT_NM_RUN=box + "/run", SBT_WAIT="0.1", PATH=box + ":" + os.environ["PATH"])
+port = 18081
+log = open(os.path.join(screens.OUT, "gift.log"), "w")
+
+
+def start():
+    return subprocess.Popen([sys.executable, os.path.join(PI, "boot.py"), "--none", "--port", str(port)], env=env, stdout=log, stderr=subprocess.STDOUT)
+
+
+def wait(f, s=25):
+    end = time.time() + s
+    while time.time() < end:
+        try:
+            if f():
+                return True
+        except (OSError, ValueError):
+            pass
+        time.sleep(.2)
+    return False
+
+
+net = lambda: json.load(open(box + "/net.json"))
+pr = start()
+try:
+    assert wait(lambda: http(port, "/scan")[0] == 200), "setup page"
+    assert net()["up"] == "sbt-setup" and any("ssid ScoreBoxTicker-Setup" in x and "192.168.4.1/24" in x for x in net()["log"])
+    assert json.loads(http(port, "/scan")[1]) == ["FriendWiFi", "Next:Door"]
+    http(port, "/wifi", {"ssid": "FriendWiFi", "pw": "wrong-password", "pin": "1234", "zone": "America/Detroit", "tz": -18000})
+    assert pr.wait(15) == 0
+    print("no Wi-Fi -> setup network -> friend types a wrong password -> restarts")
+    pr = start()
+    assert wait(lambda: http(port, "/scan")[0] == 200) and net()["up"] == "sbt-setup", "a wrong password comes back to setup"
+    http(port, "/wifi", {"ssid": "FriendWiFi", "pw": "friendly-pw", "pin": "1234", "place": "49282"})
+    assert pr.wait(15) == 0
+    pr = start()
+    assert wait(lambda: json.loads(http(port, "/s", pin="1234")[1])["ip"] == "192.168.1.50"), "joined"
+    st = json.loads(http(port, "/s", pin="1234")[1])
+    assert st["welcomed"] is False and net()["up"] == "sbt-home"
+    http(port, "/set", {"welcomed": True}, "1234")
+    assert wait(lambda: json.loads(http(port, "/s", pin="1234")[1])["places"] == [["49282", "Somerset Center"]])
+    print("right password -> joined, address shown until OK, town found")
+    pr.send_signal(9)                                          # the plug is pulled
+    pr.wait()
+    pr = start()
+    assert wait(lambda: json.loads(http(port, "/s", pin="1234")[1])["welcomed"] is True), "settings survive the plug being pulled"
+    http(port, "/do", {"a": "forget"}, "1234")
+    assert pr.wait(15) == 0
+    c = json.load(open(data + "/config.json"))
+    assert c["ssid"] == "" and c["places"] and not os.path.exists(data + "/nm/sbt-home.nmconnection")
+    pr = start()
+    assert wait(lambda: http(port, "/scan")[0] == 200)
+    print("plug pulled -> back with everything; Move to a new Wi-Fi -> setup network again, teams and town kept")
+finally:
+    pr.kill()
+assert "Traceback" not in open(os.path.join(screens.OUT, "gift.log")).read(), "see out/gift.log"
 print("\nALL PI CHECKS PASSED")

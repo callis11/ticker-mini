@@ -4,6 +4,44 @@ Start here in a new chat about the Mini. `README.md` is the setup guide written 
 things stand and the technical side. Andrew wants direct recommendations, research first, everything tested
 before it is called working, and this file updated after every change.
 
+## PI VERSION (started Dec 20, 2026, overnight) -- `pi/` and `hardware/pi-mount/`
+Andrew: the Interstate can't match the big bar ticker's image and its 520 KB limits games and features. New hardware per gift (due Dec 22): Raspberry Pi 3B+
+(1 GB) + Adafruit RGB Matrix Bonnet #3211, same two 64x64 P2 panels, one 5 V 4 A barrel supply into the bonnet. Interstate tickers ship Dec 22; the Pi is swapped
+in after Christmas. **`board/` and `release/` were not touched and must not be for Pi work.** Setup steps for Andrew: `pi/README.md`.
+
+**State: complete and tested on a desk computer only. NEVER RUN ON A PI, a bonnet, real panels, real NetworkManager or live ESPN.** Version 3.0, no signed release yet.
+
+| File | Job |
+| --- | --- |
+| `pi/ticker_pi.py` | `App`: settings, download schedule (`jobs`), alerts, `build_plan` / `extras`, render loop (`step`), joining Wi-Fi / setup mode |
+| `pi/tp_data.py` | every web page -> simple objects; plain functions, run in 2 helper processes so parsing never stalls the scroll |
+| `pi/tp_draw.py` | letters (Barlow Condensed / Oswald, spaced dot by dot in `mask`), logos (crop, LANCZOS, colour x1.25), weather icons, `Panel` (rgbmatrix, brightness, tone, power limiter), QR |
+| `pi/tp_screens.py` | one function per screen, each returns a 128x64 picture |
+| `pi/tp_web.py`, `page.html`, `setup.html` | phone page: the board's API (`/s /set /do /teams /scan /wifi`) plus `/copy` and `/frame.png` (live preview) |
+| `pi/tp_net.py` | nmcli: profile kept in DATA/nm, open hotspot at 192.168.4.1 |
+| `pi/tp_update.py`, `boot.py`, `release.py` | signed updates, same RSA key, own manifest `pi/release/` with `"kind":"pi"`; whole versions in DATA/app/<v>/, back out after 3 failed starts |
+| `pi/install.sh`, `data.sh`, `*.service`, `sbt` | installer, writable part, services, helper command (`sbt log/test/unlock/lock`) |
+| `pi/test/run_tests.py` | everything; `screens.py` draws `out/contact_sheet.png`; `fake_espn.py` is the stand-in ESPN |
+
+Decisions: root is read-only (raspi-config's overlay); DATA = `/var/lib/scoreboxticker` is a 128 MB ext4 file (journalled) on the boot partition, which overlayroot leaves
+writable (read in its source: vfat is "fs-unsupported"). install.sh moves the Imager Wi-Fi into DATA so Erase / Move really forget it. Settings use the board's keys;
+`amps` goes to 4 on the first Pi start (`hw` marks that). Time zone comes from the weather town (`zone`). No ParlayLabs or picks anywhere; line, O/U only.
+Leagues added: EPL, MLS, UCL, PGA, NASCAR (off until chosen). `college_all` asks ESPN for groups=80 / 50. `bot` gained "live".
+Panel defaults: adafruit-hat-pwm, slowdown 2, pwm_bits 9, lsb 130 ns (guess between the bar ticker's 8 and the library's 11; judge by eye).
+
+**In:** everything the Interstate does, 4-at-once live grid, no game limit, unlimited teams (40), team cards (record, standing, streak, last, countdown) and next 3 games, live game pages
+(last play, leaders, stats, scoring, win chance), standings, Top 25, news, animations (touchdown, field goal, goal, home run, buzzer-beater, win, upset).
+
+**Left to do**
+1. First real run: does install.sh build the LED library (three ways are tried), do the panels light, refresh and colours, hotspot + pop-up page on an iPhone, unplug test, overlay really on (`findmnt /`).
+2. Compare every ESPN page with the live one: summary (leaders, stats, scoring, win probability), standings, rankings, news, golf, NASCAR were written from what is known of
+   them and the bar ticker's code; ESPN is not reachable from the cloud workspace. Readers skip what they do not find, so a wrong name shows as a missing page, not a crash.
+3. The bonnet feeds the Pi through a 1 A diode (Adafruit advises separate power): watch Status for "power is low".
+4. First signed release (`pi/release.py`, Andrew's laptop). Until then "Check for an update" says none has been published.
+5. Not built: Formula 1, WNBA / women's college, halftime or pre-game shows, play-by-play history, buttons (there are none on the Pi; address and PIN show at power-up).
+6. `test/run.sh` with the Ubuntu MicroPython package (1.22): stages 2g (updates) and 4b (PIN) fail before and after this work
+   alike, everything else passes. Probably that older MicroPython; not proven. Run it once with the build named in that file.
+
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
 - **v2.14 (Dec 20, 2026): logos no longer flip to their badge; channel names shortened cleanly.** Andrew: a logo
   flipped back and forth with its stand-in badge. A logo load that hit MemoryError showed the badge for that frame
