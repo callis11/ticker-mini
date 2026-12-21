@@ -1,4 +1,5 @@
 """ScoreBoxTicker (Raspberry Pi) - what each screen looks like.  Every function gives back one finished 128x64 picture."""
+import functools
 import math
 import random
 import time
@@ -722,6 +723,22 @@ def build_strip(app):
         for x in d[1:5]:
             pic(x[1])
             text("%s %d/%d" % (x[0], x[2], x[3]), WHITE, 14)
+    elif what == "stocks":
+        qs = app.stock_list()
+        if qs:
+            text("STOCKS" if any(q["open"] for q in qs) else "STOCKS AT THE CLOSE", GOLD, 9)
+        for q in qs:
+            p, c = _change(q["pct"])
+            text(q["name"], WHITE, 5)
+            text(tp_data.price_text(q["price"]), (225, 225, 225), 5)
+            if p:
+                segs.append((9, lambda im, x, p=p, c=c: _arrow(im, x, 5, p > 0, c)))
+            text(tp_data.pct_text(p), c, 16)
+    elif what == "news":
+        for h, who, kind in app.news_items()[:10]:
+            if who:
+                text(paper(who), GOLD, 6)
+            text(h.upper(), (215, 215, 215), 20)
     elif what in ("scores", "live"):
         for lg, games in app.strip_games(what, now):
             text(lg, GOLD, 8)
@@ -814,6 +831,91 @@ def weather(app, wx, town, low=False):
         paste_icon(im, tp_data.wx_kind(x[1]), x0, 49, 14)
         ink(im, x0 + 16, 48, x[0], "b10", GOLD)
         ink(im, x0 + 16, 57, "%d/%d" % (x[2], x[3]), "b10", WHITE)
+    return im
+
+
+# ---------------------------------------------------------------- stocks and news
+def _arrow(im, x, y, up, c):
+    """A little triangle, 7 dots wide: up for a gain, down for a loss."""
+    for k in range(4):
+        rect(im, x + 3 - k, y + (k if up else 3 - k), 1 + 2 * k, 1, c)
+
+
+def _change(pct):
+    p = round(pct, 2)
+    return p, GREEN if p > 0 else RED if p < 0 else GREY
+
+
+def stocks(app, syms):
+    """Up to three prices: name, price, and today's change in green or red."""
+    im = blank()
+    qs = [app.quotes[s] for s in syms if s in app.quotes][:3]
+    opened = any(q["open"] for q in qs)
+    header(im, app, "STOCKS", clock=opened or not qs)
+    if not qs:
+        center(im, 28, "GETTING PRICES", "b15", GREY)
+        return im
+    if not opened:
+        right(im, W - 1, 1, "MARKET CLOSED", TOP, GREY)
+    y = 15 + (3 - len(qs)) * 8
+    for q in qs:
+        p, c = _change(q["pct"])
+        t = tp_data.pct_text(p)
+        right(im, W - 1, y, t, "b14", c)
+        x = W - 1 - width(t, "b14") - 10
+        if p:
+            _arrow(im, x, y + 3, p > 0, c)
+        price = tp_data.price_text(q["price"])
+        right(im, x - 4, y, price, "b14", (225, 225, 225))
+        room = x - 4 - width(price, "b14") - 5
+        f = biggest(q["name"], room, ("b14", "b13", "b12", "b11", "b10"))
+        ink(im, 1, y + cap("b14") - cap(f), cut(q["name"], room, f), f, WHITE)
+        y += 17
+    return im
+
+
+# The smooth letters stay readable down to 11 dots tall; the tiny dot letters do not in lower case, so they are not used here.
+HEAD_SIZES = (("b20", 17), ("b18", 15), ("b16", 14), ("b15", 13), ("b14", 12), ("b13", 11), ("b12", 10), ("b11", 10))
+
+
+def headline_fits(text):
+    """True when the whole headline can be read on the screen at once."""
+    f, ls, p = fit_lines(text, 124, 50, HEAD_SIZES)
+    return (len(ls) - 1) * p + cap(f) + 2 <= 50 and " ".join(ls) == " ".join(text.split())
+
+
+@functools.lru_cache(maxsize=64)
+def _headline_words(text):
+    """A headline too long for the screen: as many whole words as fit, then three dots."""
+    if headline_fits(text):
+        return text
+    words = text.split()
+    while len(words) > 1 and not headline_fits(" ".join(words).rstrip(" ,;:-") + "..."):
+        words.pop()
+    return " ".join(words).rstrip(" ,;:-") + "..."
+
+
+def paper(who):
+    """Whose headline it is, as short as it can be said: THE WALL STREET JOURNAL -> WALL STREET JOURNAL"""
+    who = " ".join(who.upper().split())
+    return who[4:] if who.startswith("THE ") and len(who) > 12 else who
+
+
+def headline(app, item):
+    """One news headline in the biggest letters that fit, with whose it is in the corner."""
+    text, who, kind = item
+    im = blank()
+    label = tp_data.NEWS.get(kind, ("", "NEWS"))[1]
+    who = paper(who)
+    if who and label != "NEWS" and width(who, "b10") > W - 8 - width(label, TOP):
+        label = label.replace(" NEWS", "")                # BUSINESS NEWS -> BUSINESS, to leave the paper's name whole
+    header(im, app, label, (255, 95, 95), clock=False)
+    room = W - 8 - width(label, TOP)
+    if who:
+        f = biggest(who, room, (TOP, "b11", "b10"))
+        right(im, W - 1, 1 + cap(TOP) - cap(f), cut(who, room, f), f, GREY)
+    rect(im, 0, 11, W, 1, (70, 28, 28))
+    block(im, _headline_words(text), WHITE, 2, 14, 126, 64, sizes=HEAD_SIZES)
     return im
 
 

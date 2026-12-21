@@ -35,14 +35,17 @@ def settle(app, seconds=40):
     return not app.busy
 
 
-def ready(**cfg):
+def ready(extras=True, **cfg):
     for x in ("config.json", "config.json.bak"):                # every test starts from a fresh ticker
         if os.path.exists(os.path.join(ticker_pi.DATA, x)):
             os.remove(os.path.join(ticker_pi.DATA, x))
     app = ticker_pi.App("none", 0, processes=False, wifi=False)
     app.cfg["welcomed"] = True
     app.msg = None
-    app.apply(dict({"mode": "mix", "live": "turns", "grid": True, "standings": True, "rankings": True, "news": True, "detail": True, "teams": TEAMS, "places": ["49282"], "leagues": list(ticker_pi.LEAGUE_ORDER)}, **cfg))
+    base = {"mode": "mix", "live": "turns", "teams": TEAMS, "places": ["49282"], "leagues": list(ticker_pi.LEAGUE_ORDER)}
+    if extras:                                                    # the tests look at everything; a new ticker starts with these off
+        base.update(grid=True, standings=True, rankings=True, news=True, detail=True)
+    app.apply(dict(base, **cfg))
     return app
 
 
@@ -96,6 +99,10 @@ def main():
 
     def low(im, x):
         S.bottom(app, im, app.strip, x)
+        return im
+
+    def low2(im, strip, x):
+        S.bottom(app, im, strip, x)
         return im
     real = time.time
     snap("My team live", S.sports(app, my))
@@ -158,6 +165,21 @@ def main():
     snap("Weather with scores", low(S.weather(app, w, "Somerset Center", True), 420))
     snap("Weather rain", S.weather(app, dict(w, temp=71, feels=74, code=63, days=[("SAT", 63, 74, 60), ("SUN", 95, 80, 62), ("MON", 2, 77, 58), ("TUE", 0, 82, 61)]), "Ann Arbor"))
     snap("Weather warning", S.warn(app, ("WINTER STORM WARNING", "7:00 PM"), 3))
+    snap("Stocks", S.stocks(app, ["^GSPC", "^DJI", "^IXIC"]))
+    for sym, price, pct, op in (("AAPL", 278.52, .84, False), ("NVDA", 1023.4, -3.63, False), ("BRK.B", 512.07, 0, False)):
+        app.quotes[sym] = {"sym": sym, "name": sym, "price": price, "pct": pct, "open": op}
+    snap("Stocks after the close", S.stocks(app, ["AAPL", "NVDA", "BRK.B"]))
+    items = app.news_items()
+    snap("News", S.headline(app, items[0]))
+    snap("News long headline", S.headline(app, ("Winter storm expected to bring a foot of snow to the Great Lakes, with travel warnings from Chicago to Buffalo", "The Stand-in Morning Gazette", "top")))
+    snap("Business news", S.headline(app, ("Automaker announces a new battery plant in the Midwest", "The Example Street Journal", "business")))
+    app.cfg["bot"] = "stocks"
+    st = S.build_strip(app)
+    snap("Stocks on the bottom line", low2(S.weather(app, w, "Somerset Center", True), st, 118))
+    app.cfg["bot"] = "news"
+    st = S.build_strip(app)
+    snap("News on the bottom line", low2(S.clock(app, "", True), st, 150))
+    app.cfg["bot"] = "scores"
     snap("Clock", low(S.clock(app, "", True), 700))
     snap("Message", S.note(app, "Merry Christmas Mike - from Andrew"))
     app.cfg["logo"] = 40

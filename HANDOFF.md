@@ -11,7 +11,8 @@ in after Christmas. **`board/` and `release/` were not touched and must not be f
 
 **State (Dec 21, 6:25 AM): installed and running on Andrew's first Pi 3B+ (`scoreboxpi`, 192.168.4.75, Trixie, card locked, home Wi-Fi rejoined by itself, phone page opens). `pi/check.py` there:
 all 22 pins ok; live ESPN ok for scores, standings, Top 25, news, team page, schedule and NFL / NBA / NHL game details (NHL has no win chance: ESPN gives none). LED library built by the
-`pip install` way (`make build-python` no longer exists). STILL OPEN: power reads low even at rest (cable or plug). NOT YET TRIED: bonnet, any panel, the setup hotspot, a live game.** Version 3.0, no signed release yet.
+`pip install` way (`make build-python` no longer exists). STILL OPEN: power reads low even at rest (cable or plug). NOT YET TRIED: bonnet, any panel, the setup hotspot, a live game.** That Pi still runs 3.0; the repository is at 3.3
+(3.1, 3.2 and 3.3 below have only run on a computer). To update it: `sudo sbt unlock`, wait 2 minutes, run install.sh again. No signed release yet.
 
 | File | Job |
 | --- | --- |
@@ -65,6 +66,24 @@ control app: shows, alerts editor, karaoke, ParlayLabs, five looks; far too much
   a version is confirmed by the render loop after 2 min (so setup-mode restarts no longer roll a good update back); data.sh keeps a damaged
   image as scoreboxticker.img.bad instead of deleting it. All covered by new checks in pi/test/run_tests.py (stage 11 now also has a router
   that refuses the first two joins).
+
+**3.3 (Dec 21), Andrew: "Add news and stocks."** Both ON by default and in the simple set (assumed: general news with a choice of kinds, not only sports).
+- Settings: `stocks_on` (True), `stocks` (["^GSPC","^DJI","^IXIC"], up to 12, `tp_data.clean_symbols`), `headlines` (True), `topics` (["top"]; also "sports",
+  "business", "tech", the keys of `tp_data.NEWS`). `mode` gained "news" and "stocks"; `bot` gained "stocks" and "news". The old `news` switch is still "Team news" under More options.
+- Stocks: Yahoo's chart feed exactly as the bar ticker asks it (`/v8/finance/chart/SYM?range=1d&interval=1d`, browser-like User-Agent, query1 then query2), one symbol at a
+  time with a 0.3 s pause. Every 2 min inside trading hours, 5 min when only coins are trading, 15 min otherwise; 5 min after a failure. A 404 / "no price" marks the symbol
+  wrong (state `stocks_bad`, shown on the phone page); when Yahoo cannot be reached the last prices stay up to an hour, then the screen is skipped (never old prices shown as new).
+  Screen `stocks` (3 a page, green / red arrow and percent, "MARKET CLOSED" in the corner); in Mix one page a round.
+- News: `fetch_headlines(topic, leagues)` tries each feed of `NEWS[topic]` in turn: Google News RSS, then NPR, then BBC (sports: ESPN's league news lists, then ESPN RSS, then
+  Google). `parse_feed` is a small regex reader (RSS and Atom, CDATA, entities; the outlet from `<source>` or the " - Outlet" tail). Every 20 min. Screen `headline`: biggest
+  letters that fit down to Barlow 11 (the dot font's lower case is unreadable, so it is not used); a headline too long for the screen gives its turn to the next (`news_pages`),
+  or is cut at a word with "..." if every one is long. In Mix two headlines a round. Bottom line: outlet in gold, headline in capitals.
+- Phone page: Home has six buttons (Mix, Sports, Weather, Trivia, News, Stocks); Screen tab has STOCKS (switch, list with price, one-tap S&P 500 / Dow / Nasdaq / Bitcoin,
+  type a symbol) and NEWS (switch, four kinds); Bottom line has Stocks and News. State adds `quotes`, `stocks_bad`, `stock_picks`, `stock_names`, `max_stocks`, `all_topics`.
+- `pi/check.py` has new lines: stock prices, a wrong symbol, and every news feed by host. **NOT YET RUN AGAINST THE REAL YAHOO OR NEWS FEEDS**: none can be reached from the
+  cloud workspace (and the page-reading tool is refused by them), so the parsers were written from the bar ticker's working code and the feeds' known layout, and tested
+  against `fake_espn.py` stand-ins (plus 300 scrambled feeds and quotes). First thing after updating a Pi: run check.py and read those lines.
+- Yahoo's feed is unofficial (no key, no promise); if it ever stops, the stocks screen just drops out and Status says why.
 
 **Left to do**
 1. First real run: does install.sh build the LED library (three ways are tried), do the panels light, refresh and colours, hotspot + pop-up page on an iPhone, unplug test, overlay really on (`findmnt /`).

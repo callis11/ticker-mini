@@ -101,6 +101,29 @@ for seed in range(150):
     finally:
         tp_data.espn = old
 print("150 damaged pages read,", n, "games kept and drawn")
+feed = fake_espn.FEEDS["news.google.com"]("/rss") + fake_espn.FEEDS["feeds.bbci.co.uk"]("/x")
+assert tp_data.parse_feed(feed)[0] == ("City council approves new riverfront park after two-year debate", "The Daily Example")
+assert ("Local bakery sets a record with the world's largest cinnamon roll", "The Sample Times") in tp_data.parse_feed(feed)
+assert tp_data.parse_feed(fake_espn.FEEDS["feeds.bbci.co.uk"]("/x"), "BBC")[0] == ("Stand-in headline from the third feed in line", "BBC")
+r = random.Random(7)
+for _ in range(300):                                          # feeds cut short, scrambled, or not feeds at all
+    a, b = sorted(r.sample(range(len(feed)), 2))
+    junk = feed[:a] + "".join(r.sample(feed[a:b], min(40, b - a))) + feed[b:] if r.random() < .5 else feed[a:b]
+    for h, who in tp_data.parse_feed(junk):
+        assert 15 <= len(h) <= 170 and "<" not in h and len(who) <= 24
+        app.scr.headline(app, (h, who, "top"))
+yj = json.loads(fake_espn.answer("query1.finance.yahoo.com", "/v8/finance/chart/AAPL")[1])
+q = tp_data.parse_quote("AAPL", yj)
+assert q["name"] == "AAPL" and q["open"] and abs(q["pct"] - 0.84) < .01
+for seed in range(150):
+    try:
+        q = tp_data.parse_quote("AAPL", chew(yj, random.Random(seed)))
+        app.quotes["AAPL"] = q
+        app.scr.stocks(app, ["AAPL"])
+    except tp_data.NetError:
+        pass
+app.quotes.clear()
+print("news feeds and stock pages: cut short, scrambled, pieces missing: ok")
 fx = os.path.join(ROOT, "test", "fixtures", "nfl_sample.json")
 if os.path.exists(fx):                                       # one real ESPN page (fetched by test/run.sh, not in the repository)
     g = tp_data.parse_event("NFL", json.load(open(fx))["events"][0])
@@ -117,7 +140,7 @@ kinds = set()
 for _ in range(12):
     p = app.build_plan()
     kinds |= {x[0] for x in p}
-need = {"sports", "play", "grid", "weather", "trivia", "answer", "teams", "card", "sched", "rank", "table", "news", "field"}
+need = {"sports", "play", "grid", "weather", "trivia", "answer", "teams", "card", "sched", "rank", "table", "news", "field", "stocks", "headline"}
 assert need <= kinds, need - kinds
 seen = set()
 for _ in range(40):
@@ -191,6 +214,67 @@ for t in fake_espn.TEAMS["NFL"] + fake_espn.TEAMS["NHL"]:
     assert any(n in a.logos.have for n in ("nfl_%s.png" % t[1].lower(), "nhl_%s.png" % t[1].lower())), t
 assert "Every team's logo is saved" in a.status(), a.status()
 print("every team's logo is fetched ahead of time")
+# a brand-new ticker: the simple set, with stocks and news
+W.quiet = True
+a = screens.ready(extras=False, live="line", leagues=["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"])
+assert screens.settle(a, 90) and not a.errors, a.errors
+kinds = {x[0] for _ in range(12) for x in a.build_plan()}
+assert {"sports", "weather", "stocks", "headline", "trivia", "answer", "card"} <= kinds, kinds
+assert not kinds & {"grid", "play", "leaders", "stats", "scoring", "winprob", "rank", "table", "news", "field"}, kinds
+assert [q["name"] for q in a.stock_list()] == ["S&P 500", "DOW", "NASDAQ"] and a.news_items()[0][1] == "The Daily Example"
+jobs = lambda: [k.split(":")[0] for k, *_ in a.jobs(time.time()) if k.startswith(("stk", "hl:"))]
+assert jobs() == ["stk", "hl"]
+a.apply({"stocks_on": False, "headlines": False})
+assert not {x[0] for _ in range(6) for x in a.build_plan()} & {"stocks", "headline"} and jobs() == [], "switched off: not shown and not fetched"
+a.apply({"mode": "stocks", "stocks": ["^GSPC", "aapl", "APPL", "nvda", "F", "BTC-USD", "not a symbol"]})
+assert a.cfg["stocks"] == ["^GSPC", "AAPL", "APPL", "NVDA", "F", "BTC-USD"] and jobs() == ["stk"]
+assert screens.settle(a)
+p = a.build_plan()
+assert {x[0] for x in p} == {"stocks"} and [x[1] for x in p] == [["^GSPC", "AAPL", "NVDA"], ["F", "BTC-USD"]], p
+st = a.state()
+assert st["stocks_bad"] == ["APPL"] and st["quotes"]["NVDA"] == ["NVDA", "1,023", "-3.63%"] and st["quotes"]["F"][2] == "+0.00%" and "APPL" not in st["quotes"]
+a.apply({"mode": "news", "topics": ["business", "top", "nonsense", "sports"]})
+assert a.cfg["topics"] == ["top", "sports", "business"]
+assert screens.settle(a)
+p = a.build_plan()
+assert {x[0] for x in p} == {"headline"} and {x[1][2] for x in p} == {"top", "sports", "business"} and p[0][1][2] != p[1][1][2], "the kinds of news take turns"
+assert any(x[1] == "ESPN" for x in a.stories["sports"])
+S = a.scr
+long = "Senate passes sweeping transportation bill after marathon overnight session, sending it to the president's desk before the holiday recess begins on Friday"
+assert S.headline_fits("Automaker announces a new battery plant in the Midwest") and not S.headline_fits(long)
+cutdown = S._headline_words(long)
+assert cutdown.endswith("...") and S.headline_fits(cutdown) and long.startswith(cutdown[:-3]) and len(cutdown) > 90, cutdown
+keep = a.stories["top"]
+a.stories["top"] = [(long, "Stand-in News")] + keep[:2]
+assert [x[0] for x in a.news_pages() if x[2] == "top"] == [h for h, _ in keep[:2]], "a headline too long for the screen gives its turn to the next"
+a.stories["top"] = [(long, "Stand-in News")]
+a.apply({"topics": ["top"]})
+assert a.news_pages()[0][0] == long and S.headline(a, a.news_pages()[0]), "unless every one is long: then it is shown cut, with three dots"
+a.stories["top"] = keep
+a.apply({"topics": ["top", "sports", "business"]})
+assert S.paper("The Wall Street Journal") == "WALL STREET JOURNAL" and S.paper("The Hill") == "THE HILL"
+for b in ("stocks", "news"):
+    a.apply({"bot": b, "mode": "trivia"})
+    assert a.scr.build_strip(a).width > 300 and jobs(), b
+W.yahoo_down = 1
+a.quotes.clear()
+a.apply({"stocks": ["AAPL"], "stocks_on": True, "headlines": True, "bot": "scores"})
+assert jobs() == ["stk", "hl", "hl", "hl"]
+assert screens.settle(a) and a.state()["quotes"]["AAPL"][1] == "278.52", "Yahoo's other address when the first one says no"
+W.yahoo_down, W.google_down = 2, True
+a.due.clear()
+a.errors.clear()
+assert screens.settle(a) and a.errors and a.stock_list(), "Yahoo away: the last prices stay for now"
+assert a.stories["top"][0][1] == "NPR", "Google away: the next feed in line"
+a.quotes_at -= 3700
+assert a.stock_list() == []
+a.apply({"mode": "stocks"})
+assert a.build_plan()[0][0] == "clock", "hour-old prices are not shown as if they were new"
+W.yahoo_down, W.google_down, W.market_open = 0, False, False
+a.due.clear()
+assert screens.settle(a) and a.stock_list()[0]["open"] is False
+W.market_open, W.quiet = True, False
+print("stocks and news: in the mix, switches, their own modes, bottom line, a wrong symbol, sources that fail: ok")
 print("turns, switches, modes, quiet nights, bottom line, picking a game: ok")
 
 # ---------------------------------------------------------------- 4
@@ -252,6 +336,9 @@ v31 = dict(c, grid=True, news=True)
 del v31["cfgv"]
 assert ticker_pi.clean_cfg(v31)["grid"] is False, "3.1 had the extras on: 3.2 starts them off once"
 assert ticker_pi.clean_cfg(dict(c, grid=True))["grid"] is True, "after that, the owner's own choice stays"
+assert c["stocks_on"] and c["stocks"] == ["^GSPC", "^DJI", "^IXIC"] and c["headlines"] and c["topics"] == ["top"], "older settings gain stocks and news"
+j = ticker_pi.clean_cfg(dict(c, stocks="x", topics=[5, "tech", "zzz"], stocks_on="yes"))
+assert j["stocks"] == c["stocks"] and j["topics"] == ["tech"] and j["stocks_on"] is True
 assert c["live"] == "full" and c["pwm_bits"] == 11 and ticker_pi.clean_cfg(dict(c, pwm_bits=9))["pwm_bits"] == 9
 assert ticker_pi.clean_cfg(dict(c, live="x", pick=[1]))["live"] == "line"
 assert ticker_pi.clean_cfg(dict(c, amps=3))["amps"] == 3, "but the owner's own choice on the Pi stays"
@@ -361,7 +448,8 @@ for path in ("/s", "/teams?lg=NFL", "/frame.png"):
 assert http(P, "/set", {"mode": "trivia"}, "0000")[1] == b"PIN" and s.cfg["mode"] == "mix"
 st = json.loads(http(P, "/s", pin="4821")[1])
 for k in ("v", "name", "mode", "bright", "tone", "amps", "logo", "logos", "alerts", "bot", "bot_all", "hold", "delay", "places", "welcomed", "setup_lock", "place", "town", "teams", "leagues", "all",
-          "cats", "cats_off", "sleep", "order", "ip", "busy", "night", "note", "note_until", "upsets", "wxwarn", "auto_update", "status", "update"):
+          "cats", "cats_off", "sleep", "order", "ip", "busy", "night", "note", "note_until", "upsets", "wxwarn", "auto_update", "status", "update",
+          "stocks_on", "stocks", "quotes", "stocks_bad", "headlines", "topics", "all_topics"):
     assert k in st, "the small board's page data has " + k
 assert "pw" not in st and "ssid" not in st and "pin" not in st
 assert json.loads(http(P, "/set", {"mode": "trivia", "grid": False}, "4821")[1])["grid"] is False
@@ -537,7 +625,26 @@ try:
             pg.click("#grid")
             pg.wait_for_timeout(400)
             assert json.loads(http(port, "/s", pin="4821")[1])["grid"] is True
+            pg.evaluate("go('screen')")
+            pg.fill("#stock", "aapl")
+            pg.locator("#stock").blur()
+            pg.wait_for_selector("#stocks .row:has-text('AAPL') small:has-text('278.52')", timeout=20000)
+            pg.fill("#stock", "appl")
+            pg.locator("#stock").blur()
+            pg.wait_for_selector("#stocks .row:has-text('No prices found for APPL')", timeout=20000)
+            pg.click("#stocks .row:has-text('APPL') .x")
+            pg.click("#spicks .chip:has-text('Bitcoin')")
+            pg.click("#topics .chip:has-text('Sports')")
+            pg.wait_for_timeout(400)
+            st = json.loads(http(port, "/s", pin="4821")[1])
+            assert st["stocks"] == ["^GSPC", "^DJI", "^IXIC", "AAPL", "BTC-USD"] and st["topics"] == ["top", "sports"], st["stocks"]
+            pg.locator("#stocks").scroll_into_view_if_needed()
+            pg.screenshot(path=os.path.join(screens.OUT, "phone_stocks.png"))
             pg.evaluate("go('home')")
+            pg.click("#modes .big:has-text('News')")
+            pg.wait_for_timeout(300)
+            assert json.loads(http(port, "/s", pin="4821")[1])["mode"] == "news"
+            pg.click("#modes .big:has-text('Mix')")
             pg.click("#pickgo")
             pg.fill("#gfind", "celtics")
             pg.click("#glist .row")

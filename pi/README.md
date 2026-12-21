@@ -5,7 +5,8 @@ Same two panels, same phone page and settings, the big bar ticker's logos and le
 
 ![Every screen, with stand-in logos and scores](screens.png)
 
-**Not yet run on a real Pi** (the parts arrive Dec 22). Everything here was tested on a computer with stand-in scores.
+**Installed and checked on one real Pi 3B+ (Dec 21): the program, the phone page and live ESPN all work there.** Not yet run with the bonnet
+or a panel plugged in (the bonnets arrive Dec 22). Everything else here was tested on a computer with stand-in scores.
 
 ## Parts for each ticker
 
@@ -97,6 +98,24 @@ Wi-Fi again every 5 minutes, so a router that was only slow to start is picked u
 
 Phone page, Settings, **Move to a new Wi-Fi** (keeps the teams) or **Erase everything**. It forgets your Wi-Fi and shows
 **WI-FI SETUP** with a code to scan. At their house: scan, pick their Wi-Fi, type the password, pick a PIN. Done.
+
+## Stocks and news (from version 3.3)
+
+Both are on from the start and take a turn in **Mix**, and each has its own button on the Home tab (**News**, **Stocks**).
+Change them on the phone page, **Screen** tab:
+
+- **Stocks:** starts with the S&P 500, the Dow and the Nasdaq. Tap a green button to add or drop one, or type any symbol (AAPL, F, BTC-USD), up to 12.
+  A symbol it cannot find says so right there. Prices come from Yahoo Finance's free feed (the one the bar ticker uses) and run about
+  15 minutes behind. After the bell the screen says MARKET CLOSED.
+- **News:** pick Top stories, Sports, Business or Technology (any mix). Headlines come from Google News, with NPR and the BBC as stand-bys
+  (sports: ESPN first), and each one shows whose headline it is. New ones every 20 minutes.
+- Either can also run along the **bottom line** (same tab).
+- **These two have not run on a real Pi yet.** After updating, run the check once (from PowerShell, with your Pi's name). It has a line for stock
+  prices and one for each news feed:
+
+```
+ssh -t pi@scoreboxpi.local "curl -sSL https://raw.githubusercontent.com/callis11/ticker-mini/main/pi/check.py | sudo python3 -"
+```
 
 ## Good to know
 

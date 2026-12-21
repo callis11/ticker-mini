@@ -79,6 +79,14 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <div id="padd"><input type="text" id="place" placeholder="Add a ZIP code or Town, State" enterkeyhint="done"></div>
 <p class="note" id="town"></p>
 <label class="row"><b>Weather warnings<small>When the National Weather Service warns of a tornado, winter storm and so on for the first town, it takes over the screen.</small></b><input class="sw" type="checkbox" id="wxwarn"></label>
+<h2>Stocks</h2>
+<label class="row"><b>Show stocks<small>They take a turn in Mix. Prices run about 15 minutes behind.</small></b><input class="sw" type="checkbox" id="stocks_on"></label>
+<div id="stocks"></div><div id="spicks"></div>
+<div id="sadd"><input type="text" id="stock" placeholder="Add a stock symbol, like AAPL" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="done"></div>
+<p class="note" id="smsg"></p>
+<h2>News</h2>
+<label class="row"><b>Show news headlines<small>They take a turn in Mix.</small></b><input class="sw" type="checkbox" id="headlines"></label>
+<p class="note">Which news:</p><div id="topics"></div>
 <h2>Bottom line</h2>
 <p class="note">Under the weather, trivia and clock screens (and under games with medium logos), the thin line along the bottom shows:</p><div id="bots"></div>
 <label class="row" style="display:none"><b>Bottom line on every screen<small>(no longer used: games fill the screen)</small></b><input class="sw" type="checkbox" id="bot_all"></label>
@@ -128,8 +136,8 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <button class="btn" id="wok">OK, start the ticker</button></div></div>
 <nav class="tabs"><p id="msg"></p><div class="tb" id="tabs"></div></nav>
 </main><script>
-var S=null,LG={},MAIN=['NFL','NBA','NHL','MLB','CFB','CBB'],LV=[['line','Their game + other scores (best)','Their game stays up, with the other scores moving along the bottom. No weather or trivia until it ends.'],['full','Only their game','Their game on the whole screen, with every play. Nothing else until it ends.'],['turns','Take turns','Their game takes turns with everything else.']],SW=['grid','college_all','standings','rankings','cards','news','anim','detail'];
-var M=[['mix','\u{1F500}','Mix','Takes turns: your games, weather and trivia.'],['sports','\u{1F3C8}','Sports','Games only. Shows the clock when nothing is on.'],['weather','⛅','Weather','Weather only.'],['trivia','❓','Trivia','Trivia questions, then the answer.']];
+var S=null,LG={},MAIN=['NFL','NBA','NHL','MLB','CFB','CBB'],LV=[['line','Their game + other scores (best)','Their game stays up, with the other scores moving along the bottom. No weather or trivia until it ends.'],['full','Only their game','Their game on the whole screen, with every play. Nothing else until it ends.'],['turns','Take turns','Their game takes turns with everything else.']],SW=['stocks_on','headlines','grid','college_all','standings','rankings','cards','news','anim','detail'];
+var M=[['mix','\u{1F500}','Mix','Takes turns: your games, weather, stocks, news and trivia.'],['sports','\u{1F3C8}','Sports','Games only. Shows the clock when nothing is on.'],['weather','⛅','Weather','Weather only.'],['trivia','❓','Trivia','Trivia questions, then the answer.'],['news','\u{1F4F0}','News','News headlines only.'],['stocks','\u{1F4C8}','Stocks','Stock prices only.']];
 var T=[['home','\u{1F3E0}','Home'],['teams','\u{1F3C6}','Teams'],['screen','\u{1F4FA}','Screen'],['set','⚙️','Settings']],tab='home',mt=0;
 function $(i){return document.getElementById(i)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
@@ -155,7 +163,7 @@ function draw(){
  var m=$('modes');m.innerHTML='';M.forEach(function(x){var b=el('button','big'+(S.mode==x[0]?' on':''));b.appendChild(el('span','',x[1]));b.appendChild(document.createTextNode(x[2]));b.onclick=function(){send({mode:x[0]})};m.appendChild(b);if(S.mode==x[0])$('mhelp').textContent=x[3]});
  $('br').value=S.bright;$('tone').value=S.tone==null?1:S.tone;$('logo').value=S.logo==null?48:S.logo;$('amps').value=S.amps==null?3:S.amps;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('setup_lock').checked=!!S.setup_lock;$('upsets').checked=S.upsets!==false;$('wxwarn').checked=S.wxwarn!==false;$('night').checked=S.night=='dim';$('auto_update').checked=S.auto_update!==false;$('upd').textContent=S.update||'';$('status').textContent=S.status||'';
  if(document.activeElement!=$('note')&&document.activeElement!=$('ndays'))$('note').value=S.note||'';$('nnow').textContent=S.note?(S.note_until?'Showing until '+new Date(S.note_until*1000).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'}):'Showing until you clear it'):'';$('hold').checked=S.hold;if(document.activeElement!=$('delay'))$('delay').value=S.delay||0;$('delayV').textContent=S.delay?S.delay+' seconds':'Off';
- var bb=$('bots');bb.innerHTML='';[['scores','Other games'],['live','Live games and my teams'],['weather','Weather'],['clock','Date and time'],['off','Nothing']].forEach(function(x){var b=el('button','chip'+(S.bot==x[0]?' on':''),x[1]);b.onclick=function(){send({bot:x[0]})};bb.appendChild(b)});
+ var bb=$('bots');bb.innerHTML='';[['scores','Other games'],['live','Live games and my teams'],['weather','Weather'],['stocks','Stocks'],['news','News'],['clock','Date and time'],['off','Nothing']].forEach(function(x){var b=el('button','chip'+(S.bot==x[0]?' on':''),x[1]);b.onclick=function(){send({bot:x[0]})};bb.appendChild(b)});
  var t=$('teams');t.innerHTML='';S.teams.forEach(function(x,i){var r=el('div','row');var d=el('span','dot');d.style.background=dc(x[4],x[5]);r.appendChild(d);var n=el('b','',x[3]);n.appendChild(el('small','',LG[x[0]]||x[0]));r.appendChild(n);var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+x[3]);b.onclick=function(){var a=S.teams.slice();a.splice(i,1);send({teams:a}).then(function(){msg('Removed '+x[3]+'.')})};r.appendChild(b);t.appendChild(r)});
  if(!S.teams.length)t.appendChild(el('p','note','No teams yet. Add one below.'));
  $('add').hidden=S.teams.length>=S.max_teams||!$('pick').hidden;
@@ -167,6 +175,12 @@ function draw(){
   var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+(x[1]||x[0]));b.onclick=function(){var a=pl.map(function(y){return y[0]});a.splice(i,1);send({places:a}).then(function(){msg('Removed '+(x[1]||x[0])+'.')})};r.appendChild(b);pb.appendChild(r)});
  $('padd').hidden=pl.length>=3;
  $('town').textContent=!pl.length?'No weather until you add a town. It saves when you tap Done.':pl.some(function(x){return !x[1]})?'Looking that up… give it a minute. If it stays blank, try the ZIP code.':pl.length>=3?'That is the most. Remove one to add another.':'';
+ var sb=$('stocks');sb.innerHTML='';S.stocks.forEach(function(x,i){var q=S.quotes[x],bad=S.stocks_bad.indexOf(x)>=0,r=el('div','row'),n=el('b','',q?q[0]:S.stock_names[x]||x);
+  n.appendChild(el('small','',bad?'No prices found for '+x+'. Check the symbol.':q?q[1]+'   '+q[2]:'Getting the price…'));r.appendChild(n);
+  var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+x);b.onclick=function(){var a=S.stocks.slice();a.splice(i,1);send({stocks:a})};r.appendChild(b);sb.appendChild(r)});
+ var sp=$('spicks');sp.innerHTML='';S.stock_picks.forEach(function(x){var on=S.stocks.indexOf(x[0])>=0,b=el('button','chip'+(on?' on':''),x[1]);b.onclick=function(){var a=S.stocks.slice(),i=a.indexOf(x[0]);if(i>=0)a.splice(i,1);else a.push(x[0]);send({stocks:a}).then(later)};sp.appendChild(b)});
+ $('sadd').hidden=S.stocks.length>=S.max_stocks;$('smsg').textContent=S.stocks.length>=S.max_stocks?'That is the most. Remove one to add another.':'';
+ var tb=$('topics');tb.innerHTML='';S.all_topics.forEach(function(x){var on=S.topics.indexOf(x[0])>=0,b=el('button','chip'+(on?' on':''),x[1]);b.onclick=function(){var a=S.topics.slice(),i=a.indexOf(x[0]);if(i>=0)a.splice(i,1);else a.push(x[0]);send({topics:a})};tb.appendChild(b)});
  var c=$('cats');c.innerHTML='';S.cats.forEach(function(g){var on=S.cats_off.indexOf(g)<0;var b=el('button','chip'+(on?' on':''),g);b.onclick=function(){var a=S.cats_off.slice(),i=a.indexOf(g);if(i>=0)a.splice(i,1);else a.push(g);send({cats_off:a})};c.appendChild(b)});
  var sl=S.sleep||[0,0];['s0','s1'].forEach(function(id,k){var s=$(id);if(!s.options.length)for(var h=0;h<24;h++){var o=el('option','',hr(h));o.value=h;s.appendChild(o)}s.value=sl[k]});
  var o=$('order');if(!o.options.length)['RGB','RBG','GRB','GBR','BRG','BGR'].forEach(function(v){var e=el('option','','Color setting '+v);e.value=v;o.appendChild(e)});o.value=S.order;
@@ -193,6 +207,12 @@ $('place').onchange=function(){var f=this,v=f.value.trim(),a=PL().map(function(y
  if(a.some(function(y){return y.toLowerCase()==v.toLowerCase()})){msg('That town is already on the list.');return}
  send({places:a.concat([v])}).then(function(){msg('Added. Looking up the weather…');setTimeout(load,6000);setTimeout(load,15000)})};
 $('place').onkeydown=function(e){if(e.key=='Enter')this.blur()};
+function later(){setTimeout(load,4000);setTimeout(load,10000)}
+$('stock').onchange=function(){var f=this,v=f.value.trim().toUpperCase();if(!v)return;f.value='';
+ if(!/^\^?[A-Z0-9.=-]{1,10}$/.test(v)){msg('A symbol is a few letters, like AAPL or F.');return}
+ if(S.stocks.indexOf(v)>=0){msg(v+' is already on the list.');return}
+ send({stocks:S.stocks.concat([v])}).then(function(){msg('Added '+v+'. Getting its price…');later()})};
+$('stock').onkeydown=function(e){if(e.key=='Enter')this.blur()};
 $('upsets').onchange=function(){send({upsets:this.checked})};$('wxwarn').onchange=function(){send({wxwarn:this.checked})};$('auto_update').onchange=function(){send({auto_update:this.checked})};
 $('night').onchange=function(){send({night:this.checked?'dim':'off'})};
 $('nsave').onclick=function(){send({note:$('note').value,note_days:+$('ndays').value})};$('nclear').onclick=function(){$('note').value='';send({note:''})};

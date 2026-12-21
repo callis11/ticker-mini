@@ -27,14 +27,14 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.2"
+VERSION = "3.3"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
 AP_NAME = "ScoreBoxTicker-Setup"
 LIVES = ("line", "full", "turns")        # while my team plays: their game + the bottom line, their game alone, or take turns
-MODES = ("mix", "sports", "weather", "trivia")
-BOTS = ("scores", "live", "weather", "clock", "off")
+MODES = ("mix", "sports", "weather", "trivia", "news", "stocks")
+BOTS = ("scores", "live", "weather", "stocks", "news", "clock", "off")
 # The same settings as the small board (board/main.py), so a friend's settings carry straight over ...
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
            "mode": "mix", "bright": 75, "amps": 4, "tone": 1, "logo": 48, "logos": True, "alerts": True,
@@ -49,10 +49,12 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            # ... and the new ones, for what only the Pi can do
            # (the extras start off: a friend's ticker is about their teams, last night's games, weather and trivia)
            "grid": False, "college_all": False, "detail": False, "cards": True, "standings": False, "rankings": False,
-           "news": False, "anim": True, "cfgv": 2, "zone": "", "hw": "", "last_ip": "",
+           "news": False, "anim": True, "cfgv": 2,
+           # stocks and news headlines (3.3): both take a turn in Mix, and either can run along the bottom line
+           "stocks_on": True, "stocks": ["^GSPC", "^DJI", "^IXIC"], "headlines": True, "topics": ["top"], "zone": "", "hw": "", "last_ip": "",
            "live": "line", "pick": None,
            "mapping": "adafruit-hat-pwm", "slowdown": 2, "pwm_bits": 11, "pwm_lsb": 130}
-SWITCHES = ("logos", "alerts", "bot_all", "hold", "upsets", "wxwarn", "auto_update", "setup_lock", "welcomed",
+SWITCHES = ("stocks_on", "headlines", "logos", "alerts", "bot_all", "hold", "upsets", "wxwarn", "auto_update", "setup_lock", "welcomed",
             "grid", "college_all", "detail", "cards", "standings", "rankings", "news", "anim")
 KEEP = ("order", "panel", "ap_key", "mapping", "slowdown", "pwm_bits", "pwm_lsb", "amps", "hw")   # belong to the parts, not the owner
 MAX_TEAMS = 40
@@ -99,6 +101,8 @@ def clean_cfg(d):
     if not c["places"] and c["place"]:
         c["places"] = [[c["place"], c["town"], c["lat"], c["lon"]]]
     c["leagues"] = [x for x in LEAGUE_ORDER if x in c["leagues"]]
+    c["stocks"] = tp_data.clean_symbols(c["stocks"])
+    c["topics"] = [x for x in tp_data.NEWS if x in c["topics"]]
     if c["hw"] != "pi":                     # settings that came from a small board: its power plug was a different one
         c["hw"], c["amps"] = "pi", 4
     return c
@@ -193,6 +197,9 @@ class App:
         self.boards, self.past, self.team_games = {}, {}, {}
         self.last, self.nexts, self.streaks, self.tstats = {}, {}, {}, {}
         self.details, self.tables, self.ranks, self.heads = {}, {}, {}, {}
+        self.quotes, self.quotes_at, self.stocks_bad = {}, 0, []      # stock prices by symbol, when they came, symbols Yahoo does not know
+        self.stories = {}                                             # kind of news -> [(headline, whose)]
+        self.stocki = 0
         self.wx, self.wxs, self.warns, self.warn_seen = None, {}, [], set()
         self.lists = set()
         # download bookkeeping
@@ -262,7 +269,10 @@ class App:
         out = {k: c[k] for k in ("name", "mode", "bright", "tone", "amps", "logo", "hold", "delay", "bot", "place", "town", "teams",
                                  "leagues", "cats_off", "sleep", "order", "night", "note", "note_until", "mapping", "slowdown", "pwm_bits", "live", "pick") + SWITCHES}
         out.update(v=VERSION, pi=True, max_teams=MAX_TEAMS, places=[[p[0], p[1]] for p in c["places"]], all=list(TEAM_LEAGUES),
-                   all_lg=[[k, tp_data.LEAGUES[k][2]] for k in LEAGUE_ORDER], cats=self.trivia.cats, pick_name=self.pick_name(), ip=self.ip, busy=list(self.lists),
+                   all_lg=[[k, tp_data.LEAGUES[k][2]] for k in LEAGUE_ORDER], cats=self.trivia.cats, stocks=c["stocks"], stocks_bad=[x for x in self.stocks_bad if x in c["stocks"]],
+                   quotes={q["sym"]: [q["name"], tp_data.price_text(q["price"]), tp_data.pct_text(q["pct"], True)] for q in self.stock_list()},
+                   stock_picks=[list(x) for x in tp_data.STOCK_PICKS], max_stocks=tp_data.MAX_STOCKS, stock_names={x: tp_data.stock_name(x) for x in c["stocks"]}, topics=c["topics"],
+                   all_topics=[[k, v[0]] for k, v in tp_data.NEWS.items()], pick_name=self.pick_name(), ip=self.ip, busy=list(self.lists),
                    status=self.status(), wifi=c["ssid"], update="Version " + VERSION + (". " + self.upd_state if self.upd_state else ""))
         return out
 
@@ -374,6 +384,12 @@ class App:
             self.replan = True
         elif k == "teams" and isinstance(v, list):
             c["teams"] = clean_teams(v)
+            self.replan = True
+        elif k == "stocks" and isinstance(v, list):
+            c["stocks"] = tp_data.clean_symbols(v)
+            self.replan = True
+        elif k == "topics" and isinstance(v, list):
+            c["topics"] = [x for x in tp_data.NEWS if x in v]
             self.replan = True
         elif k == "leagues" and isinstance(v, list):
             c["leagues"] = [x for x in LEAGUE_ORDER if x in v]
@@ -706,6 +722,26 @@ class App:
                 out.append((lg, gs))
         return out
 
+    def stock_list(self):
+        """The prices to show, in the phone page's order.  Ones that have gone stale are left out, not shown old."""
+        if not self.quotes_at or time.monotonic() - self.quotes_at > 3600:
+            return []
+        return [self.quotes[s] for s in self.cfg["stocks"] if s in self.quotes]
+
+    def stock_pages(self):
+        syms = [q["sym"] for q in self.stock_list()]
+        return [syms[i:i + 3] for i in range(0, len(syms), 3)]
+
+    def news_items(self):
+        """Headlines of the kinds picked, taking turns: [(headline, whose, kind)]"""
+        rows = [[(h, who, tp) for h, who in self.stories.get(tp) or ()] for tp in self.cfg["topics"]]
+        return [r[i] for i in range(max((len(r) for r in rows), default=0)) for r in rows if i < len(r)]
+
+    def news_pages(self):
+        """The headlines for the full screen: ones short enough to read whole, unless every one is long."""
+        items = self.news_items()
+        return [x for x in items if self.scr.headline_fits(x[0])] or items
+
     def headlines(self):
         """One headline per team, a different one each half hour."""
         k = int(time.time() // 1800)
@@ -880,6 +916,25 @@ class App:
                             self.dirty = time.monotonic()
                     return 900
                 out.append(("wx:" + p[0], tp_data.fetch_weather, (p[2], p[3]), wx))
+        if c["stocks"] and (c["stocks_on"] or c["mode"] == "stocks" or c["bot"] == "stocks"):
+            def prices(r):
+                for q in r["quotes"]:
+                    self.quotes[q["sym"]] = q
+                self.stocks_bad, self.quotes_at, self.strip_dirty = r["bad"], time.monotonic(), True
+                if not self.plan:
+                    self.replan = True
+                live = [q["sym"] for q in r["quotes"] if q["hours"]]
+                # every 2 minutes while the market is open; coins (which never close) every 5 on their own; else every 15
+                return 900 if not live else 300 if all(x.endswith("-USD") for x in live) else 120
+            out.append(("stk:" + ",".join(c["stocks"]), tp_data.fetch_stocks, (list(c["stocks"]),), prices))
+        if c["topics"] and (c["headlines"] or c["mode"] == "news" or c["bot"] == "news"):
+            for tp in c["topics"]:
+                def stories(r, tp=tp):
+                    self.stories[tp], self.strip_dirty = r, True
+                    if not self.plan:
+                        self.replan = True
+                    return 1200                                                  # every 20 minutes is plenty, and polite
+                out.append(("hl:" + tp, tp_data.fetch_headlines, (tp, [lg for lg in c["leagues"] if lg not in FIELD]), stories))
         if c["wxwarn"] and c["places"] and c["places"][0][2] is not None:
             out.append(("nws", tp_data.fetch_warnings, (c["places"][0][2], c["places"][0][3]), self.got_warnings))
         for t in c["teams"]:
@@ -1034,7 +1089,7 @@ class App:
                 self.pool = None
                 gap = 5
             except tp_data.NetError as e:
-                gap = 30 if key[:2] in ("b:", "t:", "d:") else 120 if key.startswith(("logo", "loc", "wx", "l:")) else 900
+                gap = 30 if key[:2] in ("b:", "t:", "d:") else 120 if key.startswith(("logo", "loc", "wx", "l:")) else 300 if key.startswith("stk") else 900
                 if not key.startswith("p:"):
                     self.problem(key, str(e))
             except cf.CancelledError:
@@ -1265,6 +1320,20 @@ class App:
         both = c["bot"] == "weather" and c["bot_all"]
         if m == "weather" or (m == "mix" and c["places"] and not both):
             plan += [("weather", i, 8) for i in range(max(1, len(c["places"])))]
+        if m == "stocks" or (m == "mix" and c["stocks_on"]):
+            pages = self.stock_pages()
+            n = len(pages) if m == "stocks" else min(1, len(pages))          # in Mix: one page a round, a different one each time
+            plan += [("stocks", pages[(self.stocki + i) % len(pages)], 8) for i in range(n)]
+            self.stocki += n
+            if m == "stocks" and not pages:
+                plan.append(("clock", "GETTING PRICES" if c["stocks"] else "ADD STOCKS ON THE PHONE PAGE", 6))
+        if m == "news" or (m == "mix" and c["headlines"]):
+            items = self.news_pages()
+            n = min(len(items), 8 if m == "news" else 2)                     # in Mix: two headlines a round
+            plan += [("headline", items[(self.newsi + i) % len(items)], 9) for i in range(n)]
+            self.newsi += n
+            if m == "news" and not items:
+                plan.append(("clock", "GETTING THE NEWS" if c["topics"] else "PICK NEWS ON THE PHONE PAGE", 6))
         if m in ("trivia", "mix"):
             t = self.local()
             h = tp_data.history_today(os.path.join(BOARD, "history.txt"), t[1], t[2])
@@ -1347,6 +1416,10 @@ class App:
             return s.rolling(self, n, s.rank_rows(self, data, rows), el, dur)
         if kind == "field":
             return s.rolling(self, data.name.upper(), s.field_rows(self, data), el, dur, 12)
+        if kind == "stocks":
+            return s.stocks(self, data)
+        if kind == "headline":
+            return s.headline(self, data)
         if kind == "weather":
             p = self.cfg["places"]
             if data < len(p):

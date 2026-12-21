@@ -76,6 +76,22 @@ def espn():
         last, nxt, run = t.fetch_schedule("NFL", "8")
         return "last game %s, %d to come, streak %s" % ("found" if last else "missing", len(nxt), run or "none")
     one("Lions schedule", sched)
+
+    if not hasattr(t, "fetch_stocks"):
+        say(None, "stocks and news", "not checked (the ticker on this Pi is older than version 3.3: update it, then run this again)")
+    else:
+        def prices():
+            r = t.fetch_stocks(["^GSPC", "^DJI", "AAPL"])
+            return ", ".join("%s %s %s" % (q["name"], t.price_text(q["price"]), t.pct_text(q["pct"], True)) for q in r["quotes"]) + (
+                "" if any(q["open"] for q in r["quotes"]) else " (market closed)")
+        one("stock prices", prices)
+        one("a wrong stock symbol", lambda: "told apart: " + ",".join(t.fetch_stocks(["AAPL", "ZZZZQ"])["bad"]))
+        for topic, (label, _, feeds) in t.NEWS.items():                   # every feed in line, so we know which ones answer here
+            for host, path, who in feeds:
+                def feed(host=host, path=path, who=who):
+                    rows = t.fetch_feed(host, path, who, ["NFL", "NBA"])
+                    return "%d headlines, first: %s%s" % (len(rows), rows[0][0][:48], " (%s)" % rows[0][1] if rows[0][1] else "") if rows else ""
+                one("news, %s, from %s" % (label.lower(), "ESPN's lists" if host == "espn" else host), feed)
     for lg in ("NFL", "NBA", "NHL"):
         g = next((g for s in ("in", "post") for g in games.get(lg, ()) if g.state == s), None)
         if g:

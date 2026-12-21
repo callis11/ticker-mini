@@ -11,6 +11,7 @@ import re
 import sys
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PIL import Image, ImageDraw, ImageFont
@@ -51,6 +52,9 @@ class World:
         self.down = False             # ESPN not answering
         self.hits = {}
         self.release = None           # {path: bytes} for the update test
+        self.yahoo_down = 0           # 1 = Yahoo's first address is not answering, 2 = neither is
+        self.google_down = False      # Google News turning us away
+        self.market_open = True
         self.old = None               # a small board's /s page
 
 
@@ -249,6 +253,28 @@ def picture(folder, key):
     return None
 
 
+STOCKS = {"^GSPC": (6123.45, 6072.10, "INDEX"), "^DJI": (44210.3, 44388.9, "INDEX"), "^IXIC": (21345.67, 21290.1, "INDEX"), "AAPL": (278.52, 276.2, "EQUITY"),
+          "NVDA": (1023.4, 1061.9, "EQUITY"), "F": (11.02, 11.02, "EQUITY"), "BTC-USD": (104233.5, 101900.0, "CRYPTOCURRENCY")}
+# Made-up headlines from made-up papers (nothing here is real news).
+STORIES = {"top": ["City council approves new riverfront park after two-year debate - The Daily Example", "Scientists map a deep-sea canyon with robot submarines - Example Wire",
+                   "Winter storm expected to bring a foot of snow to the Great Lakes - Stand-in News", "Local bakery sets a record with the world&apos;s largest cinnamon roll - The Sample Times"],
+           "BUSINESS": ["Automaker announces a new battery plant in the Midwest - Example Wire", "Coffee prices ease after a strong harvest - The Sample Times"],
+           "TECHNOLOGY": ["New phone folds into thirds and still fits in a pocket - Stand-in News", "Libraries lend out telescopes as stargazing takes off - The Daily Example"],
+           "SPORTS": ["Rookie goalie stops 45 shots in a debut to remember - Example Wire"]}
+
+
+def _rss(titles, cdata=False):
+    items = "".join("<item><title>%s</title><link>https://example.com/x</link><pubDate>Mon, 21 Dec 2026 09:02:39 -0500</pubDate>%s</item>" % (
+        "<![CDATA[%s]]>" % t if cdata else t, '<source url="https://example.com">%s</source>' % t.rsplit(" - ", 1)[1] if " - " in t and not cdata else "") for t in titles)
+    return '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Stand-in feed</title>%s</channel></rss>' % items
+
+
+FEEDS = {"news.google.com": lambda p: _rss(STORIES[p.rsplit("/", 1)[-1]] if p.rsplit("/", 1)[-1] in STORIES else STORIES["top"]),
+         "feeds.npr.org": lambda p: _rss(["Stand-in headline number one for the fallback test", "Stand-in headline number two &amp; a little more"]),
+         "feeds.bbci.co.uk": lambda p: _rss(["Stand-in headline from the third feed in line", "Another stand-in headline from the third feed"], True),
+         "www.espn.com": lambda p: _rss(["Stand-in sports headline from the sports feed"], True)}
+
+
 def answer(host, path):
     """(status, bytes, type)"""
     p, _, q = path.partition("?")
@@ -285,6 +311,22 @@ def answer(host, path):
         return J(WX)
     if host == "geocoding-api.open-meteo.com":
         return J(GEO)
+    if host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+        if W.yahoo_down >= (1 if host.startswith("query1") else 2):
+            return 429, b"Too Many Requests", "text/plain"
+        sym = urllib.parse.unquote(p.rsplit("/", 1)[-1])
+        if sym not in STOCKS:
+            return 404, json.dumps({"chart": {"result": None, "error": {"code": "Not Found", "description": "No data found, symbol may be delisted"}}}).encode(), "application/json"
+        price, prev, kind = STOCKS[sym]
+        now = time.time()
+        a, b = (now - 3600, now + 3600) if W.market_open else (now - 30000, now - 9000)
+        return J({"chart": {"result": [{"meta": {"symbol": sym, "currency": "USD", "instrumentType": kind, "regularMarketPrice": price, "chartPreviousClose": prev,
+                                                 "regularMarketTime": int(now - 40 if W.market_open else b), "currentTradingPeriod": {"regular": {"start": int(a), "end": int(b)}}},
+                                        "timestamp": [int(now)], "indicators": {"quote": [{"close": [price]}]}}], "error": None}})
+    if host in FEEDS:
+        if host == "news.google.com" and W.google_down:
+            return 503, b"", "text/plain"
+        return 200, FEEDS[host](p).encode(), "text/xml"
     if host == "api.weather.gov":
         return J({"features": [{"properties": {"event": "Winter Storm Warning", "severity": "Severe", "ends": "2026-12-20T19:00:00-05:00"}}] if W.warn else []})
     if host == "raw.githubusercontent.com" and W.release:

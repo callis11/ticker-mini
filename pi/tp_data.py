@@ -7,6 +7,7 @@ helper process, so unpacking a big page never makes the scrolling line stutter.
 ESPN does not document these pages.  Every reader below steps over anything missing instead of failing.
 """
 import gzip
+import html
 import io
 import json
 import os
@@ -741,6 +742,188 @@ def fetch_warnings(lat, lon):
             if x not in out and len(out) < 3:
                 out.append(x)
     return out
+
+
+# ---------------------------------------------------------------- stocks
+# Yahoo Finance's public chart feed: no account or key, prices about 15 minutes behind (the same one the bar ticker uses).
+YAHOO = ("query1.finance.yahoo.com", "query2.finance.yahoo.com")
+BROWSER = {"User-Agent": "Mozilla/5.0 (X11; Linux aarch64) ScoreBoxTicker"}       # Yahoo turns plain programs away
+STOCK_NAMES = {"^GSPC": "S&P 500", "^DJI": "DOW", "^IXIC": "NASDAQ", "^RUT": "RUSSELL", "^VIX": "VIX"}
+STOCK_PICKS = (("^GSPC", "S&P 500"), ("^DJI", "Dow"), ("^IXIC", "Nasdaq"), ("BTC-USD", "Bitcoin"))    # one-tap ones on the phone page
+MAX_STOCKS = 12
+
+
+def clean_symbols(lst):
+    """Symbols as typed on the phone: capitals, letters / numbers / . - = and a leading ^ for the indexes."""
+    out = []
+    for s in lst if isinstance(lst, list) else []:
+        s = str(s).strip().upper()
+        if re.fullmatch(r"\^?[A-Z0-9.\-=]{1,10}", s) and s not in out:
+            out.append(s)
+    return out[:MAX_STOCKS]
+
+
+def stock_name(sym):
+    return STOCK_NAMES.get(sym, sym[:-4] if sym.endswith("-USD") else sym.lstrip("^"))
+
+
+def price_text(p):
+    return "{:,.0f}".format(p) if p >= 1000 else "{:,.2f}".format(p) if p >= 1 else "{:.4f}".format(p)
+
+
+def pct_text(p, sign=False):
+    t = ("%.2f%%" if abs(p) < 10 else "%.1f%%") % abs(p)
+    return (("+" if p >= 0 else "-") + t) if sign else t
+
+
+def _num(v):
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def us_market_open(now):
+    """New York trading hours, Monday to Friday (used only when Yahoo does not say)."""
+    try:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        t = datetime.fromtimestamp(now, ZoneInfo("America/New_York"))
+    except Exception:
+        return False
+    return t.weekday() < 5 and (9, 30) <= (t.hour, t.minute) < (16, 0)
+
+
+def parse_quote(sym, j, now=None):
+    """Yahoo's answer for one symbol -> {"sym", "name", "price", "pct", "open", "hours"}.  NetError if it holds no price."""
+    now = time.time() if now is None else now
+    m = _d(_d((_l(_d(_d(j).get("chart")).get("result")) or [{}])[0]).get("meta"))
+    price = _num(m.get("regularMarketPrice"))
+    if price is None or price <= 0:
+        raise NetError("no price for " + sym)
+    prev = _num(m.get("previousClose")) or _num(m.get("chartPreviousClose")) or price
+    reg = _d(_d(m.get("currentTradingPeriod")).get("regular"))
+    a, b, t = _num(reg.get("start")), _num(reg.get("end")), _num(m.get("regularMarketTime"))
+    if _s(m.get("instrumentType")).upper() == "CRYPTOCURRENCY" or sym.endswith("-USD"):
+        hours = is_open = True                           # coins trade round the clock
+    elif a and b:
+        hours = a <= now < b
+        is_open = hours and (t is None or now - t < 6 * 3600)             # (on a holiday the last trade is a day old)
+    else:
+        hours = is_open = us_market_open(now)
+    # "hours": inside trading hours by the clock, so worth asking again soon even if the day's first trade is not in yet
+    return {"sym": sym, "name": stock_name(sym), "price": price, "pct": 100.0 * (price - prev) / prev if prev else 0.0,
+            "open": bool(is_open), "hours": bool(hours)}
+
+
+def fetch_stocks(symbols):
+    """{"quotes": [...in the order asked...], "bad": [symbols Yahoo does not know]}.
+    NetError when Yahoo cannot be reached at all (a symbol that merely fails keeps its last price in the program)."""
+    quotes, bad, down, err = [], [], 0, None
+    for sym in symbols:
+        got = None
+        for host in YAHOO:
+            try:
+                got = parse_quote(sym, json.loads(get(host, "/v8/finance/chart/%s?range=1d&interval=1d" % urllib.parse.quote(sym),
+                                                      timeout=8, headers=BROWSER, cap=400_000)))
+                break
+            except NetError as e:
+                err = e
+                if str(e).startswith(("404", "400", "no price")):
+                    got = False                                # Yahoo answered: it has no such symbol
+                    break
+            except ValueError:
+                err = NetError("unreadable page from Yahoo")
+        if not FAKE:
+            time.sleep(.3)                                     # Yahoo turns away anything that asks too fast
+        if got:
+            quotes.append(got)
+            down = 0
+        elif got is False:
+            bad.append(sym)
+            down = 0
+        else:
+            down += 1
+            if down >= 2 and not quotes:
+                raise err                                      # Yahoo is not answering: no point trying the rest now
+    if not quotes and not bad and symbols:
+        raise err or NetError("no prices")
+    return {"quotes": quotes, "bad": bad}
+
+
+# ---------------------------------------------------------------- news headlines
+# Each kind of news has a list of free feeds, tried in order until one answers: (host, path, whose headlines).
+# With no name given, each headline carries its own (Google News gathers them from many papers and stations).
+GOOGLE = "?hl=en-US&gl=US&ceid=US:en"
+NEWS = {
+    "top": ("Top stories", "NEWS", (("news.google.com", "/rss" + GOOGLE, ""), ("feeds.npr.org", "/1001/rss.xml", "NPR"),
+                                    ("feeds.bbci.co.uk", "/news/rss.xml", "BBC"))),
+    "sports": ("Sports", "SPORTS NEWS", (("espn", "", "ESPN"), ("www.espn.com", "/espn/rss/news", "ESPN"),
+                                         ("news.google.com", "/rss/headlines/section/topic/SPORTS" + GOOGLE, ""))),
+    "business": ("Business", "BUSINESS NEWS", (("news.google.com", "/rss/headlines/section/topic/BUSINESS" + GOOGLE, ""),
+                                               ("feeds.npr.org", "/1006/rss.xml", "NPR"), ("feeds.bbci.co.uk", "/news/business/rss.xml", "BBC"))),
+    "tech": ("Technology", "TECH NEWS", (("news.google.com", "/rss/headlines/section/topic/TECHNOLOGY" + GOOGLE, ""),
+                                         ("feeds.npr.org", "/1019/rss.xml", "NPR"), ("feeds.bbci.co.uk", "/news/technology/rss.xml", "BBC"))),
+}
+_KEEP = set("\u2018\u2019\u201c\u201d\u2013\u2014\u2026")          # curly quotes, long dashes, "..." (the drawing turns them plain)
+
+
+def _text(x):
+    """The words inside a feed's tag: CDATA wrapper off, entities turned back into letters, no tags, one line."""
+    m = re.match(r"\s*<!\[CDATA\[(.*?)\]\]>\s*$", x, re.S)
+    x = m.group(1) if m else html.unescape(x)
+    x = html.unescape(re.sub(r"<[^>]{0,200}>", "", x))
+    return " ".join("".join(c for c in x if (" " <= c and ord(c) < 0x250) or c in _KEEP or c in "\n\t").split())
+
+
+def parse_feed(text, source=""):
+    """Headlines from an RSS or Atom feed: [(headline, whose)], newest first as the feed has them."""
+    out, seen = [], set()
+    for m in re.finditer(r"<(item|entry)\b.*?</\1\s*>", text, re.S | re.I):
+        t = re.search(r"<title\b[^>]*>(.*?)</title\s*>", m.group(0), re.S | re.I)
+        if not t:
+            continue
+        h, who = _text(t.group(1)), source
+        if not who:
+            s = re.search(r"<source\b[^>]*>(.*?)</source\s*>", m.group(0), re.S | re.I)
+            who = _text(s.group(1)) if s else ""
+            if who and h.endswith(" - " + who):
+                h = h[:-len(who) - 3].rstrip()
+            elif not who and " - " in h:
+                h, who = [x.strip() for x in h.rsplit(" - ", 1)]
+        k = h.lower()
+        if "<" in h or ">" in h:
+            continue                                      # half a tag left behind: a damaged feed, not a headline
+        if 15 <= len(h) <= 170 and k not in seen:
+            seen.add(k)
+            out.append((h, re.sub(r"[<>]", "", who)[:24].strip()))
+        if len(out) >= 12:
+            break
+    return out
+
+
+def fetch_feed(host, path, source, leagues=()):
+    if host == "espn":                                    # ESPN's own headline lists for the leagues followed
+        rows = []
+        for lg in list(leagues)[:3] or ["NFL"]:
+            try:
+                arts = _l(espn(SITE + LEAGUES[lg][0] + "/news").get("articles"))
+            except (NetError, KeyError):
+                continue
+            rows.append([" ".join(_s(_d(a).get("headline")).split()) for a in arts][:6])
+        mixed = [r[i] for i in range(6) for r in rows if i < len(r)]
+        return [(h, source) for h in dict.fromkeys(mixed) if 15 <= len(h) <= 170][:12]
+    return parse_feed(get(host, path, timeout=12, headers=BROWSER, cap=3_000_000).decode("utf-8", "replace"), source)
+
+
+def fetch_headlines(topic, leagues=()):
+    """[(headline, whose)] for one kind of news, from the first of its feeds that answers."""
+    err = None
+    for host, path, source in NEWS[topic][2]:
+        try:
+            rows = fetch_feed(host, path, source, leagues)
+            if rows:
+                return rows
+        except NetError as e:
+            err = e
+    raise err or NetError("no headlines for " + topic)
 
 
 # ---------------------------------------------------------------- trivia and this day in history
