@@ -32,6 +32,9 @@ Panel defaults: adafruit-hat-pwm, slowdown 2, pwm_bits 9, lsb 130 ns (guess betw
 **In:** everything the Interstate does, 4-at-once live grid, no game limit, unlimited teams (40), team cards (record, standing, streak, last, countdown) and next 3 games, live game pages
 (last play, leaders, stats, scoring, win chance), standings, Top 25, news, animations (touchdown, field goal, goal, home run, buzzer-beater, win, upset).
 
+Dec 21: `mapping` can be "regular" (jumper wires or a Triple Bonnet, `install.sh --wires`; wiring table in pi/README.md, from the LED library's standard pinout, untested here);
+`--demo` and `demo-windows.bat` run it on a laptop with live ESPN (untested on Windows itself).
+
 **Left to do**
 1. First real run: does install.sh build the LED library (three ways are tried), do the panels light, refresh and colours, hotspot + pop-up page on an iPhone, unplug test, overlay really on (`findmnt /`).
 2. Compare every ESPN page with the live one: summary (leaders, stats, scoring, win probability), standings, rankings, news, golf, NASCAR were written from what is known of

@@ -384,7 +384,7 @@ class Panel:
                 setattr(o, k, v)
             except Exception as e:                # an older library, or the emulator, without this setting
                 print("LED setting", k, "skipped:", e)
-        put("hardware_mapping", cfg.get("mapping") if cfg.get("mapping") in ("adafruit-hat-pwm", "adafruit-hat") else "adafruit-hat-pwm")
+        put("hardware_mapping", cfg.get("mapping") if cfg.get("mapping") in ("adafruit-hat-pwm", "adafruit-hat", "regular") else "adafruit-hat-pwm")
         put("gpio_slowdown", max(0, min(5, int(cfg.get("slowdown", 2)))))
         put("pwm_bits", max(5, min(11, int(cfg.get("pwm_bits", 9)))))
         put("pwm_lsb_nanoseconds", max(50, min(300, int(cfg.get("pwm_lsb", 130)))))

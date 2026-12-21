@@ -524,9 +524,9 @@ def team_card(app, t):
         o = g.other(s)
         app.logos.draw(im, g.lg, o, 0, 55, 18, 16)
         ink(im, 21, 47, ("VS " if s.home else "AT ") + o.abbr, "b11", WHITE)
-        ink(im, 21, 56, when_text(app, g), "b10", GREY)
+        w = max(ink(im, 21, 56, when_text(app, g), "b10", GREY), width("VS " + o.abbr, "b11"))
         cd = countdown(app, g)
-        right(im, W - 1, 50, cd, biggest(cd, 62, ("b16", "b14", "b13", "b12")), GOLD)
+        right(im, W - 1, 50, cd, biggest(cd, W - 25 - w, ("b16", "b14", "b13", "b12", "b11", "b10")), GOLD)
     else:
         center(im, 51, "NO GAME SCHEDULED YET", "b12", GREY)
     return im

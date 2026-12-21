@@ -5,6 +5,7 @@
 #
 # It can be run again at any time (after "sudo sbt unlock").  Add options after "bash -s --":
 #   --no-lock     leave the card writable at the end (for trying things out)
+#   --wires       no single bonnet: the panel is on jumper wires (pi/README.md) or a Triple Bonnet
 #   --keep-wifi   leave the Wi-Fi you typed into Raspberry Pi Imager on the card itself
 set -euo pipefail
 
@@ -14,9 +15,9 @@ DATA=/var/lib/scoreboxticker
 FW=/boot/firmware
 LIB=/opt/rpi-rgb-led-matrix
 REPO=https://github.com/callis11/ticker-mini.git
-LOCK=1 KEEPWIFI=0
+LOCK=1 KEEPWIFI=0 WIRES=0
 for a in "$@"; do
-    case "$a" in --no-lock) LOCK=0 ;; --keep-wifi) KEEPWIFI=1 ;; *) echo "unknown option $a"; exit 2 ;; esac
+    case "$a" in --no-lock) LOCK=0 ;; --keep-wifi) KEEPWIFI=1 ;; --wires) WIRES=1 ;; *) echo "unknown option $a"; exit 2 ;; esac
 done
 step() { echo; echo "=== $*"; }
 stop() { echo; echo "STOPPED: $*" >&2; exit 1; }
@@ -91,6 +92,17 @@ systemctl daemon-reload
 systemctl enable scoreboxticker-data scoreboxticker
 systemctl start scoreboxticker-data
 mountpoint -q "$DATA" || stop "the writable part could not be opened: journalctl -u scoreboxticker-data"
+
+SLOW=2; grep -q "Raspberry Pi 4" /proc/device-tree/model 2>/dev/null && SLOW=4
+SBT_DATA="$DATA" WIRES="$WIRES" SLOW="$SLOW" "$PY" - <<'PYEND'
+import os, sys
+sys.path.insert(0, "/opt/scoreboxticker/pi")
+import ticker_pi
+c = ticker_pi.load_cfg()
+c["slowdown"] = max(c["slowdown"], int(os.environ["SLOW"]))
+c["mapping"] = "regular" if os.environ["WIRES"] == "1" else "adafruit-hat-pwm" if c["mapping"] == "regular" else c["mapping"]
+ticker_pi.save_cfg(c)
+PYEND
 
 step "6 of 7: Wi-Fi"
 # The Wi-Fi from Raspberry Pi Imager moves to the writable part, so "Move to a new Wi-Fi" and "Erase everything" on the

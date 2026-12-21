@@ -54,6 +54,28 @@ It restarts by itself at the end. About a minute later the panels show a QR code
 
 To look at the panels first: `sudo sbt test` shows LEFT / RIGHT, RED / GREEN / BLUE and whole panels in each colour.
 
+## Without the bonnet (a test before it arrives)
+
+Sixteen female-to-female jumper wires from the Pi's pins to the **input** socket of the first panel. Everything off while wiring. Go by the letters
+printed beside the panel's socket. Pin numbers count along the Pi's 40-pin header (1 is the corner nearest the SD card, odd numbers on that inner row).
+
+| Panel | Pi pin | Panel | Pi pin |
+| --- | --- | --- | --- |
+| R1 | 23 | G1 | 13 |
+| B1 | 26 | GND | 9 |
+| R2 | 24 | G2 | 21 |
+| B2 | 19 | E | 10 |
+| A | 15 | B | 16 |
+| C | 18 | D | 22 |
+| CLK | 11 | LAT (or STB) | 7 |
+| OE | 12 | GND | 14 |
+
+- The **panels** get 5 V from their own supply through the white plugs, never from the Pi's pins. The **Pi** gets its normal USB supply.
+- Keep the wires short (20 cm or less). Sparkles or shifted lines are normal on loose wires: Settings, Advanced, slower signal.
+- Install with `--wires`: `curl -sSL https://raw.githubusercontent.com/callis11/ticker-mini/main/pi/install.sh | sudo bash -s -- --wires --no-lock`
+- When the bonnet arrives: Settings, Advanced, "Wire soldered (smoothest)", then unplug, swap, plug in, and `sudo sbt lock`.
+- A Triple Bonnet works with the same option (panels on its first output).
+
 ## 5. Bring over a friend's settings (any one of these)
 
 - **Old ticker still working:** plug both in on the same Wi-Fi. New ticker's phone page, Settings, "Replacing an older ticker?": type the
@@ -87,6 +109,10 @@ Phone page, Settings, **Move to a new Wi-Fi** (keeps the teams) or **Erase every
 The tickers check between 3 and 5 AM. A version that will not start is undone by itself. The Interstate tickers never see these.
 
 ## Trying it on a computer
+
+**Windows:** download the repository (green **Code** button, **Download ZIP**), unzip it, open `pi` and double-click `demo-windows.bat`. Real scores, no Pi needed.
+
+Anything else:
 
 ```
 pip install pillow RGBMatrixEmulator

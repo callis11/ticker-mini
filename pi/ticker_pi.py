@@ -124,9 +124,12 @@ def save_cfg(c):
             f.flush()
             os.fsync(f.fileno())
         os.replace(q + ".new", q)
-    fd = os.open(DATA, os.O_RDONLY)
-    os.fsync(fd)
-    os.close(fd)
+    try:
+        fd = os.open(DATA, os.O_RDONLY)
+        os.fsync(fd)
+        os.close(fd)
+    except OSError:                         # (Windows cannot do this to a folder)
+        pass
 
 
 def notify(msg):
@@ -145,7 +148,7 @@ def _worker():
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     try:
         os.nice(10)                         # the picture always comes first
-    except OSError:
+    except (OSError, AttributeError):       # (Windows has no nice)
         pass
 
 
@@ -299,7 +302,7 @@ class App:
             self.replan = True
         elif k == "tone" and v in (0, 1, 2) or k == "amps" and v in (0, 2, 3, 4, 5, 10) or k == "bot" and v in BOTS or \
                 k == "night" and v in ("off", "dim") or k == "order" and v in self.d.ORDERS or \
-                k == "mapping" and v in ("adafruit-hat-pwm", "adafruit-hat") or k == "slowdown" and v in (0, 1, 2, 3, 4) or \
+                k == "mapping" and v in ("adafruit-hat-pwm", "adafruit-hat", "regular") or k == "slowdown" and v in (0, 1, 2, 3, 4) or \
                 k == "pwm_bits" and v in range(5, 12):
             c[k] = v
             self.replan |= k == "bot"
@@ -1373,9 +1376,13 @@ def main():
     a.add_argument("--port", type=int, default=80)
     a.add_argument("--no-wifi", action="store_true", help="leave the network alone")
     a.add_argument("--test", action="store_true", help="only the panel test picture, until Ctrl-C")
+    a.add_argument("--demo", action="store_true", help="on a computer: straight to the scores, no welcome screen")
     o = a.parse_args()
     os.makedirs(DATA, exist_ok=True)
     app = App("emulator" if o.emulator else "none" if o.none else "auto", o.port, wifi=not o.no_wifi)
+    if o.demo:
+        app.cfg["welcomed"] = True
+        app.cfg["last_ip"] = "demo"
     signal.signal(signal.SIGTERM, lambda *_: setattr(app, "quit", True))
     if o.test:
         t0 = time.monotonic()
