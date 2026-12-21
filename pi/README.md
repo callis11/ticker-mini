@@ -3,6 +3,8 @@
 The upgrade for the gift tickers: a Raspberry Pi 3B+ and an Adafruit RGB Matrix Bonnet in place of the Interstate 75 W.
 Same two panels, same phone page and settings, the big bar ticker's logos and letters, and room for every game.
 
+![Every screen, with stand-in logos and scores](screens.png)
+
 **Not yet run on a real Pi** (the parts arrive Dec 22). Everything here was tested on a computer with stand-in scores.
 
 ## Parts for each ticker

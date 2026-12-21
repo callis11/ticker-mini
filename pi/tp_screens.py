@@ -249,13 +249,13 @@ def _names(im, app, g):
     la, lh = lost(g)
     for s, x0, lo in ((g.a, 0, la), (g.h, 64, lh)):
         nm = ("#%d " % s.rank if s.rank <= 25 else "") + s.abbr
-        center(im, 13, nm, biggest(nm, 60, ("b18", "b16", "b14", "b12")), team_rgb(s.color, s.alt), x0, x0 + 64)
+        center(im, 12, nm, biggest(nm, 60, ("b16", "b14", "b12")), team_rgb(s.color, s.alt), x0, x0 + 64)
         if g.state == "pre":
             center(im, 29, s.rec, "b12", GREY, x0, x0 + 64)
         else:
-            center(im, 28, s.score, "o18", GREY if lo else WHITE, x0, x0 + 64)
+            center(im, 25, s.score, "o18", GREY if lo else WHITE, x0, x0 + 64)
             if g.poss == s.id and g.state == "in":
-                rect(im, x0 + 26, 44, 13, 1, GOLD)
+                rect(im, x0 + 26, 41, 13, 1, GOLD)
     if g.state == "pre":
         t = "  ".join(x for x in (g.odds.upper(), "O/U " + g.ou if g.ou else "", tv_name(g.tv, 40, "b12")) if x)
         center(im, 41, cut(t, 124, "b12"), "b12", ICE)
@@ -263,10 +263,10 @@ def _names(im, app, g):
         a, b = status(g)
         t = " ".join(x for x in (a, b, g.down.upper()) if x)
         w = width(t, "b10")
-        center(im, 45, t, "b10", RED if g.rz else GREEN)
-        dot(im, 60 - w // 2, 47)
+        center(im, 43, t, "b10", RED if g.rz else GREEN)
+        dot(im, 59 - w // 2, 45)
     else:
-        center(im, 44, ("FINAL " + _final_word(app, g, time.time())).strip(), "b11", GREY)
+        center(im, 42, ("FINAL " + _final_word(app, g, time.time())).strip(), "b11", GREY)
     return im
 
 
@@ -513,8 +513,8 @@ def team_card(app, t):
     if la is not None:
         k, a, b, d = result(app, t, la)
         x2 = x + ink(im, x, 35, a, "b12", GREEN if k == "W" else RED if k == "L" else WHITE) + 4
-        t = b[3:] + " " + d
-        ink(im, x2, 35, t if width(t, "b12") <= W - x2 else b[3:], "b12", GREY)
+        words = b[3:] + " " + d
+        ink(im, x2, 35, words if width(words, "b12") <= W - x2 else b[3:], "b12", GREY)
     rect(im, 0, 45, W, 1, scale(c, .5))
     g = app.next_game(t)
     if g is not None and g.state == "in":

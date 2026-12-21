@@ -7,7 +7,6 @@ The gift ticker's bigger brother: same phone page, same settings, the bar ticker
     python3 ticker_pi.py --none --port 8080   no panels: the picture is at /frame.png
 """
 import argparse
-import calendar
 import concurrent.futures as cf
 import json
 import multiprocessing
@@ -26,7 +25,7 @@ from datetime import datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
-from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb, DAYS                         # noqa: E402
+from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
 VERSION = "3.0"
 BOARD = os.path.join(os.path.dirname(HERE), "board")

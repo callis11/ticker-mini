@@ -47,6 +47,20 @@ def http(port, path, data=None, pin=None, method=None):
 stage("1. every screen, drawn from the stand-in ESPN's pages")
 app = screens.main()
 
+said = []                                                    # the words on a screen, for checking what a card says
+real_ink = app.scr.ink
+app.scr.ink = lambda im, x, y, s, f, c, *a: (said.append(s), real_ink(im, x, y, s, f, c, *a))[1]
+import tp_draw                                               # noqa: E402
+real_center, app.scr.center = app.scr.center, lambda im, y, s, *a: (said.append(s), real_center(im, y, s, *a))[1]
+real_right, app.scr.right = app.scr.right, lambda im, x, y, s, *a: (said.append(s), real_right(im, x, y, s, *a))[1]
+app.scr.team_card(app, LIONS)
+assert "PLAYING NOW" in said and "10-3" in said and "WON 3" in said and "1ST NFC NORTH" in said, said
+said.clear()
+app.scr.team_card(app, screens.TEAMS[1])
+assert "VS MICH" in said and "IN 5 DAYS" in said and "NO GAME SCHEDULED YET" not in said, said
+app.scr.ink, app.scr.center, app.scr.right = real_ink, real_center, real_right
+print("team cards say the right things")
+
 # ---------------------------------------------------------------- 2
 stage("2. ESPN pages with pieces missing or odd never stop it")
 import random                                                # noqa: E402
