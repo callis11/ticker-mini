@@ -1,0 +1,17 @@
+[Unit]
+Description=ScoreBoxTicker: settings, logos and the home Wi-Fi
+DefaultDependencies=no
+RequiresMountsFor=/boot/firmware
+After=local-fs.target systemd-tmpfiles-setup.service
+Before=NetworkManager.service scoreboxticker.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash /opt/scoreboxticker/pi/data.sh
+ExecStop=-/bin/umount /var/lib/scoreboxticker
+TimeoutSec=120
+
+[Install]
+WantedBy=multi-user.target

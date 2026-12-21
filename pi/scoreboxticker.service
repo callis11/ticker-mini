@@ -1,0 +1,23 @@
+[Unit]
+Description=ScoreBoxTicker
+After=scoreboxticker-data.service NetworkManager.service
+Wants=scoreboxticker-data.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecStart=/opt/scoreboxticker/env/bin/python3 -u /opt/scoreboxticker/pi/boot.py
+Environment=SBT_DATA=/var/lib/scoreboxticker SBT_BOOT=/boot/firmware HOME=/root
+WorkingDirectory=/opt/scoreboxticker
+Restart=always
+RestartSec=3
+TimeoutStartSec=120
+TimeoutStopSec=15
+# the ticker says it is alive every 5 seconds; if it goes quiet it is started again
+WatchdogSec=90
+Nice=-5
+OOMScoreAdjust=-500
+
+[Install]
+WantedBy=multi-user.target

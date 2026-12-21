@@ -1,0 +1,14 @@
+#!/bin/bash
+# ScoreBoxTicker helper:   sudo sbt log | test | unlock | lock
+case "$1" in
+    log)    journalctl -u scoreboxticker -u scoreboxticker-data -n 200 -f ;;
+    test)   systemctl stop scoreboxticker; echo "Panel test. Ctrl-C to end."
+            SBT_DATA=/var/lib/scoreboxticker /opt/scoreboxticker/env/bin/python3 /opt/scoreboxticker/pi/ticker_pi.py --test
+            systemctl start scoreboxticker ;;
+    unlock) raspi-config nonint disable_overlayfs && echo "Restarting. The card can be changed until you run: sudo sbt lock" && sleep 2 && reboot ;;
+    lock)   raspi-config nonint enable_overlayfs && echo "Restarting with the card read-only." && sleep 2 && reboot ;;
+    *)      echo "sudo sbt log     what the ticker is doing"
+            echo "sudo sbt test    the panel test picture"
+            echo "sudo sbt unlock  let the card be changed (to run install.sh again)"
+            echo "sudo sbt lock    read-only again: safe to unplug any time" ;;
+esac

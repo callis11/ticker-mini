@@ -1,0 +1,1397 @@
+#!/usr/bin/env python3
+"""ScoreBoxTicker, Raspberry Pi version - sports, weather and trivia on two 64x64 LED panels (128 x 64 dots).
+
+The gift ticker's bigger brother: same phone page, same settings, the bar ticker's look, and room for every game.
+    sudo python3 ticker_pi.py                 on the Pi (normally started by boot.py)
+    python3 ticker_pi.py --emulator           on a computer, with RGBMatrixEmulator
+    python3 ticker_pi.py --none --port 8080   no panels: the picture is at /frame.png
+"""
+import argparse
+import calendar
+import concurrent.futures as cf
+import json
+import multiprocessing
+import os
+import queue
+import random
+import re
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import tp_data                                                                                # noqa: E402
+from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb, DAYS                         # noqa: E402
+
+VERSION = "3.0"
+BOARD = os.path.join(os.path.dirname(HERE), "board")
+DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
+BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
+AP_NAME = "ScoreBoxTicker-Setup"
+MODES = ("mix", "sports", "weather", "trivia")
+BOTS = ("scores", "live", "weather", "clock", "off")
+# The same settings as the small board (board/main.py), so a friend's settings carry straight over ...
+DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
+           "mode": "mix", "bright": 75, "amps": 4, "tone": 1, "logo": 48, "logos": True, "alerts": True,
+           "teams": [["CFB", "127", "MSU", "Michigan St", "18453b", "ffffff"], ["CBB", "127", "MSU", "Michigan St", "18453b", "ffffff"],
+                     ["NFL", "8", "DET", "Lions", "0076b6", "bbbbbb"], ["MLB", "6", "DET", "Tigers", "0c2340", "fa4616"],
+                     ["NBA", "8", "DET", "Pistons", "c8102e", "1d42ba"]],
+           "bot": "scores", "bot_all": False, "hold": False, "delay": 0,
+           "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
+           "order": "RGB", "panel": "generic", "pin": "", "ap_key": "", "places": [], "welcomed": False,
+           "setup_lock": False, "night": "off", "note": "", "note_until": 0, "upsets": True, "wxwarn": True,
+           "auto_update": True,
+           # ... and the new ones, for what only the Pi can do
+           "grid": True, "college_all": True, "detail": True, "cards": True, "standings": True, "rankings": True,
+           "news": True, "anim": True, "zone": "", "hw": "", "last_ip": "",
+           "mapping": "adafruit-hat-pwm", "slowdown": 2, "pwm_bits": 9, "pwm_lsb": 130}
+SWITCHES = ("logos", "alerts", "bot_all", "hold", "upsets", "wxwarn", "auto_update", "setup_lock", "welcomed",
+            "grid", "college_all", "detail", "cards", "standings", "rankings", "news", "anim")
+KEEP = ("order", "panel", "ap_key", "mapping", "slowdown", "pwm_bits", "pwm_lsb", "amps", "hw")   # belong to the parts, not the owner
+MAX_TEAMS = 40
+
+
+def fresh():
+    return json.loads(json.dumps(DEFAULT))
+
+
+def clean_cfg(d):
+    """Settings read from a file: anything missing or the wrong kind gets its usual value."""
+    c = fresh()
+    if isinstance(d, dict):
+        for k, v in d.items():
+            if k not in c:
+                continue
+            w = c[k]
+            if k in ("lat", "lon"):
+                ok = v is None or isinstance(v, (int, float))
+            elif k == "sleep":
+                ok = v is None or (isinstance(v, list) and len(v) == 2 and all(isinstance(x, int) and 0 <= x < 24 for x in v))
+            elif isinstance(w, bool):
+                ok = isinstance(v, bool)
+            elif isinstance(w, (int, float)):
+                ok = isinstance(v, (int, float)) and not isinstance(v, bool)
+            else:
+                ok = isinstance(v, type(w))
+            if ok:
+                c[k] = v
+    c["teams"] = clean_teams(c["teams"])
+    c["places"] = [[str(p[0]), str(p[1]), p[2], p[3]] for p in c["places"] if isinstance(p, list) and len(p) == 4][:3]
+    if not c["places"] and c["place"]:
+        c["places"] = [[c["place"], c["town"], c["lat"], c["lon"]]]
+    c["leagues"] = [x for x in LEAGUE_ORDER if x in c["leagues"]]
+    if c["hw"] != "pi":                     # settings that came from a small board: its power plug was a different one
+        c["hw"], c["amps"] = "pi", 4
+    return c
+
+
+def clean_teams(v):
+    out = []
+    for t in v if isinstance(v, list) else []:
+        if isinstance(t, list) and len(t) >= 6 and t[0] in TEAM_LEAGUES and str(t[1]).isdigit():
+            hexs = [x if re.fullmatch(r"[0-9a-fA-F]{6}", str(x)) else "" for x in t[4:6]]
+            x = [t[0], str(t[1]), str(t[2])[:6], str(t[3])[:24], hexs[0], hexs[1]]
+            if x[:2] not in [y[:2] for y in out]:
+                out.append(x)
+    return out[:MAX_TEAMS]
+
+
+def cfg_path():
+    return os.path.join(DATA, "config.json")
+
+
+def load_cfg():
+    for p in (cfg_path(), cfg_path() + ".bak"):
+        try:
+            with open(p) as f:
+                return clean_cfg(json.load(f))
+        except (OSError, ValueError):
+            continue
+    return clean_cfg({"hw": "pi"})
+
+
+def save_cfg(c):
+    """Never leaves half a file: written beside the old one, flushed to the card, then swapped in."""
+    p = cfg_path()
+    text = json.dumps(c)
+    for q in (p, p + ".bak"):
+        with open(q + ".new", "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(q + ".new", q)
+    fd = os.open(DATA, os.O_RDONLY)
+    os.fsync(fd)
+    os.close(fd)
+
+
+def notify(msg):
+    """Tells systemd the ticker is alive (its watchdog restarts a stuck one)."""
+    a = os.environ.get("NOTIFY_SOCKET")
+    if a:
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+                s.connect("\0" + a[1:] if a[0] == "@" else a)
+                s.send(msg.encode())
+        except OSError:
+            pass
+
+
+def _worker():
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    try:
+        os.nice(10)                         # the picture always comes first
+    except OSError:
+        pass
+
+
+class App:
+    def __init__(self, panel="auto", port=80, processes=True, wifi=True):
+        import tp_draw
+        import tp_screens
+        self.d, self.scr = tp_draw, tp_screens
+        self.cfg = self.first_settings()
+        self.panel = tp_draw.Panel(self.cfg, panel)
+        self.logos = tp_draw.Logos(os.path.join(DATA, "logos"))
+        self.trivia = tp_data.Trivia(os.path.join(BOARD, "trivia.txt"))
+        self.lock = threading.RLock()
+        self.processes = processes
+        self.wifi = wifi
+        self.port = port
+        self.web = None
+        # what the downloads bring in
+        self.boards, self.past, self.team_games = {}, {}, {}
+        self.last, self.nexts, self.streaks, self.tstats = {}, {}, {}, {}
+        self.details, self.tables, self.ranks, self.heads = {}, {}, {}, {}
+        self.wx, self.wxs, self.warns, self.warn_seen = None, {}, [], set()
+        self.lists = set()
+        # download bookkeeping
+        self.due, self.busy, self.pend, self.errors = {}, set(), [], []
+        self.done_q = queue.Queue()
+        self.pool = None
+        self.last_ok = time.monotonic()
+        self.data_beat = time.monotonic()
+        # what is on the screen
+        self.alerts, self.seen, self.useen = [], {}, {}
+        self.plan, self.replan = [], False
+        self.cur = None
+        self.gen = 0
+        self.strip, self.strip_dirty, self.scroll = None, True, 0.0
+        self.accent = None
+        self.rot = self.laps = self.gridi = self.cardi = self.tabi = self.newsi = self.deti = self.hist_i = self.fieldi = 0
+        self.link_until, self.link_start = 0, False
+        self.msg = [("SCOREBOXTICKER", tp_draw.GOLD), ("STARTING", tp_draw.GREY)]
+        self.ip, self.setup, self.lost, self.ap_pw, self.nets = None, False, False, "", []
+        self.setup_t0 = 0
+        self.dirty = 0
+        self.t0 = time.monotonic()
+        self.confirmed = False
+        self.upd_now, self.upd_day, self.upd_state = False, None, ""
+        self.quit = False
+        self.synced = False
+        self.test_until = 0
+        self.jobs_t = 0
+
+    def first_settings(self):
+        """Settings saved here; or a small board's config.json left on the card's boot partition from a laptop."""
+        os.makedirs(os.path.join(DATA, "teams"), exist_ok=True)
+        for n in ("scoreboxticker-config.json", "config.json"):
+            p = os.path.join(BOOT, n)
+            try:
+                with open(p) as f:
+                    c = clean_cfg(json.load(f))
+                save_cfg(c)
+                os.remove(p)                        # it may hold a Wi-Fi password
+                print("settings taken from", p)
+                return c
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError) as e:
+                print("could not use", p, repr(e))
+        return load_cfg()
+
+    # ------------------------------------------------------------ time
+    def local(self, t=None):
+        t = time.time() if t is None else t
+        z = self.cfg.get("zone")
+        if z:
+            try:
+                from zoneinfo import ZoneInfo
+                return datetime.fromtimestamp(t, ZoneInfo(z)).timetuple()
+            except Exception:
+                pass
+        return time.gmtime(t + self.cfg.get("off", 0))
+
+    def up(self):
+        return time.monotonic() - self.t0
+
+    # ------------------------------------------------------------ settings (the phone page)
+    def state(self):
+        c = self.cfg
+        out = {k: c[k] for k in ("name", "mode", "bright", "tone", "amps", "logo", "hold", "delay", "bot", "place", "town", "teams",
+                                 "leagues", "cats_off", "sleep", "order", "night", "note", "note_until", "mapping", "slowdown", "pwm_bits") + SWITCHES}
+        out.update(v=VERSION, pi=True, max_teams=MAX_TEAMS, places=[[p[0], p[1]] for p in c["places"]], all=list(TEAM_LEAGUES),
+                   all_lg=[[k, tp_data.LEAGUES[k][2]] for k in LEAGUE_ORDER], cats=self.trivia.cats, ip=self.ip, busy=list(self.lists),
+                   status=self.status(), update="Version " + VERSION + (". " + self.upd_state if self.upd_state else ""))
+        return out
+
+    def status(self):
+        s = "On for %s. " % (("%d days" % (self.up() // 86400)) if self.up() > 2 * 86400 else ("%d hours" % (self.up() // 3600)) if self.up() > 7200
+                             else "%d minutes" % (self.up() // 60))
+        s += "%d games held, %d live. %d of %d teams' records loaded. %d logos saved. " % (
+            sum(len(v) for v in self.boards.values()), len(self.live()), len(self.tstats), len(self.cfg["teams"]), len(self.logos.have))
+        try:
+            with open("/sys/class/thermal/thermal_zone0/temp") as f:
+                s += "Temperature %d°F. " % (int(f.read()) / 1000 * 9 / 5 + 32)
+        except (OSError, ValueError):
+            pass
+        v = self.volts()
+        if v:
+            s += v
+        return s + ("Recent download problems: " + "; ".join(self.errors[-3:]) if self.errors else "No download problems.")
+
+    def volts(self):
+        """The Pi keeps note of its own power dips: worth showing, they are the usual cause of odd behaviour."""
+        if time.monotonic() - getattr(self, "volt_t", -99) > 60:
+            self.volt_t = time.monotonic()
+            self.volt = ""
+            try:
+                n = int(subprocess.run(["vcgencmd", "get_throttled"], capture_output=True, text=True, timeout=3).stdout.split("=")[1], 16)
+                if n & 1:
+                    self.volt = "Power is LOW right now: turn the brightness down or use a bigger plug. "
+                elif n & 0x10000:
+                    self.volt = "The power has dipped since it was plugged in. "
+            except Exception:
+                pass
+        return getattr(self, "volt", "")
+
+    def apply(self, d):
+        """Take changes sent from the phone page.  Anything odd is ignored."""
+        with self.lock:
+            c = self.cfg
+            for k in list(d):
+                try:
+                    self._one(c, k, d[k], d)
+                except (ValueError, TypeError, IndexError, KeyError, AttributeError) as e:
+                    print("bad setting", k, repr(e))
+            self.dirty = time.monotonic() + 1.5
+            self.strip_dirty = True
+
+    def _one(self, c, k, v, d):
+        if k in SWITCHES:
+            c[k] = bool(v)
+            if k == "college_all":
+                self.due.pop("b:CFB", None), self.due.pop("b:CBB", None)
+            if k not in ("setup_lock", "auto_update"):
+                self.replan = True
+        elif k == "mode" and v in MODES:
+            c[k] = v
+            self.replan = True
+        elif k == "bright":
+            c[k] = max(5, min(100, int(v)))
+        elif k == "logo" and v in (0, 40, 48):
+            c[k] = v
+            c["logos"] = v != 0
+            self.replan = True
+        elif k == "tone" and v in (0, 1, 2) or k == "amps" and v in (0, 2, 3, 4, 5, 10) or k == "bot" and v in BOTS or \
+                k == "night" and v in ("off", "dim") or k == "order" and v in self.d.ORDERS or \
+                k == "mapping" and v in ("adafruit-hat-pwm", "adafruit-hat") or k == "slowdown" and v in (0, 1, 2, 3, 4) or \
+                k == "pwm_bits" and v in range(5, 12):
+            c[k] = v
+            self.replan |= k == "bot"
+        elif k == "delay":
+            c[k] = max(0, min(120, int(v)))
+        elif k == "place" and "places" not in d:
+            self.set_places([v] + [p[0] for p in c["places"][1:]])
+        elif k == "places" and isinstance(v, list):
+            self.set_places(v)
+        elif k == "tz" and isinstance(v, int) and -14 * 3600 <= v <= 14 * 3600 and not self.wx:
+            c["off"] = v
+        elif k == "zone" and not self.wx and re.fullmatch(r"[A-Za-z0-9_+/-]{1,40}", str(v)):
+            from zoneinfo import ZoneInfo
+            ZoneInfo(v)                                     # an unknown name stops here
+            c["zone"] = v
+        elif k == "note":
+            c["note"] = " ".join(str(v).split())[:120]
+            days = int(d.get("note_days", 0))
+            if not c["note"] or days <= 0:
+                c["note_until"] = 0
+            else:
+                t = self.local()
+                c["note_until"] = int(time.time()) + 86400 - (t[3] * 3600 + t[4] * 60 + t[5]) + (min(days, 60) - 1) * 86400
+            self.replan = True
+        elif k == "teams" and isinstance(v, list):
+            c["teams"] = clean_teams(v)
+            self.replan = True
+        elif k == "leagues" and isinstance(v, list):
+            c["leagues"] = [x for x in LEAGUE_ORDER if x in v]
+            self.replan = True
+        elif k == "cats_off" and isinstance(v, list):
+            c["cats_off"] = [str(x)[:24] for x in v[:40]]
+            self.trivia.bag = []
+        elif k == "sleep":
+            c["sleep"] = [int(v[0]) % 24, int(v[1]) % 24] if isinstance(v, list) and len(v) == 2 else None
+        elif k == "name":
+            c["name"] = "".join(x for x in str(v).lower() if x.isascii() and (x.isalnum() or x == "-"))[:20] or "ticker"
+
+    def set_places(self, v):
+        c = self.cfg
+        old = {p[0].lower(): p for p in c["places"]}
+        new = []
+        for p in v:
+            p = str(p[0] if isinstance(p, list) and p else p).strip()[:40]
+            if p and p.lower() not in [x[0].lower() for x in new] and len(new) < 3:
+                new.append(old.get(p.lower()) or [p, "", None, None])
+        c["places"] = new
+        self.sync_first()
+        self.replan = True
+
+    def sync_first(self):
+        """The first town is also kept in the old single-town settings (the bottom line and the clock use it)."""
+        c = self.cfg
+        f = c["places"][0] if c["places"] else ["", "", None, None]
+        c["place"], c["town"], c["lat"], c["lon"] = f
+        self.wx = self.wxs.get(f[0])
+        self.strip_dirty = True
+
+    def action(self, a):
+        c = self.cfg
+        if a == "alert":
+            self.test_alert()
+        elif a == "link":
+            self.link_until = time.monotonic() + 15
+            self.link_start = False
+        elif a == "panels":
+            self.test_until = time.monotonic() + 24
+        elif a == "update":
+            self.upd_now = True
+            self.upd_state = "checking..."
+        elif a == "restart":
+            self.restart_soon()
+        elif a == "reboot":
+            self.restart_soon(reboot=True)
+        elif a in ("forget", "reset"):
+            with self.lock:
+                if a == "reset":
+                    keep = {k: c[k] for k in KEEP}
+                    self.cfg = c = fresh()
+                    c.update(keep)
+                c["ssid"] = c["pw"] = ""
+                c["welcomed"] = False
+                save_cfg(c)
+            self.restart_soon(forget=True)
+        else:
+            return False
+        return True
+
+    def test_alert(self):
+        """Goes round the big moments, one per tap."""
+        self.ti = getattr(self, "ti", -1) + 1
+        ts = self.cfg["teams"] or [["NFL", "0", "TEAM", "YOUR TEAM", "ffb81c", "ffffff"]]
+        t = ts[self.ti % len(ts)]
+        w, k = {"NFL": ("TOUCHDOWN", "td"), "CFB": ("TOUCHDOWN", "td"), "NHL": ("GOAL", "goal"), "MLB": ("HOME RUN", "homer"),
+                "NBA": ("BUZZER BEATER", "buzzer"), "CBB": ("BUZZER BEATER", "buzzer")}.get(t[0], ("GOAL", "goal"))
+        self.alerts.append(self.mk(w, t, "TEST ALERT", k))
+
+    def mk(self, word, t, line, kind, who=None):
+        s = tp_data.Side(id=t[1], abbr=t[2], color=t[4], alt=t[5])
+        return self.scr.Alert(word, who or t[3].upper(), line, team_rgb(t[4], t[5]), kind, s, t[0], team_rgb(t[5], "ffffff"))
+
+    def restart_soon(self, forget=False, reboot=False):
+        def go():
+            time.sleep(1.5)
+            if self.dirty:
+                self.dirty = 0
+                save_cfg(self.cfg)
+            if forget and self.wifi:
+                import tp_net
+                tp_net.forget(DATA)
+            if reboot:
+                subprocess.run(["systemctl", "reboot"], timeout=20)
+            self.quit = True
+        self.msg = [("ONE MOMENT", self.d.GOLD), ("RESTARTING", self.d.GREY)]
+        threading.Thread(target=go, daemon=True).start()
+
+    def copy_from(self, ip, pin):
+        """Bring over the settings of the small ticker this one replaces, straight from its phone page."""
+        import ipaddress
+        import urllib.request
+        import urllib.error
+        try:
+            a = ipaddress.ip_address(ip.strip())
+        except ValueError:
+            return {"ok": False, "why": "That is not an address like 192.168.1.50."}
+        if a.version != 4 or not a.is_private or a.is_loopback or a.is_link_local or str(a) == self.ip:
+            return {"ok": False, "why": "That address is not another ticker on this Wi-Fi."}
+
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *x):
+                return None
+        try:
+            r = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect).open(
+                urllib.request.Request("http://%s/s" % a, headers={"X-Pin": pin.strip()[:8]}), timeout=8)
+            s = json.loads(r.read(65536))
+            if not (isinstance(s, dict) and "teams" in s and "mode" in s):
+                raise ValueError
+        except urllib.error.HTTPError as e:
+            return {"ok": False, "why": "The old ticker's PIN is not right." if e.code == 403 else "The old ticker did not answer properly."}
+        except Exception:
+            return {"ok": False, "why": "Could not reach the old ticker. Is it on, and on this Wi-Fi?"}
+        got = {k: s[k] for k in ("teams", "places", "mode", "bright", "tone", "logo", "alerts", "bot", "hold", "delay", "leagues", "cats_off",
+                                 "sleep", "night", "note", "upsets", "wxwarn", "auto_update", "name") if k in s}
+        self.apply(got)
+        return {"ok": True, "teams": len(self.cfg["teams"])}
+
+    def page_opened(self):
+        if self.link_start:                              # the phone found the page: the start-up address can go
+            self.link_start = False
+            self.link_until = 0
+
+    def save_wifi(self, d):
+        ssid = str(d.get("ssid", "")).strip()[:32]
+        pin = str(d.get("pin", "")).strip()
+        pw = str(d.get("pw", ""))[:64]
+        if not ssid or not re.fullmatch(r"[0-9]{4}", pin) or (pw and len(pw) < 8):
+            return False
+        with self.lock:
+            self.cfg.update(ssid=ssid, pw=pw, pin=pin)
+            if str(d.get("place", "")).strip():
+                self.apply({"place": d["place"]})
+            self.apply({k: d[k] for k in ("tz", "zone") if k in d})
+            save_cfg(self.cfg)
+        self.restart_soon()
+        return True
+
+    def team_list(self, lg):
+        """The picker's list; "" while it is being fetched, None for a league that has none."""
+        if lg not in TEAM_LEAGUES:
+            return None
+        p = os.path.join(DATA, "teams", lg + ".txt")
+        try:
+            if time.time() - os.path.getmtime(p) > 60 * 86400:
+                self.lists.add(lg)                       # an old list still works while a new one is fetched
+            with open(p) as f:
+                return f.read()
+        except OSError:
+            self.lists.add(lg)
+            return ""
+
+    # ------------------------------------------------------------ which games matter
+    def my_game(self, t):
+        for g in self.boards.get(t[0]) or ():
+            if g.side(t[1]) is not None and self.relevant(g, time.time(), True):
+                return g
+        return self.team_games.get(t[0] + t[1])
+
+    def next_game(self, t):
+        """The live game, or the next one still to come."""
+        g = self.my_game(t)
+        if g is not None and g.state != "post" and not g.off:
+            return g
+        now = time.time()
+        for g in self.nexts.get(t[0] + t[1]) or ():
+            if g.when > now - 3 * 3600:
+                return g
+        return None
+
+    def relevant(self, g, now, mine):
+        if g.state == "in" or not g.when:
+            return True
+        if g.state == "pre":
+            return -7200 < g.when - now < (7 * 86400 if mine else 18 * 3600)
+        return now - g.when < 20 * 3600
+
+    def find(self, g):
+        for x in self.boards.get(g.lg) or ():
+            if x.id == g.id:
+                return x
+        for x in self.team_games.values():
+            if x is not None and x.id == g.id:
+                return x
+        return g
+
+    def two_team(self, lg):
+        return [g for g in self.boards.get(lg) or () if lg not in FIELD]
+
+    def live(self):
+        """Every live game in the followed leagues, ranked college games first within their league."""
+        out = []
+        for lg in LEAGUE_ORDER:
+            if lg in self.cfg["leagues"] and lg not in FIELD:
+                gs = [g for g in self.two_team(lg) if g.state == "in"]
+                out += sorted(gs, key=lambda g: min(g.a.rank, g.h.rank))
+        return out
+
+    def notable(self, g):
+        """College has 100 games a day: only the ranked ones get a big-screen turn or a spot on the line."""
+        return g.lg not in ("CFB", "CBB") or min(g.a.rank, g.h.rank) <= 25
+
+    def has_logos(self, g):
+        return not self.cfg["logos"] or (self.logos.got(g.lg, g.a) and self.logos.got(g.lg, g.h)) or \
+            any(self.logos.none.get(self.logos.name(g.lg, s), 0) for s in (g.a, g.h))
+
+    def featured(self):
+        """(my teams' games, everyone else's for the big screen)"""
+        now, mine, ids = time.time(), [], set()
+        for t in self.cfg["teams"]:
+            g = self.my_game(t)
+            if g is not None and g.id not in ids and self.relevant(g, now, True):
+                mine.append(g)
+                ids.add(g.id)
+        live = [g for g in self.live() if g.id not in ids]
+        rest = []
+        for lg in LEAGUE_ORDER:
+            if lg in self.cfg["leagues"]:
+                rest += [g for g in self.two_team(lg) if g.id not in ids and g.state != "in" and self.relevant(g, now, False)
+                         and self.notable(g) and self.has_logos(g)]
+        if not live and not any(g.state == "in" for g in mine):
+            # nothing on right now: last week's football and last night's other games take turns too
+            have = ids | {g.id for g in rest}
+            for lg in LEAGUE_ORDER:
+                if lg in self.cfg["leagues"]:
+                    rest += [g for g in self.past.get(lg) or () if g.id not in have and self.notable(g) and self.has_logos(g)]
+        return mine, live + rest
+
+    def lasts(self):
+        now, out = time.time(), []
+        ids = {g.id for g in self.featured()[0]}
+        for t in self.cfg["teams"]:
+            g = self.last.get(t[0] + t[1])
+            if g is not None and g.id not in ids and now - g.when < 8 * 86400:
+                ids.add(g.id)
+                out.append(g)
+        return out
+
+    def strip_games(self, what, now):
+        """The bottom line's games: [(league, games)], live ones first.  "live" = every live game and my teams'."""
+        mine = {(t[0], t[1]) for t in self.cfg["teams"]}
+        out = []
+        for lg in LEAGUE_ORDER:
+            if lg in FIELD:
+                continue
+            follow = lg in self.cfg["leagues"]
+            gs = []
+            for g in self.two_team(lg):
+                me = (lg, g.a.id) in mine or (lg, g.h.id) in mine
+                if what == "live":
+                    ok = (me and self.relevant(g, now, True)) or (follow and g.state == "in")
+                else:
+                    ok = follow and not me and (g.state == "in" or (self.notable(g) and (
+                        -3600 < g.when - now < 86400 if g.state == "pre" else now - g.when < 30 * 3600)))
+                if ok:
+                    gs.append(g)
+            if gs:
+                gs.sort(key=lambda g: ({"in": 0, "pre": 1, "post": 2}[g.state], g.when))
+                out.append((lg, gs))
+        return out
+
+    def headlines(self):
+        """One headline per team, a different one each half hour."""
+        k = int(time.time() // 1800)
+        return [(t, h[k % len(h)]) for t in self.cfg["teams"] for h in [self.heads.get(t[0] + t[1])] if h]
+
+    # ------------------------------------------------------------ big moments
+    def check_alerts(self):
+        for t in self.cfg["teams"]:
+            g = self.my_game(t)
+            s = g.side(t[1]) if g is not None else None
+            if s is None:
+                continue
+            o = g.other(s)
+            key = g.id + ":" + t[1]
+            if g.state == "post":
+                la = self.last.get(t[0] + t[1])
+                if la is None or la.when <= g.when:
+                    self.last[t[0] + t[1]] = g
+            old = self.seen.get(key)
+            self.seen[key] = {"n": max(s.n, old["n"]) if old else s.n, "o": o.n, "state": g.state, "secs": g.secs, "period": g.period,
+                              "lead": s.n > o.n}
+            if old is None or not self.cfg["alerts"]:
+                continue
+            line = "%s %s  %s %s" % (s.abbr, s.score, o.abbr, o.score)
+            if g.state == "in" and s.n > old["n"]:
+                d, lg, w, k = s.n - old["n"], t[0], None, "td"
+                if lg in ("NFL", "CFB"):
+                    w, k = ("TOUCHDOWN", "td") if d >= 6 else ("FIELD GOAL", "fg") if d == 3 else ("2 POINTS", "plain") if d == 2 else (None, "")
+                elif lg == "NHL" or lg in tp_data.SOCCER:
+                    w, k = "GOAL", "goal"
+                elif lg == "MLB":
+                    hr = re.search(r"\b(homer|homers|homered|home run|grand slam)\b", g.play, re.I)
+                    w, k = ("GRAND SLAM" if d == 4 else "HOME RUN", "homer") if hr else ("RUN SCORES" if d == 1 else "%d RUNS" % d, "plain")
+                if w:
+                    self.alerts.append(self.mk(w, t, line, k))
+            elif old["state"] == "in" and g.state == "post":
+                won = s.n > o.n
+                late = t[0] in ("NBA", "CBB") and won and s.n - o.n <= 3 and not old["lead"] and old["secs"] is not None and old["secs"] <= 24 \
+                    and old["period"] >= (4 if t[0] == "NBA" else 2)
+                if late:
+                    self.alerts.append(self.mk("BUZZER BEATER", t, line, "buzzer"))
+                if won:
+                    self.alerts.append(self.mk("FINAL", t, line, "win", t[3].upper() + " WIN"))
+                else:
+                    a = self.mk("FINAL", t, line, "plain")
+                    a.color = self.d.GREY
+                    self.alerts.append(a)
+        self.check_upsets()
+        if len(self.seen) > 400:
+            self.seen = dict(list(self.seen.items())[-200:])
+        del self.alerts[:-5]
+
+    def check_upsets(self):
+        """A ranked college team losing late to a lower one, and again if it loses.  Only games seen while being
+        played, so switching on in the evening floods nothing."""
+        if not (self.cfg["upsets"] and self.cfg["alerts"]):
+            return
+        for lg in ("CFB", "CBB"):
+            if lg not in self.cfg["leagues"]:
+                continue
+            for g in self.boards.get(lg) or ():
+                if g.a.n == g.h.n:
+                    continue
+                lose, win = (g.a, g.h) if g.a.n < g.h.n else (g.h, g.a)
+                if lose.rank > 25 or win.rank <= lose.rank:
+                    continue
+                step, d = self.useen.get(g.id, 0), g.detail.upper()
+                late = ("2ND" in d if lg == "CBB" else "4TH" in d) or "OT" in d
+                if late and lg == "CBB" and "OT" not in d and g.secs is not None and g.secs > 480:
+                    late = False                                  # the last 8 minutes, not all of the second half
+                line = "%s %s  %s %s" % (lose.abbr, lose.score, win.abbr, win.score)
+                mk = lambda w, who: self.scr.Alert(w, who, line, self.d.RED, "upset", lose, lg)
+                if g.state == "in":
+                    if step == 0:
+                        self.useen[g.id] = step = 1
+                    if late and step == 1:
+                        self.useen[g.id] = 2
+                        self.alerts.append(mk("UPSET ALERT", "#%d %s TRAILS" % (lose.rank, lose.abbr)))
+                elif g.state == "post" and step in (1, 2):
+                    self.useen[g.id] = 3
+                    self.alerts.append(mk("UPSET", "#%d %s FALLS" % (lose.rank, lose.abbr)))
+        if len(self.useen) > 400:
+            self.useen = {}
+
+    # ------------------------------------------------------------ TV delay
+    # Fresh scores wait here until they are as old as the TV delay, so the ticker is never ahead of the TV.
+    def later(self, where, key, val):
+        self.pend.append((time.monotonic(), where, key, val))
+        self.release()
+
+    def release(self):
+        done = False
+        while self.pend and time.monotonic() - self.pend[0][0] >= self.cfg["delay"]:
+            _, where, key, val = self.pend.pop(0)
+            where[key] = val
+            done = True
+        if done:
+            self.gen += 1
+            self.strip_dirty = True
+            self.check_alerts()
+            if not self.plan:
+                self.replan = True
+
+    # ------------------------------------------------------------ downloads
+    def jobs(self, now):
+        """Everything worth having, most urgent first: (key, function, arguments, what to do with the answer).
+        The last one gives back how many seconds until it is wanted again."""
+        c, out = self.cfg, []
+        mine = {}
+        for t in c["teams"]:
+            mine.setdefault(t[0], []).append(t)
+
+        def board(lg):
+            def done(games):
+                self.later(self.boards, lg, games)
+                live = any(g.state == "in" for g in games)
+                my = live and lg not in FIELD and any(g.state == "in" and g.side(t[1]) for g in games for t in mine.get(lg, ()))
+                soon = any(g.state == "pre" and -1800 < g.when - now < 3 * 3600 for g in games)
+                return 10 if my else 20 if live else 90 if soon else 600 if games else 1800
+            return done
+
+        def team(t):
+            def done(r):
+                g, me = r
+                if me["rec"] or me["stand"]:
+                    self.tstats[t[0] + t[1]] = me
+                self.later(self.team_games, t[0] + t[1], g)
+                on = any(x.side(t[1]) for x in self.two_team(t[0]))
+                return 600 if on or g is None else 15 if g.state == "in" else 60 if g.state == "pre" and -1800 < g.when - now < 7200 else 600
+            return done
+
+        def sched(t):
+            def done(r):
+                k = t[0] + t[1]
+                la, nx, sk = r
+                if la is not None:
+                    me = la.side(t[1])
+                    if not me.color:
+                        me.color, me.alt = t[4], t[5]
+                    if k not in self.last or self.last[k].when <= la.when:
+                        self.last[k] = la
+                self.nexts[k], self.streaks[k] = nx, sk
+                return 3 * 3600
+            return done
+
+        def keep(where, key, gap):
+            def done(v):
+                where[key] = v
+                return gap
+            return done
+        wanted = [lg for lg in LEAGUE_ORDER if lg in c["leagues"] or lg in mine]
+        for lg in wanted:
+            out.append(("b:" + lg, tp_data.fetch_board, (lg, "", c["college_all"]), board(lg)))
+        for i, p in enumerate(c["places"]):
+            if p[2] is None:
+                def found(r, p=p):
+                    if r and p in self.cfg["places"]:
+                        p[1], p[2], p[3] = r
+                        self.sync_first()
+                        self.dirty = time.monotonic()
+                        self.replan = True
+                    return 120
+                out.append(("loc:" + p[0], tp_data.locate, (p[0],), found))
+            else:
+                def wx(r, p=p):
+                    self.wxs[p[0]] = r
+                    if self.cfg["places"] and p[0] == self.cfg["places"][0][0]:
+                        self.wx = r
+                        self.strip_dirty = True
+                        if (r["off"], r["tz"]) != (self.cfg["off"], self.cfg["zone"]):
+                            self.cfg["off"], self.cfg["zone"] = r["off"], r["tz"]
+                            self.dirty = time.monotonic()
+                    return 900
+                out.append(("wx:" + p[0], tp_data.fetch_weather, (p[2], p[3]), wx))
+        if c["wxwarn"] and c["places"] and c["places"][0][2] is not None:
+            out.append(("nws", tp_data.fetch_warnings, (c["places"][0][2], c["places"][0][3]), self.got_warnings))
+        for t in c["teams"]:
+            out.append(("t:%s%s" % (t[0], t[1]), tp_data.fetch_team, (t[0], t[1]), team(t)))
+        if c["detail"]:
+            for g in self.featured()[0]:
+                if g.state == "in":
+                    out.append(("d:" + g.id, tp_data.fetch_detail, (g.lg, g.id), lambda r, g=g: (self.later(self.details, g.id, r), 20)[1]))
+        for lg in list(self.lists):
+            def save(r, lg=lg):
+                if r:
+                    p = os.path.join(DATA, "teams", lg + ".txt")
+                    with open(p + ".new", "w") as f:
+                        f.write(r)
+                    os.replace(p + ".new", p)
+                self.lists.discard(lg)
+                return 30
+            out.append(("l:" + lg, tp_data.fetch_team_list, (lg,), save))
+        for t in c["teams"]:
+            out.append(("s:%s%s" % (t[0], t[1]), tp_data.fetch_schedule, (t[0], t[1]), sched(t)))
+        t = self.local()
+        for lg in wanted:
+            if lg in FIELD:
+                continue
+            wd = {"NFL": 6, "CFB": 5}.get(lg)                       # football: last Sunday / Saturday; the rest: last night
+            back = ((t[6] - wd) % 7 or 7) if wd is not None else 1
+            d = self.local(now - back * 86400)
+            day = "%04d%02d%02d" % (d[0], d[1], d[2])
+            out.append(("p:" + lg + day, tp_data.fetch_board, (lg, day, c["college_all"]), keep(self.past, lg, 6 * 3600)))
+        for lg in c["leagues"]:
+            if c["standings"] and lg not in FIELD:
+                out.append(("st:" + lg, tp_data.fetch_standings, (lg,), keep(self.tables, lg, 3 * 3600)))
+            if c["rankings"] and lg in ("CFB", "CBB"):
+                out.append(("r:" + lg, tp_data.fetch_rankings, (lg,), keep(self.ranks, lg, 6 * 3600)))
+        if c["news"]:
+            for t in c["teams"]:
+                out.append(("n:%s%s" % (t[0], t[1]), tp_data.fetch_news, (t[0], t[1]), keep(self.heads, t[0] + t[1], 2400)))
+        if c["logos"]:
+            n = 0
+            for lg, s in self.logo_order():
+                name = self.logos.name(lg, s)
+                if name in self.logos.have or self.logos.none.get(name, 0) > now:
+                    continue
+
+                def got(ok, name=name):
+                    if ok:
+                        self.logos.have.add(name)
+                        self.logos.none.pop(name, None)
+                    else:
+                        self.logos.none[name] = time.time() + 86400      # ESPN has no picture: the badge stays today
+                    return 5
+                out.append(("logo:" + name, tp_data.fetch_logo, (lg, s.id, s.abbr, s.logo, self.logos.path(name)), got))
+                n += 1
+                if n >= 6:
+                    break
+        return out
+
+    def logo_order(self):
+        """Every team that could be shown, soonest first."""
+        seen = set()
+
+        def go():
+            for t in self.cfg["teams"]:
+                yield t[0], tp_data.Side(id=t[1], abbr=t[2])
+            fe = self.featured()
+            gs = fe[0] + self.live() + self.lasts()
+            later = [g for lg in self.cfg["leagues"] for g in self.two_team(lg) if self.notable(g)] + \
+                    [g for v in self.nexts.values() for g in v[:3]] + [g for lg in self.cfg["leagues"] for g in self.past.get(lg) or () if self.notable(g)]
+            later.sort(key=lambda g: abs(g.when - time.time()))
+            for g in gs + later:
+                yield g.lg, g.a
+                yield g.lg, g.h
+            for lg, r in self.ranks.items():
+                for x in (r or ("", ()))[1]:
+                    yield lg, tp_data.Side(id=x[2], abbr=x[1])
+            for lg, title, rows in self.my_tables():
+                for x in rows:
+                    yield lg, tp_data.Side(id=x[0], abbr=x[1])
+        for lg, s in go():
+            n = self.logos.name(lg, s)
+            if n not in seen and (s.id or s.abbr):
+                seen.add(n)
+                yield lg, s
+
+    def got_warnings(self, w):
+        for x in w:
+            if x not in self.warn_seen:                       # a new warning: straight onto the screen
+                self.warn_seen.add(x)
+                self.alerts.append(("WARN", x))
+        self.warns = w
+        if not w:
+            self.warn_seen = set()
+        return 300
+
+    def submit(self, key, fn, args, done):
+        self.busy.add(key)
+        t0 = time.monotonic()
+
+        def cb(f):
+            self.done_q.put((key, f, done, t0))
+        try:
+            if self.pool is None:
+                self.pool = cf.ProcessPoolExecutor(2, multiprocessing.get_context("spawn"), _worker) if self.processes else cf.ThreadPoolExecutor(3)
+            self.pool.submit(fn, *args).add_done_callback(cb)
+        except Exception as e:                                # the helper died (memory?): a new one next time
+            print("helper", repr(e))
+            self.busy.discard(key)
+            self.pool = None
+
+    def finish(self):
+        """Hand out the downloads that have come back."""
+        while True:
+            try:
+                key, f, done, t0 = self.done_q.get_nowait()
+            except queue.Empty:
+                return
+            self.busy.discard(key)
+            gap = 60
+            try:
+                with self.lock:
+                    gap = done(f.result())
+                self.last_ok = time.monotonic()
+                self.fails = 0
+            except cf.BrokenExecutor:
+                self.pool = None
+                gap = 5
+            except tp_data.NetError as e:
+                gap = 30 if key[:2] in ("b:", "t:", "d:") else 120 if key.startswith(("logo", "loc", "wx", "l:")) else 900
+                if not key.startswith("p:"):
+                    self.problem(key, str(e))
+            except cf.CancelledError:
+                gap = 5
+            except Exception as e:
+                gap = 300
+                self.problem(key, repr(e)[:60])
+            self.due[key] = time.monotonic() + gap
+
+    def problem(self, key, why):
+        print("download", key, why)
+        t = "%s %s" % (self.scr.clock_text(self.local()), why)
+        if not self.errors or self.errors[-1] != t:
+            self.errors.append(t)
+            del self.errors[:-6]
+
+    def data_step(self):
+        self.finish()
+        with self.lock:
+            self.release()
+            if self.dirty and time.monotonic() >= self.dirty:
+                self.dirty = 0
+                save_cfg(self.cfg)
+            m = time.monotonic()
+            if len(self.busy) < 4 and m - self.jobs_t > (.7 if self.processes else 0):     # (looking through it all takes a moment)
+                self.jobs_t = m
+                for key, fn, args, done in self.jobs(time.time()):
+                    if key in self.busy or m < self.due.get(key, 0):
+                        continue
+                    self.submit(key, fn, args, done)
+                    if len(self.busy) >= 4:
+                        break
+        if len(self.due) > 3000:
+            m = time.monotonic()
+            self.due = {k: v for k, v in self.due.items() if v > m}
+        if len(self.details) > 20:
+            for k in list(self.details)[:10]:
+                del self.details[k]
+
+    def make_strip(self):
+        """Redrawn off to the side when scores change, then swapped in, so the scrolling never waits for it."""
+        self.strip_dirty = False
+        self.strip = self.scr.build_strip(self)
+
+    def data_loop(self):
+        while not self.quit:
+            self.data_beat = time.monotonic()
+            try:
+                self.data_step()
+                if self.strip_dirty:
+                    self.make_strip()
+                self.look_after()
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                self.problem("loop", repr(e)[:60])
+                time.sleep(2)
+            time.sleep(.2)
+
+    # ------------------------------------------------------------ looking after itself
+    def look_after(self):
+        now, up = time.monotonic(), self.up()
+        if not self.confirmed and up > 120:
+            self.confirmed = True
+            import tp_update
+            tp_update.confirm(DATA, VERSION)
+        if now - getattr(self, "net_t", 0) > 20:
+            self.net_t = now
+            self.check_clock()
+            if self.wifi:
+                import tp_net
+                ip = tp_net.ip()
+                if ip:
+                    self.ip, self.net_ok = ip, now
+                elif now - getattr(self, "net_ok", now) > 1800:       # half an hour with no Wi-Fi: start over, which ends in
+                    print("no Wi-Fi for 30 minutes")                    # the setup network if it is really gone
+                    self.quit = True
+        if now - self.last_ok > 2700 and up > 2700:
+            print("nothing downloaded for 45 minutes: starting over")
+            self.quit = True
+        t = self.local()
+        if self.upd_now or (self.cfg["auto_update"] and self.confirmed and 3 <= t[3] < 5 and self.upd_day != t[:3] and time.time() > 1.7e9):
+            asked, self.upd_now, self.upd_day = self.upd_now, False, t[:3]
+            threading.Thread(target=self.update, args=(asked,), daemon=True).start()
+
+    def update(self, asked):
+        import tp_update
+        if not asked:
+            time.sleep(random.random() * 1800)              # not every ticker at the same minute
+
+        def say(s):
+            self.upd_state = s
+            self.msg = [("UPDATING TO", self.d.GOLD), (s.replace("installing v", "V").upper(), self.d.WHITE)]
+        try:
+            note_, new = tp_update.check(DATA, VERSION, say)
+        except Exception as e:
+            note_, new = "check failed: " + repr(e)[:60], False
+        self.upd_state = "%s (checked %s)" % (note_[:1].upper() + note_[1:], self.scr.clock_text(self.local()))
+        print("update:", note_)
+        if new:
+            time.sleep(2)
+            self.quit = True
+        else:
+            self.msg = None
+
+    def check_clock(self):
+        """The Pi has no clock battery.  It sets itself over the internet; if a network blocks that, ESPN's own
+        idea of the time is close enough for a scoreboard."""
+        if self.synced or self.panel.kind != "led":
+            return
+        try:
+            if subprocess.run(["timedatectl", "show", "-p", "NTPSynchronized", "--value"], capture_output=True, text=True, timeout=10).stdout.strip() == "yes":
+                self.synced = True
+                return
+            if self.up() > 45:
+                t = tp_data.server_date()
+                if t > 1.7e9 and abs(t - time.time()) > 20:
+                    time.clock_settime(time.CLOCK_REALTIME, t)
+                    print("clock set from ESPN's web server")
+        except Exception as e:
+            print("clock", repr(e))
+
+    # ------------------------------------------------------------ what goes on the screen next
+    def note_on(self):
+        c = self.cfg
+        if c["note"] and c["note_until"] and time.time() > c["note_until"]:
+            c["note"], c["note_until"] = "", 0
+            self.dirty = time.monotonic()
+        return c["note"]
+
+    def game_day(self):
+        """The colour of the first of my teams playing today, for the line above the scores."""
+        today = self.local()[:3]
+        for t in self.cfg["teams"]:
+            g = self.my_game(t)
+            if g is not None and g.when and g.state != "post" and self.local(g.when)[:3] == today:
+                return team_rgb(t[4], t[5])
+        return None
+
+    def my_tables(self):
+        """Standings to show: my teams' own divisions or conferences first, then every other one the pro leagues have."""
+        first, rest = [], []
+        for lg in LEAGUE_ORDER:
+            if lg not in self.cfg["leagues"]:
+                continue
+            mine = {t[1] for t in self.cfg["teams"] if t[0] == lg}
+            for title, rows in self.tables.get(lg) or ():
+                if mine & {r[0] for r in rows}:
+                    first.append((lg, title, rows))
+                elif lg not in ("CFB", "CBB"):               # dozens of college conferences: only my teams' own
+                    rest.append((lg, title, rows))
+        return first + rest
+
+    def detail_pages(self, g):
+        """The extra pages for one of my teams' live games: [(kind, data, seconds)]"""
+        d = self.details.get(g.id)
+        out = []
+        if not self.cfg["detail"]:
+            return out
+        if d is not None:
+            if d.leaders:
+                out.append(("leaders", g, 7))
+            if len(d.stats) >= 2:
+                out.append(("stats", g, 7))
+            if d.scoring:
+                out.append(("scoring", g, 8))
+        if g.wp is not None or (d is not None and d.wp is not None):
+            out.append(("winprob", g, 6))
+        return out
+
+    def build_plan(self):
+        c, m, plan = self.cfg, self.cfg["mode"], []
+        self.accent = self.game_day()
+        if self.note_on():
+            plan.append(("note", c["note"], 7))
+        plan += [("warn", w, 6) for w in self.warns]
+        sporty = m in ("sports", "mix")
+        mine, rest = self.featured()
+        if c["hold"] and sporty:
+            # "stay on my team's game while they play": nothing else takes a turn until it ends
+            live = [g for g in mine if g.state == "in"]
+            if live:
+                for g in live:
+                    p = self.detail_pages(g)
+                    plan.append(("sports", g, 8))
+                    plan.append(("play", g, 9))
+                    if p:
+                        plan.append(p[self.deti % len(p)])
+                self.deti += 1
+                return plan
+        if sporty:
+            full = m == "sports"
+            self.laps += 1
+            on = [g for g in mine if g.state == "in"]
+            for g in mine:
+                plan.append(("sports", g, 7 if full else 6))
+                if g.state == "in":
+                    if g.play or g.down or self.details.get(g.id):
+                        plan.append(("play", g, 7))
+                    p = self.detail_pages(g)
+                    if p and (len(on) < 3 or g is on[self.deti % len(on)]):      # a busy night: one of them a round
+                        plan.append(p[self.deti % len(p)])
+            self.deti += 1
+            live = self.live()
+            if c["grid"] and len(live) > 1:                  # four at a time, carrying on next time round where it stopped
+                n = (len(live) + 3) // 4
+                for i in range(min(n, 5 if full else 3)):
+                    plan.append(("grid", (self.gridi + i) % n, 7))
+                self.gridi = (self.gridi + min(n, 5 if full else 3)) % n
+                rest = [g for g in rest if g.state != "in"]
+            if full or self.laps % 2 == 0:
+                plan += [("sports", g, 5) for g in self.lasts()]
+            for i in range(min(8 if full else 2, len(rest))):
+                plan.append(("sports", rest[(self.rot + i) % len(rest)], 5))
+            self.rot += 8 if full else 2
+            extra = self.extras()
+            k = min(len(extra), 4 if full else 2)
+            for i in range(k):
+                plan += extra[(self.tabi + i) % len(extra)]
+            self.tabi += k
+        both = c["bot"] == "weather" and c["bot_all"]
+        if m == "weather" or (m == "mix" and c["places"] and not both):
+            plan += [("weather", i, 8) for i in range(max(1, len(c["places"])))]
+        if m in ("trivia", "mix"):
+            t = self.local()
+            h = tp_data.history_today(os.path.join(BOARD, "history.txt"), t[1], t[2])
+            if h:
+                self.hist_i += 1
+                plan.append(("history", h[self.hist_i % len(h)], 9))
+            q = self.trivia.pick(c["cats_off"])
+            if q:
+                plan += [("trivia", q, 9), ("answer", q, 4)]
+        return plan or [("clock", "NO GAMES RIGHT NOW" if m == "sports" else "", 6)]
+
+    def extras(self):
+        """The slower pages that take turns, one or a few per round: team cards, standings, rankings, news, golf, racing.
+        They are dealt out in turn (a card, a table, a headline ...) so no kind waits long."""
+        c = self.cfg
+        cards, tables, heads, fields = [], [], [], []
+        if c["cards"]:
+            for t in c["teams"]:
+                if t[0] + t[1] in self.tstats:
+                    one = [("card", t, 8)]
+                    if len([g for g in self.nexts.get(t[0] + t[1]) or () if g.when > time.time()]) >= 2:
+                        one.append(("sched", t, 6))
+                    cards.append(one)
+            if len(c["teams"]) > 1 and self.tstats:
+                cards.insert(0, [("teams", i, 7) for i in range(self.scr.teams_pages(self))])
+        if c["rankings"]:
+            tables += [[("rank", lg, 22)] for lg in ("CFB", "CBB") if lg in c["leagues"] and self.ranks.get(lg)]
+        if c["standings"]:
+            tables += [[("table", x, min(24, 5 + len(x[2])))] for x in self.my_tables()]
+        if c["news"]:
+            heads = [[("news", x, 8)] for x in self.headlines()]
+        for lg in FIELD:
+            if lg in c["leagues"]:
+                fields += [[("field", f, 14)] for f in self.boards.get(lg) or () if f.rows and (
+                    f.state == "in" or f.state == "post" and time.time() - f.when < 6 * 86400)][:1]
+        out = []
+        piles = [p for p in (fields, cards, tables, heads) if p]
+        n = max((len(p) for p in piles), default=0)
+        for i in range(n):
+            out += [p[i] for p in piles if i < len(p)]
+        return out
+
+    def asleep(self):
+        s = self.cfg["sleep"]
+        if not s or s[0] == s[1]:
+            return False
+        h = self.local()[3]
+        return (s[0] <= h < s[1]) if s[0] < s[1] else (h >= s[0] or h < s[1])
+
+    def draw(self, kind, data, el, dur, low):
+        s = self.scr
+        if kind == "sports":
+            return s.sports(self, self.find(data))
+        if kind in ("play", "leaders", "stats", "scoring", "winprob"):
+            g = self.find(data)
+            d = self.details.get(g.id)
+            if kind == "play":
+                return s.play(self, g, d, el)
+            if kind == "winprob":
+                return s.winprob(self, g, g.wp if g.wp is not None else d.wp)
+            return {"leaders": s.leaders, "stats": s.stats}[kind](self, g, d) if kind != "scoring" else s.scoring(self, g, d, el)
+        if kind == "grid":
+            live = self.live()
+            n = (len(live) + 3) // 4
+            return s.grid(self, live[data * 4:data * 4 + 4]) if data < n else None
+        if kind == "teams":
+            return s.teams(self, data)
+        if kind == "card":
+            return s.team_card(self, data)
+        if kind == "sched":
+            return s.team_sched(self, data, [g for g in self.nexts.get(data[0] + data[1]) or () if g.when > time.time()])
+        if kind == "news":
+            return s.news(self, *data)
+        if kind == "table":
+            lg, title, rows = data
+            t = title.upper().replace("DIVISION", "").strip()
+            return s.rolling(self, t if lg in t or t[:3] in ("NFC", "AFC") else lg + " " + t, s.standings_rows(self, lg, rows), el, dur)
+        if kind == "rank":
+            n, rows = self.ranks[data]
+            return s.rolling(self, n, s.rank_rows(self, data, rows), el, dur)
+        if kind == "field":
+            return s.rolling(self, data.name.upper(), s.field_rows(self, data), el, dur, 12)
+        if kind == "weather":
+            p = self.cfg["places"]
+            if data < len(p):
+                return s.weather(self, self.wxs.get(p[data][0]), p[data][1] or p[data][0], low)
+            return s.weather(self, None, "", low)
+        if kind in ("trivia", "answer"):
+            return s.trivia(self, data, kind == "answer", low)
+        if kind == "history":
+            return s.history(self, data)
+        if kind == "note":
+            return s.note(self, data)
+        if kind == "warn":
+            return s.warn(self, data, el)
+        if kind == "alert":
+            return s.warn(self, data[1], el) if isinstance(data, tuple) else s.alert(self, data, el)
+        return s.clock(self, data or "", low)
+
+    def step(self, now):
+        """The picture for this moment, and how long it may stay up (seconds)."""
+        s, c = self.scr, self.cfg
+        self.logos.on = c["logos"]
+        if now < self.test_until:
+            return s.panel_test(self, 24 - (self.test_until - now)), .05
+        if self.setup:
+            return s.setup(self, AP_NAME, self.ip or "192.168.4.1", self.ap_pw, self.lost, now - self.setup_t0), .2
+        if self.msg:
+            return s.message(self, self.msg), .2
+        if self.ip and (not c["welcomed"] or now < self.link_until):
+            return s.link(self, self.ip, c.get("pin", ""), self.port), .2
+        if self.asleep() and c["night"] != "dim":
+            self.cur = None
+            return self.d.blank(), .5
+        if self.alerts and (self.cur is None or self.cur[0] != "alert"):
+            al = self.alerts.pop(0)
+            self.cur = ("alert", al, 6.5 if not isinstance(al, tuple) else 7, now)
+        if self.cur is None or now - self.cur[3] >= self.cur[2] or (self.replan and self.cur[0] != "alert"):
+            with self.lock:
+                if self.replan or not self.plan:
+                    self.replan = False
+                    self.plan = self.build_plan()
+                self.cur = self.plan.pop(0) + (now,)
+        kind, data, dur, t0 = self.cur
+        el = now - t0
+        low = c["bot"] != "off" and (kind in ("weather", "clock", "trivia", "answer") or (kind == "sports" and c["logo"] != 48))
+        if kind in ("trivia", "answer"):
+            low = low and s.trivia_fits(data)
+        self.logos.on = c["logos"]
+        im = self.draw(kind, data, el, dur, low)
+        if im is None:                                        # nothing left to show there (the games ended)
+            self.cur = None
+            return self.step(now) if self.plan else (self.d.blank(), .1)
+        wait = .1
+        if low:
+            if self.strip_dirty and (self.strip is None or not self.processes):
+                self.make_strip()
+            self.scroll += (now - getattr(self, "scroll_t", now)) * 42 if now - getattr(self, "scroll_t", 0) < .3 else 0
+            s.bottom(self, im, self.strip, self.scroll)
+            wait = .024
+        elif kind in ("alert", "table", "rank", "field"):
+            wait = .024
+        self.scroll_t = now
+        return im, wait
+
+    def show(self, im):
+        c = self.cfg
+        self.panel.show(im, 8 if self.asleep() and c["night"] == "dim" else c["bright"], c["tone"], c["amps"])
+
+    def render_loop(self):
+        beat = bad = 0
+        notify("READY=1")
+        while not self.quit:
+            now = time.monotonic()
+            try:
+                im, wait = self.step(now)
+                self.show(im)
+                bad = 0
+            except Exception:                                  # one screen that will not draw is skipped, never the end
+                import traceback
+                traceback.print_exc()
+                self.cur, wait, bad = None, .2, bad + 1
+                if bad > 50:
+                    raise
+            if now - beat > 5 and now - self.data_beat < 300:  # both halves alive: tell systemd's watchdog
+                beat = now
+                notify("WATCHDOG=1")
+            time.sleep(max(.002, wait - (time.monotonic() - now)))
+
+    # ------------------------------------------------------------ getting online
+    def go_online(self):
+        """Join the home Wi-Fi, or open the setup network."""
+        import tp_net
+        import tp_web
+        try:
+            c = self.cfg
+            if self.wifi and not tp_net.SIM:
+                if c["ssid"]:
+                    self.msg = [("JOINING WI-FI", self.d.GOLD), (c["ssid"], self.d.WHITE)]
+                    tp_net.save_home(DATA, c["ssid"], c["pw"])
+                tp_net.stop_hotspot()
+                self.ip = tp_net.ip()
+                if not self.ip and c["ssid"]:
+                    tp_net.join(DATA)
+                end = time.monotonic() + (75 if c["ssid"] else 25)
+                while not self.ip and time.monotonic() < end and not self.quit:
+                    self.data_beat = time.monotonic()
+                    time.sleep(1)
+                    self.ip = tp_net.ip()
+                if not self.ip:
+                    return self.setup_mode(bool(c["ssid"]))
+            else:
+                self.ip = tp_net.ip()
+            self.net_ok = time.monotonic()
+            self.web = tp_web.Web(self, self.port)
+            self.port = self.web.port
+            moved = self.ip != c.get("last_ip")
+            self.link_until, self.link_start = time.monotonic() + (120 if moved and c["welcomed"] else 30), True
+            if moved:
+                c["last_ip"] = self.ip
+                self.dirty = time.monotonic()
+            self.msg = None
+            self.data_loop()
+        except Exception:
+            import traceback
+            traceback.print_exc()
+            time.sleep(5)
+            self.quit = True
+
+    def setup_mode(self, lost):
+        import tp_net
+        import tp_web
+        c = self.cfg
+        self.msg = [("LOOKING FOR", self.d.GOLD), ("WI-FI NETWORKS", self.d.GREY)]
+        self.nets = tp_net.scan()
+        k = c.get("ap_key") or ""
+        if len(k) != 8 or k[:4] != k[4:]:
+            code = "%04d" % random.SystemRandom().randrange(10000)
+            c["ap_key"] = code + code                       # Wi-Fi refuses passwords under 8 letters: the code typed twice
+            save_cfg(c)
+        self.ap_pw = c["ap_key"] if c.get("setup_lock") else ""
+        self.ip = tp_net.AP_IP
+        for _ in range(5):
+            if tp_net.hotspot(AP_NAME, self.ap_pw):
+                break
+            time.sleep(3)
+        else:
+            print("could not start the setup network")
+            self.quit = True
+            return
+        self.lost, self.setup, self.setup_t0, self.msg = lost, True, time.monotonic(), None
+        self.web = tp_web.Web(self, self.port)
+        t0 = time.monotonic()
+        while not self.quit:
+            time.sleep(1)
+            self.data_beat = now = time.monotonic()
+            # Maybe the router was just slow after a power cut: try the saved Wi-Fi again every 5 minutes,
+            # but never while someone is using the setup page.
+            if lost and now - t0 > 300 and now - self.web.last > 180:
+                self.quit = True
+
+    def run(self):
+        threading.Thread(target=self.go_online, daemon=True, name="online").start()
+        try:
+            self.render_loop()
+        finally:
+            if self.dirty:
+                save_cfg(self.cfg)
+            if self.pool:
+                self.pool.shutdown(wait=False, cancel_futures=True)
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--emulator", action="store_true", help="draw with RGBMatrixEmulator")
+    a.add_argument("--none", action="store_true", help="no panels")
+    a.add_argument("--port", type=int, default=80)
+    a.add_argument("--no-wifi", action="store_true", help="leave the network alone")
+    a.add_argument("--test", action="store_true", help="only the panel test picture, until Ctrl-C")
+    o = a.parse_args()
+    os.makedirs(DATA, exist_ok=True)
+    app = App("emulator" if o.emulator else "none" if o.none else "auto", o.port, wifi=not o.no_wifi)
+    signal.signal(signal.SIGTERM, lambda *_: setattr(app, "quit", True))
+    if o.test:
+        t0 = time.monotonic()
+        try:
+            while not app.quit:
+                app.show(app.scr.panel_test(app, time.monotonic() - t0))
+                time.sleep(.03)
+        except KeyboardInterrupt:
+            pass
+    else:
+        app.run()
+    app.panel.close()
+    sys.stdout.flush()
+    os._exit(0)                                               # systemd starts it again
+
+
+if __name__ == "__main__":
+    main()

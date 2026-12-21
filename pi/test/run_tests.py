@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""All the Pi version's tests, on any computer with Python 3 and Pillow:   python3 pi/test/run_tests.py
+(the update test also needs the "cryptography" package; the phone-page test needs playwright; both are skipped without)
+Pictures land in pi/test/out/: contact_sheet.png has every screen."""
+import copy
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PI = os.path.dirname(HERE)
+ROOT = os.path.dirname(PI)
+sys.path[:0] = [HERE, PI]
+import screens                                               # noqa: E402  (starts the stand-in ESPN)
+import fake_espn                                             # noqa: E402
+import tp_data                                               # noqa: E402
+import tp_net                                                # noqa: E402
+import tp_update                                             # noqa: E402
+import ticker_pi                                             # noqa: E402
+W = fake_espn.W
+LIONS = screens.TEAMS[0]
+
+
+def stage(name):
+    print("== " + name, flush=True)
+
+
+def http(port, path, data=None, pin=None, method=None):
+    h = {"X-Pin": pin} if pin else {}
+    r = urllib.request.Request("http://127.0.0.1:%d%s" % (port, path), data=json.dumps(data).encode() if data is not None else None, headers=h, method=method)
+    try:
+        with urllib.request.urlopen(r, timeout=10) as x:
+            return x.status, x.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+# ---------------------------------------------------------------- 1
+stage("1. every screen, drawn from the stand-in ESPN's pages")
+app = screens.main()
+
+# ---------------------------------------------------------------- 2
+stage("2. ESPN pages with pieces missing or odd never stop it")
+import random                                                # noqa: E402
+
+
+def chew(x, r):
+    """The same page with things missing, empty, or the wrong kind."""
+    if isinstance(x, dict):
+        return {k: r.choice([None, "", [], {}, 7]) if r.random() < .06 else chew(v, r) for k, v in x.items() if r.random() > .04}
+    if isinstance(x, list):
+        return [chew(v, r) for v in x if r.random() > .05]
+    return x
+
+
+n = 0
+for seed in range(150):
+    r = random.Random(seed)
+    lg = r.choice(list(tp_data.LEAGUES))
+    page = chew({"events": fake_espn.board(lg)}, r)
+    old = tp_data.espn
+    try:
+        tp_data.espn = lambda p, page=page: page
+        gs = tp_data.fetch_board(lg)
+        n += len(gs)
+        for g in gs:
+            if lg not in tp_data.FIELD:
+                app.boards = {lg: [g]}
+                for f in (lambda: app.scr.sports(app, g), lambda: app.scr.grid(app, [g]), lambda: app.scr.play(app, g, None, 0), lambda: app.scr.build_strip(app), app.build_plan, app.check_alerts):
+                    f()
+        if lg not in tp_data.FIELD:
+            tp_data.espn = lambda p, page=chew(fake_espn.standings(lg), r): page
+            tp_data.fetch_standings(lg)
+            tp_data.espn = lambda p, page=chew(fake_espn.team_page(lg, "8"), r): page
+            tp_data.fetch_team(lg, "8")
+            tp_data.espn = lambda p, page=chew(fake_espn.schedule(lg, "8"), r): page
+            tp_data.fetch_schedule(lg, "8")
+            tp_data.parse_detail(lg, chew(fake_espn.summary(lg, "1"), r))
+    finally:
+        tp_data.espn = old
+print("150 damaged pages read,", n, "games kept and drawn")
+fx = os.path.join(ROOT, "test", "fixtures", "nfl_sample.json")
+if os.path.exists(fx):                                       # one real ESPN page (fetched by test/run.sh, not in the repository)
+    g = tp_data.parse_event("NFL", json.load(open(fx))["events"][0])
+    assert g.a.abbr and g.h.abbr and g.when and g.a.color, "real page"
+    print("a real ESPN page: %s %s at %s %s, %s, %r, %s" % (g.a.abbr, g.a.score, g.h.abbr, g.h.score, g.detail, g.down, g.play[:50]))
+else:
+    print("(no recorded real page here: run test/run.sh once to fetch it)")
+
+# ---------------------------------------------------------------- 3
+stage("3. what takes a turn")
+app = screens.ready()
+assert screens.settle(app)
+kinds = set()
+for _ in range(12):
+    p = app.build_plan()
+    kinds |= {x[0] for x in p}
+need = {"sports", "play", "grid", "weather", "trivia", "answer", "teams", "card", "sched", "rank", "table", "news", "field"}
+assert need <= kinds, need - kinds
+seen = set()
+for _ in range(40):
+    for k, d, s in app.build_plan():
+        if k == "grid":
+            seen |= {g.id for g in app.live()[d * 4:d * 4 + 4]}
+assert seen == {g.id for g in app.live()} and len(seen) > 30, "the grid reaches every live game"
+print("every live game reached by the 4-at-once screens:", len(seen))
+app.apply({"grid": False, "cards": False, "standings": False, "rankings": False, "news": False, "detail": False})
+kinds = {x[0] for _ in range(12) for x in app.build_plan()}
+assert not kinds & {"grid", "teams", "card", "sched", "rank", "table", "news", "leaders", "stats", "scoring", "winprob"}, kinds
+app.apply({"hold": True, "detail": True})
+assert {x[0] for x in app.build_plan()} <= {"sports", "play", "leaders", "stats", "scoring", "winprob"}
+app.apply({"hold": False, "mode": "trivia"})
+assert {x[0] for x in app.build_plan()} <= {"trivia", "answer", "history"}
+app.apply({"mode": "weather"})
+assert {x[0] for x in app.build_plan()} == {"weather"}
+app.apply({"mode": "sports", "leagues": ["NFL", "NBA"], "teams": []})
+W.quiet = True
+app.due.clear()
+screens.settle(app)
+mine, rest = app.featured()
+assert not app.live() and any(g.id.startswith("90") for g in rest if g.lg == "NFL"), "last week's football when nothing is on"
+assert any(g.id.startswith("90") for g in rest if g.lg == "NBA"), "last night's basketball when nothing is on"
+W.quiet = False
+app.apply({"bot": "live", "teams": screens.TEAMS})
+app.due.clear()
+screens.settle(app)
+sg = dict(app.strip_games("live", time.time()))
+assert all(g.state == "in" or g.side("8") for g in sg["NFL"]) and any(g.side("8") for g in sg["NFL"])
+assert not any(g.side("8") for g in dict(app.strip_games("scores", time.time()))["NFL"]), "my teams are not repeated under the big screen"
+print("turns, switches, modes, quiet nights, bottom line: ok")
+
+# ---------------------------------------------------------------- 4
+stage("4. big moments")
+
+
+def game(lg, tid, n, o, state="in", detail="1:00 - 4th", **kw):
+    t = [x for x in screens.TEAMS if x[0] == lg and x[1] == tid][0]
+    s = tp_data.Side(id=tid, abbr=t[2], score=str(n), rank=kw.pop("rank", 99), home=True)
+    return tp_data.Game(lg=lg, id="55", state=state, detail=detail, when=time.time() - 3600, h=s, a=tp_data.Side(id="999", abbr="OPP", score=str(o)), **kw)
+
+
+def moment(lg, tid, *steps):
+    a = screens.ready(leagues=[lg])
+    a.boards = {}
+    for g in steps:
+        a.boards[lg] = [g]
+        a.check_alerts()
+    return [(x.word, x.kind) for x in a.alerts]
+
+
+assert moment("NFL", "8", game("NFL", "8", 7, 0), game("NFL", "8", 14, 0)) == [("TOUCHDOWN", "td")]
+assert moment("NFL", "8", game("NFL", "8", 7, 0), game("NFL", "8", 10, 0)) == [("FIELD GOAL", "fg")]
+assert moment("NFL", "8", game("NFL", "8", 7, 0), game("NFL", "8", 8, 0)) == []
+assert moment("NHL", "5", game("NHL", "5", 1, 0), game("NHL", "5", 2, 0)) == [("GOAL", "goal")]
+assert moment("MLB", "6", game("MLB", "6", 1, 0), game("MLB", "6", 3, 0, play="Greene homers (24) on a fly ball to right, Torres scores.")) == [("HOME RUN", "homer")]
+assert moment("MLB", "6", game("MLB", "6", 1, 0), game("MLB", "6", 5, 0, play="Greene homers to center. 3 score")) == [("GRAND SLAM", "homer")]
+assert moment("MLB", "6", game("MLB", "6", 1, 0), game("MLB", "6", 2, 0, play="Torres singles.")) == [("RUN SCORES", "plain")]
+assert moment("NBA", "8", game("NBA", "8", 101, 102, secs=2.1, period=4), game("NBA", "8", 104, 102, "post", "Final")) == [("BUZZER BEATER", "buzzer"), ("FINAL", "win")]
+assert moment("NBA", "8", game("NBA", "8", 105, 102, secs=2.1, period=4), game("NBA", "8", 105, 104, "post", "Final")) == [("FINAL", "win")]
+assert moment("NBA", "8", game("NBA", "8", 90, 102), game("NBA", "8", 91, 104, "post", "Final")) == [("FINAL", "plain")]
+assert moment("NFL", "8", game("NFL", "8", 21, 0, "post", "Final")) == [], "switched on after the game: no flood"
+up = [game("CBB", "127", 50, 60, detail="19:00 - 2nd Half", secs=1140, rank=7), game("CBB", "127", 60, 66, detail="3:00 - 2nd Half", secs=180, rank=7), game("CBB", "127", 70, 72, "post", "Final", rank=7)]
+assert [w for w, k in moment("CBB", "127", *up) if k == "upset"] == ["UPSET ALERT", "UPSET"]
+print("touchdown, field goal, goal, home run, grand slam, buzzer-beater, win, loss, upset: ok")
+app.apply({"delay": 1})
+app.boards["NFL"] = []
+late = game("NFL", "8", 7, 0)
+app.later(app.boards, "NFL", [late])
+app.release()
+assert app.boards["NFL"] == [], "held back"
+time.sleep(1.1)
+app.data_step()
+assert app.boards["NFL"] == [late]
+app.boards["NFL"] = []
+print("TV delay: ok")
+
+# ---------------------------------------------------------------- 5
+stage("5. settings: old ones carry over, damage is repaired")
+old = {"ssid": "Home", "pw": "secret-pw", "name": "ticker", "place": "49282", "town": "Somerset Center", "lat": 42.0, "lon": -84.4, "off": -18000, "mode": "sports", "bright": 60,
+       "amps": 3, "tone": 2, "logo": 40, "logos": True, "teams": [["NFL", "8", "DET", "Lions", "0076b6", "bbbbbb"]], "bot": "weather", "pin": "4821", "sleep": [23, 7], "welcomed": True,
+       "leagues": ["NFL", "NHL"], "delay": 30, "last_ip": "192.168.1.9", "unknown": 1}
+c = ticker_pi.clean_cfg(old)
+for k in ("ssid", "pw", "mode", "bright", "tone", "logo", "teams", "bot", "pin", "sleep", "welcomed", "leagues", "delay"):
+    assert c[k] == old[k], k
+assert c["amps"] == 4 and c["places"] == [["49282", "Somerset Center", 42.0, -84.4]] and c["grid"] is True and "unknown" not in c
+assert ticker_pi.clean_cfg(dict(c, amps=3))["amps"] == 3, "but the owner's own choice on the Pi stays"
+d = os.environ["SBT_DATA"]
+ticker_pi.save_cfg(c)
+open(ticker_pi.cfg_path(), "w").write('{"mode": "spo')          # power pulled half way through a write
+assert ticker_pi.load_cfg()["pin"] == "4821"
+for junk in ("[]", "null", '{"teams": 5, "places": [1], "leagues": {}, "bright": "x", "sleep": [1]}', ""):
+    open(ticker_pi.cfg_path(), "w").write(junk)
+    assert ticker_pi.load_cfg()["bright"]
+open(os.path.join(ticker_pi.BOOT, "scoreboxticker-config.json"), "w").write(json.dumps(old))
+a2 = ticker_pi.App("none", 0, processes=False, wifi=False)
+assert a2.cfg["pin"] == "4821" and not os.path.exists(os.path.join(ticker_pi.BOOT, "scoreboxticker-config.json"))
+b = a2.cfg["bright"]
+a2.apply({"bright": "abc", "teams": "x", "sleep": 5, "logo": 77, "order": "XYZ", "zone": "../../etc/passwd", "mapping": "rm -rf", "nonsense": 1, "leagues": [["x"]], "delay": None})
+assert a2.cfg["bright"] == b and a2.cfg["order"] == "RGB" and a2.cfg["zone"] == "" and a2.cfg["mapping"] == "adafruit-hat-pwm"
+a2.apply({"teams": [["NFL", str(i), "T%d" % i, "Team", "112233", "445566"] for i in range(30)]})
+assert len(a2.cfg["teams"]) == 30
+print("old settings, half-written files, junk, 30 teams: ok")
+
+# ---------------------------------------------------------------- 6
+stage("6. Wi-Fi profile and the setup page")
+t = tp_net.profile("Caf\u00e9; it's: mine", " pass\\word ")
+assert "ssid=67;97;102;195;169;59;32;" in t and "psk=\\spass\\\\word\\s" in t, t
+assert "wifi-security" not in tp_net.profile("Open", "") and tp_net.split(r"70:My\:Net") == ["70", "My:Net"]
+assert "\n[evil]" not in tp_net.profile("x", "abcdefgh\n[evil]")
+tp_net.save_home(d, "Home", "secret-pw")
+assert os.stat(os.path.join(d, "nm", "sbt-home.nmconnection")).st_mode & 0o777 == 0o600
+import tp_web                                                # noqa: E402
+s = screens.ready()
+s.cfg["pin"] = ""
+s.setup, s.nets, s.ip = True, ["HomeWiFi", "Neighbor"], "192.168.4.1"
+s.restart_soon = lambda **k: setattr(s, "restarted", True)
+web = tp_web.Web(s, 0)
+assert json.loads(http(web.port, "/scan")[1]) == ["HomeWiFi", "Neighbor"]
+
+
+class Stay(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *x):
+        return None
+
+
+try:
+    urllib.request.build_opener(Stay).open("http://127.0.0.1:%d/generate_204" % web.port)
+    raise SystemExit("should redirect")
+except urllib.error.HTTPError as e:
+    assert e.code == 302 and e.headers["Location"] == "http://192.168.4.1/"
+assert http(web.port, "/s")[0] != 200 or b"teams" not in http(web.port, "/s")[1], "settings are not on the setup network"
+for bad in ({"ssid": "", "pin": "1234"}, {"ssid": "x", "pin": "12"}, {"ssid": "x", "pin": "1234", "pw": "short"}, {"ssid": "x", "pin": "\u0661\u0662\u0663\u0664"}):
+    assert json.loads(http(web.port, "/wifi", bad)[1]) == {"ok": False}, bad
+assert json.loads(http(web.port, "/wifi", {"ssid": "HomeWiFi", "pw": "secret-pw", "pin": "4821", "place": "49282", "tz": -18000, "zone": "America/Detroit"})[1]) == {"ok": True}
+assert s.cfg["ssid"] == "HomeWiFi" and s.cfg["pin"] == "4821" and s.cfg["zone"] == "America/Detroit" and s.restarted
+web.srv.shutdown()
+print("odd names and passwords, pop-up redirect, bad entries, saving: ok")
+
+# ---------------------------------------------------------------- 7
+stage("7. phone page: PIN, settings, picker, copying an old ticker")
+s = screens.ready()
+s.cfg["pin"] = "4821"
+s.ip = "10.9.9.9"
+web = tp_web.Web(s, 0)
+P = web.port
+assert http(P, "/")[0] == 200 and http(P, "/icon.png")[0] == 200
+for path in ("/s", "/teams?lg=NFL", "/frame.png"):
+    assert http(P, path)[:2] == (403, b"PIN")
+assert http(P, "/set", {"mode": "trivia"}, "0000")[1] == b"PIN" and s.cfg["mode"] == "mix"
+st = json.loads(http(P, "/s", pin="4821")[1])
+for k in ("v", "name", "mode", "bright", "tone", "amps", "logo", "logos", "alerts", "bot", "bot_all", "hold", "delay", "places", "welcomed", "setup_lock", "place", "town", "teams", "leagues", "all",
+          "cats", "cats_off", "sleep", "order", "ip", "busy", "night", "note", "note_until", "upsets", "wxwarn", "auto_update", "status", "update"):
+    assert k in st, "the small board's page data has " + k
+assert "pw" not in st and "ssid" not in st and "pin" not in st
+assert json.loads(http(P, "/set", {"mode": "trivia", "grid": False}, "4821")[1])["grid"] is False
+assert http(P, "/teams?lg=NHL", pin="4821")[1] == b"WAIT" and http(P, "/teams?lg=../../x", pin="4821")[1] == b"NO"
+screens.settle(s)
+assert b"DET|" in http(P, "/teams?lg=NHL", pin="4821")[1]
+assert http(P, "/frame.png", pin="4821")[1][:4] == b"\x89PNG"
+s.action("alert")
+assert s.alerts
+assert json.loads(http(P, "/do", {"a": "nonsense"}, "4821")[1]) == {"ok": False}
+assert http(P, "/set", {"note": "x" * 70000}, "4821")[0] == 413
+for ip, why in (("8.8.8.8", "not another"), ("127.0.0.1", "not another"), ("x; ls", "not an address"), ("10.9.9.9", "not another")):
+    assert why in s.copy_from(ip, "")["why"]
+real_open = urllib.request.OpenerDirector.open
+
+
+class Old:
+    def read(self, n):
+        return json.dumps({"mode": "sports", "teams": [["NHL", "5", "DET", "Red Wings", "e30526", "ffffff"]], "places": [["49201", "Jackson"]], "bright": 55, "pin": "9", "order": "BGR"}).encode()
+
+
+urllib.request.OpenerDirector.open = lambda self, r, timeout=None: Old()
+try:
+    assert s.copy_from("192.168.1.77", "1111") == {"ok": True, "teams": 1}
+finally:
+    urllib.request.OpenerDirector.open = real_open
+assert s.cfg["mode"] == "sports" and s.cfg["places"][0][0] == "49201" and s.cfg["pin"] == "4821" and s.cfg["order"] == "RGB"
+t0 = time.time()
+th = [threading.Thread(target=http, args=(P, "/s", None, "0001")) for _ in range(9)]
+[x.start() for x in th], [x.join() for x in th]
+http(P, "/s", pin="0002")
+assert http(P, "/s", pin="4821")[1] == b"LOCKED", "ten wrong PINs lock it for five minutes"
+web.srv.shutdown()
+print("PIN, lock, settings, team picker, live picture, copying: ok")
+
+# ---------------------------------------------------------------- 8
+stage("8. updates: signed only, and a bad one is undone")
+try:
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+except ImportError:
+    rsa = None
+    print("skipped (needs the cryptography package)")
+if rsa:
+    import release
+    data = tempfile.mkdtemp()
+
+    def key():
+        k = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        p = tempfile.mktemp(suffix=".pem")
+        open(p, "wb").write(k.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+        return p, k.public_key().public_numbers().n
+    good, n = key()
+    other, _ = key()
+    real_n, tp_update.N = tp_update.N, n                     # a throwaway key stands in for Andrew's
+    src = tempfile.mkdtemp()
+    shutil.copytree(PI, src + "/pi", ignore=shutil.ignore_patterns("test", "__pycache__", "release")), shutil.copytree(ROOT + "/board", src + "/board")
+    code = open(src + "/pi/ticker_pi.py").read()
+    open(src + "/pi/ticker_pi.py", "w").write(re.sub(r'^VERSION = .*', 'VERSION = "9.9"', code, flags=re.M))
+
+    def publish(version="9.9", keyp=good, tamper=None, kind=None):
+        m = release.manifest("c0ffee1", version, src)
+        if kind:
+            m = m.replace(b'"kind":"pi"', kind)
+        W.release = {"main/pi/release/manifest.json": m, "main/pi/release/manifest.sig": release.sign(m, keyp).encode()}
+        for x in release.names(src):
+            W.release["c0ffee1/" + x] = open(os.path.join(src, x), "rb").read()
+        if tamper:
+            W.release["c0ffee1/" + tamper] += b"\nimport evil\n"
+    chk = lambda: tp_update.check(data, ticker_pi.VERSION)
+    assert chk()[0].startswith("no update has been published")
+    publish(version="1.0")
+    assert chk() == ("up to date", False)
+    publish(keyp=other)
+    assert "not signed" in chk()[0]
+    publish(tamper="pi/ticker_pi.py")
+    assert "did not match" in chk()[0] and not os.path.exists(data + "/app/9.9")
+    publish(kind=b'"kind":"board"')
+    assert "not for this kind" in chk()[0]
+    m = open(ROOT + "/release/manifest.json", "rb").read()   # the small board's own, truly signed release
+    W.release = {"main/pi/release/manifest.json": m, "main/pi/release/manifest.sig": open(ROOT + "/release/manifest.sig", "rb").read()}
+    tp_update.N = real_n
+    assert "not for this kind" in chk()[0], "Andrew's real signature is recognised, and that release is for the other ticker"
+    tp_update.N = n
+    publish()
+    r = chk()
+    assert r == ("installed 9.9, restarting", True), r
+
+    def boot():
+        out = subprocess.run([sys.executable, "-c", "import sys;sys.path.insert(0,%r);import boot;print('RUN',boot.pick())" % PI], env=dict(os.environ, SBT_DATA=data), capture_output=True, text=True).stdout
+        return out.strip().split("RUN ")[-1]
+    new = data + "/app/9.9/pi/ticker_pi.py"
+    assert boot() == new and tp_update.current(data)["trial"] == 1
+    out = subprocess.run([sys.executable, "-c", "import sys;sys.path.insert(0,%r);import ticker_pi;print(ticker_pi.VERSION)" % (data + "/app/9.9/pi")], capture_output=True, text=True)
+    assert out.stdout.strip() == "9.9", "the installed copy is complete and runs: " + out.stderr
+    assert boot() == new and boot() == new
+    assert boot() == os.path.join(PI, "ticker_pi.py"), "three starts without proving itself: back to the one before"
+    assert "skipped" in chk()[0]
+    os.remove(data + "/app/skip")
+    assert chk()[1] and boot() == new
+    tp_update.confirm(data, "9.9")
+    for _ in range(5):
+        assert boot() == new
+    open(data + "/app/current", "w").write("{half")
+    assert boot() == os.path.join(PI, "ticker_pi.py")
+    tp_update.N, W.release = real_n, None
+    print("forged, tampered, wrong ticker, good, crashing, proven, damaged record: ok")
+
+# ---------------------------------------------------------------- 9
+stage("9. ESPN down, then back")
+app = screens.ready(leagues=["NFL"])
+W.down = True
+app.data_step()
+time.sleep(1)
+app.data_step()
+assert app.errors and app.step(time.monotonic())[0].size == (128, 64)
+W.down = False
+app.due.clear()
+assert screens.settle(app) and app.boards["NFL"]
+print("ok")
+
+# ---------------------------------------------------------------- 10
+stage("10. the whole program, as the Pi runs it (helper processes, web page), 25 seconds")
+data = tempfile.mkdtemp()
+json.dump(dict(old, welcomed=True, mode="mix", bot="scores", logo=48, teams=screens.TEAMS, last_ip="127.0.0.1", hw="pi", sleep=None, delay=0), open(data + "/config.json", "w"))
+env = dict(os.environ, SBT_DATA=data)
+port = 18080
+log = open(os.path.join(screens.OUT, "program.log"), "w")
+pr = subprocess.Popen([sys.executable, os.path.join(PI, "boot.py"), "--none", "--port", str(port), "--no-wifi"], env=env, stdout=log, stderr=subprocess.STDOUT)
+try:
+    end = time.time() + 15
+    while time.time() < end:
+        try:
+            if http(port, "/s", pin="4821")[0] == 200:
+                break
+        except OSError:
+            time.sleep(.3)
+    frames = set()
+    for i in range(50):
+        frames.add(http(port, "/frame.png", pin="4821")[1])
+        time.sleep(.35)
+        assert pr.poll() is None, "it stopped"
+    st = json.loads(http(port, "/s", pin="4821")[1])
+    print(len(frames), "different pictures in 50 looks.", st["status"])
+    assert len(frames) > 8 and "No download problems" in st["status"]
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("(phone-page pictures skipped: no playwright)")
+    else:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            pg = b.new_page(viewport={"width": 390, "height": 844})
+            errs = []
+            pg.on("pageerror", lambda e: errs.append(str(e)))
+            pg.goto("http://127.0.0.1:%d/" % port)
+            pg.fill("#pinin", "4821")
+            pg.click("#pingo")
+            pg.wait_for_selector("#modes .big")
+            pg.wait_for_selector("#shot:not([hidden])")
+            for tab in ("home", "teams", "screen", "set"):
+                pg.evaluate("go('%s')" % tab)
+                pg.wait_for_timeout(300)
+                pg.screenshot(path=os.path.join(screens.OUT, "phone_%s.png" % tab), full_page=True)
+                assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), tab + " is too wide for a phone"
+            pg.evaluate("go('teams')")
+            pg.click("#grid")
+            pg.wait_for_timeout(400)
+            assert json.loads(http(port, "/s", pin="4821")[1])["grid"] is False
+            pg.click("#add")
+            pg.click("#lgs .chip:nth-child(3)")
+            pg.wait_for_selector("#tl .row", timeout=20000)
+            pg.click("#tl .row:has-text('Bruins')")
+            pg.wait_for_timeout(500)
+            assert json.loads(http(port, "/s", pin="4821")[1])["teams"][-1][3] == "Bruins"
+            assert not errs, errs
+            b.close()
+        print("phone page: every tab, a switch, adding a team: ok")
+    http(port, "/do", {"a": "restart"}, "4821")
+    assert pr.wait(15) == 0
+    assert json.load(open(data + "/config.json"))["teams"][-1][3] == "Bruins", "saved"
+    print("restart button: stops cleanly with everything saved")
+finally:
+    if pr.poll() is None:
+        pr.kill()
+assert "Traceback" not in open(os.path.join(screens.OUT, "program.log")).read(), "see out/program.log"
+print("\nALL PI CHECKS PASSED")
