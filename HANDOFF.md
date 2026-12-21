@@ -9,7 +9,9 @@ Andrew: the Interstate can't match the big bar ticker's image and its 520 KB lim
 (1 GB) + Adafruit RGB Matrix Bonnet #3211, same two 64x64 P2 panels, one 5 V 4 A barrel supply into the bonnet. Interstate tickers ship Dec 22; the Pi is swapped
 in after Christmas. **`board/` and `release/` were not touched and must not be for Pi work.** Setup steps for Andrew: `pi/README.md`.
 
-**State: complete and tested on a desk computer only. NEVER RUN ON A PI, a bonnet, real panels, real NetworkManager or live ESPN.** Version 3.0, no signed release yet.
+**State (Dec 21, 6:25 AM): installed and running on Andrew's first Pi 3B+ (`scoreboxpi`, 192.168.4.75, Trixie, card locked, home Wi-Fi rejoined by itself, phone page opens). `pi/check.py` there:
+all 22 pins ok; live ESPN ok for scores, standings, Top 25, news, team page, schedule and NFL / NBA / NHL game details (NHL has no win chance: ESPN gives none). LED library built by the
+`pip install` way (`make build-python` no longer exists). STILL OPEN: power reads low even at rest (cable or plug). NOT YET TRIED: bonnet, any panel, the setup hotspot, a live game.** Version 3.0, no signed release yet.
 
 | File | Job |
 | --- | --- |
@@ -36,13 +38,12 @@ Dec 21: `mapping` can be "regular" (jumper wires or a Triple Bonnet, `install.sh
 `--demo` and `demo-windows.bat` run it on a laptop with live ESPN (untested on Windows itself).
 
 Dec 21, first real Pi 3B+ (`scoreboxpi`, 192.168.4.75, Trixie): pins all fine by `pi/check.py` after a jumper-wire test burnt a small P2 panel (cause unknown); under-voltage 0x50005 on
-a 3 A plug, cable suspected. install.sh adjusted for Trixie (netplan / cloud-init Wi-Fi) and stops when power is low; not run yet. Andrew now plans ONE P2.5 128x64 panel (320 x 160 mm,
+a 3 A plug, cable suspected. install.sh adjusted for Trixie (netplan / cloud-init Wi-Fi) and stops when power is low; ran fine Dec 21. Andrew now plans ONE P2.5 128x64 panel (320 x 160 mm,
 AliExpress) per ticker: same dots, no software change; the seam bracket does not fit it, a new Pi holder is needed (wants a photo of the back). Bonnet due Dec 22.
 
 **Left to do**
 1. First real run: does install.sh build the LED library (three ways are tried), do the panels light, refresh and colours, hotspot + pop-up page on an iPhone, unplug test, overlay really on (`findmnt /`).
-2. Compare every ESPN page with the live one: summary (leaders, stats, scoring, win probability), standings, rankings, news, golf, NASCAR were written from what is known of
-   them and the bar ticker's code; ESPN is not reachable from the cloud workspace. Readers skip what they do not find, so a wrong name shows as a missing page, not a crash.
+2. ESPN pages: checked live Dec 21 (above). Not yet seen: a game in progress (last play, bases, alerts), soccer, how golf / NASCAR rows look.
 3. The bonnet feeds the Pi through a 1 A diode (Adafruit advises separate power): watch Status for "power is low".
 4. First signed release (`pi/release.py`, Andrew's laptop). Until then "Check for an update" says none has been published.
 5. Not built: Formula 1, WNBA / women's college, halftime or pre-game shows, play-by-play history, buttons (there are none on the Pi; address and PIN show at power-up).
