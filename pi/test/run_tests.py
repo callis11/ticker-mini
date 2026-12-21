@@ -131,7 +131,36 @@ kinds = {x[0] for _ in range(12) for x in app.build_plan()}
 assert not kinds & {"grid", "teams", "card", "sched", "rank", "table", "news", "leaders", "stats", "scoring", "winprob"}, kinds
 app.apply({"hold": True, "detail": True})
 assert {x[0] for x in app.build_plan()} <= {"sports", "play", "leaders", "stats", "scoring", "winprob"}
-app.apply({"hold": False, "mode": "trivia"})
+assert app.cfg["live"] == "full", "a small board's switch means the same thing here"
+app.apply({"live": "line"})
+p = app.build_plan()
+assert p[0][0] == "main" and {x[0] for x in p} <= {"main", "play", "leaders", "stats", "scoring", "winprob"} and all(x[1].side(t) for x, t in [(p[0], "8")])
+app.cur, app.plan, app.msg, app.ip, app.link_until, app.alerts = None, [], None, "1.2.3.4", 0, []
+im, w = app.step(time.monotonic())
+assert w < .03 and app.strip is not None, "the other scores move under my team's game"
+app.apply({"bot": "off"})
+assert app.scr.build_strip(app) is not None
+app.apply({"bot": "scores"})
+# a game picked on the phone
+gs = app.games()
+assert {g["state"] for g in gs} == {"in", "pre", "post"} and any(g["mine"] for g in gs)
+g = [g for g in gs if g["lg"] == "NBA" and not g["mine"] and g["state"] == "in"][0]
+app.apply({"pick": [g["lg"], g["id"]], "mode": "trivia"})
+p = app.build_plan()
+assert p[0][0] == "main" and all(x[1].id == g["id"] for x in p) and app.state()["pick_name"]
+assert g["id"] not in {x.id for _, v in app.strip_games("live", time.time()) for x in v}, "not repeated underneath"
+app.apply({"pick": ["NFL", "../../x"]})
+assert app.cfg["pick"] is None
+app.apply({"pick": [g["lg"], g["id"]]})
+app.picked()
+x = app.board_game([g["lg"], g["id"]])
+x.state = "post"
+assert app.picked() is x
+app.pick_end -= 1801
+assert app.picked() is None and app.cfg["pick"] is None, "half an hour after it ends: automatic again"
+app.due.clear()
+screens.settle(app)
+app.apply({"live": "turns", "mode": "trivia"})
 assert {x[0] for x in app.build_plan()} <= {"trivia", "answer", "history"}
 app.apply({"mode": "weather"})
 assert {x[0] for x in app.build_plan()} == {"weather"}
@@ -140,6 +169,7 @@ W.quiet = True
 app.due.clear()
 screens.settle(app)
 mine, rest = app.featured()
+assert rest[0].lg != rest[1].lg, "a different sport each time"
 assert not app.live() and any(g.id.startswith("90") for g in rest if g.lg == "NFL"), "last week's football when nothing is on"
 assert any(g.id.startswith("90") for g in rest if g.lg == "NBA"), "last night's basketball when nothing is on"
 W.quiet = False
@@ -149,7 +179,19 @@ screens.settle(app)
 sg = dict(app.strip_games("live", time.time()))
 assert all(g.state == "in" or g.side("8") for g in sg["NFL"]) and any(g.side("8") for g in sg["NFL"])
 assert not any(g.side("8") for g in dict(app.strip_games("scores", time.time()))["NFL"]), "my teams are not repeated under the big screen"
-print("turns, switches, modes, quiet nights, bottom line: ok")
+calls = []
+real_board, tp_data.fetch_board = tp_data.fetch_board, lambda lg, d="", e=True: (calls.append(d), real_board(lg, d) if d in ("3", "5") else [])[1]
+assert tp_data.fetch_past("NBA", ["1", "2", "3", "4", "5"], False) and calls == ["1", "2", "3"], "the last day they played"
+calls.clear()
+assert tp_data.fetch_past("NFL", ["1", "2", "3", "4", "5"], True) and len(calls) == 5, "football: the whole week"
+tp_data.fetch_board = real_board
+a = screens.ready(leagues=["NFL", "NHL"], teams=[])
+assert screens.settle(a, 90)
+for t in fake_espn.TEAMS["NFL"] + fake_espn.TEAMS["NHL"]:
+    assert any(n in a.logos.have for n in ("nfl_%s.png" % t[1].lower(), "nhl_%s.png" % t[1].lower())), t
+assert "Every team's logo is saved" in a.status(), a.status()
+print("every team's logo is fetched ahead of time")
+print("turns, switches, modes, quiet nights, bottom line, picking a game: ok")
 
 # ---------------------------------------------------------------- 4
 stage("4. big moments")
@@ -199,12 +241,14 @@ print("TV delay: ok")
 # ---------------------------------------------------------------- 5
 stage("5. settings: old ones carry over, damage is repaired")
 old = {"ssid": "Home", "pw": "secret-pw", "name": "ticker", "place": "49282", "town": "Somerset Center", "lat": 42.0, "lon": -84.4, "off": -18000, "mode": "sports", "bright": 60,
-       "amps": 3, "tone": 2, "logo": 40, "logos": True, "teams": [["NFL", "8", "DET", "Lions", "0076b6", "bbbbbb"]], "bot": "weather", "pin": "4821", "sleep": [23, 7], "welcomed": True,
+       "amps": 3, "tone": 2, "logo": 40, "logos": True, "teams": [["NFL", "8", "DET", "Lions", "0076b6", "bbbbbb"]], "bot": "weather", "pin": "4821", "hold": True, "sleep": [23, 7], "welcomed": True,
        "leagues": ["NFL", "NHL"], "delay": 30, "last_ip": "192.168.1.9", "unknown": 1}
 c = ticker_pi.clean_cfg(old)
 for k in ("ssid", "pw", "mode", "bright", "tone", "logo", "teams", "bot", "pin", "sleep", "welcomed", "leagues", "delay"):
     assert c[k] == old[k], k
 assert c["amps"] == 4 and c["places"] == [["49282", "Somerset Center", 42.0, -84.4]] and c["grid"] is True and "unknown" not in c
+assert c["live"] == "full" and c["pwm_bits"] == 11 and ticker_pi.clean_cfg(dict(c, pwm_bits=9))["pwm_bits"] == 9
+assert ticker_pi.clean_cfg(dict(c, live="x", pick=[1]))["live"] == "line"
 assert ticker_pi.clean_cfg(dict(c, amps=3))["amps"] == 3, "but the owner's own choice on the Pi stays"
 d = os.environ["SBT_DATA"]
 ticker_pi.save_cfg(c)
@@ -275,6 +319,9 @@ for k in ("v", "name", "mode", "bright", "tone", "amps", "logo", "logos", "alert
     assert k in st, "the small board's page data has " + k
 assert "pw" not in st and "ssid" not in st and "pin" not in st
 assert json.loads(http(P, "/set", {"mode": "trivia", "grid": False}, "4821")[1])["grid"] is False
+nhl = os.path.join(d, "teams", "NHL.txt")
+if os.path.exists(nhl):
+    os.remove(nhl)
 assert http(P, "/teams?lg=NHL", pin="4821")[1] == b"WAIT" and http(P, "/teams?lg=../../x", pin="4821")[1] == b"NO"
 screens.settle(s)
 assert b"DET|" in http(P, "/teams?lg=NHL", pin="4821")[1]
@@ -441,6 +488,23 @@ try:
             pg.click("#grid")
             pg.wait_for_timeout(400)
             assert json.loads(http(port, "/s", pin="4821")[1])["grid"] is False
+            pg.evaluate("go('home')")
+            pg.click("#pickgo")
+            pg.fill("#gfind", "celtics")
+            pg.click("#glist .row")
+            pg.wait_for_selector("#pickrow:not([hidden])")
+            assert json.loads(http(port, "/s", pin="4821")[1])["pick"][0] == "NBA"
+            pg.screenshot(path=os.path.join(screens.OUT, "phone_picked.png"))
+            pg.click("#pickauto")
+            pg.wait_for_timeout(400)
+            pg.click("#pickgo")
+            pg.wait_for_selector("#glist .row")
+            pg.screenshot(path=os.path.join(screens.OUT, "phone_pick.png"))
+            pg.click("#gclose")
+            pg.evaluate("go('teams')")
+            pg.wait_for_timeout(200)
+            pg.locator("#lives").scroll_into_view_if_needed()
+            pg.screenshot(path=os.path.join(screens.OUT, "phone_live.png"))
             pg.click("#add")
             pg.click("#lgs .chip:nth-child(3)")
             pg.wait_for_selector("#tl .row", timeout=20000)
@@ -494,7 +558,10 @@ elif a[-1] == "show" and "UUID,TYPE,NAME" in a:
     out = "11-22:802-11-wireless:%%s\\n33-44:loopback:lo\\n" %% s["up"] if s["up"] else ""
 elif a[-1] == "show":
     out = "sbt-setup\\n" if s["up"] == "sbt-setup" else ""
-json.dump(s, open(P + "/net.json", "w"))
+t = P + "/net.%%d" %% os.getpid()
+with open(t, "w") as f:
+    json.dump(s, f)
+os.replace(t, P + "/net.json")
 sys.stdout.write(out)
 sys.exit(rc)
 """ % (sys.executable, box))

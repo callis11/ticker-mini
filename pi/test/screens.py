@@ -42,7 +42,7 @@ def ready(**cfg):
     app = ticker_pi.App("none", 0, processes=False, wifi=False)
     app.cfg["welcomed"] = True
     app.msg = None
-    app.apply(dict({"mode": "mix", "teams": TEAMS, "places": ["49282"], "leagues": list(ticker_pi.LEAGUE_ORDER)}, **cfg))
+    app.apply(dict({"mode": "mix", "live": "turns", "teams": TEAMS, "places": ["49282"], "leagues": list(ticker_pi.LEAGUE_ORDER)}, **cfg))
     return app
 
 
@@ -100,6 +100,10 @@ def main():
     real = time.time
     snap("My team live", S.sports(app, my))
     time.time = lambda: real() // 5 * 5 + 2.6
+    snap("My team and the other scores", low(S.sports(app, my, 40), 330))
+    snap("Main basketball", low(S.sports(app, G["501"], 40), 330))
+    snap("Main baseball", low(S.sports(app, G["701"], 40), 330))
+    snap("Main final", low(S.sports(app, G["503"], 40), 330))
     snap("Down and distance", S.sports(app, G["402"]))
     time.time = real
     snap("Before the game", S.sports(app, G["405"]))

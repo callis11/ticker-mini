@@ -335,6 +335,20 @@ def fetch_board(lg, day="", everyone=True):
     return out
 
 
+def fetch_past(lg, days, whole):
+    """Finished games from earlier days (YYYYMMDD, newest first).  whole = all of those days (football's week);
+    otherwise only the newest day that had any games."""
+    out, seen = [], set()
+    for d in days:
+        for g in fetch_board(lg, d):
+            if g.id not in seen and not g.off:
+                seen.add(g.id)
+                out.append(g)
+        if out and not whole:
+            break
+    return out
+
+
 def fetch_team(lg, tid):
     """(current or next game or None, {"rec", "stand", "color", "alt", "abbr"}) for one team."""
     t = _d(espn(SITE + LEAGUES[lg][0] + "/teams/" + tid).get("team"))

@@ -128,6 +128,8 @@ class Web:
                 lg = args.get("lg", "")
                 t = app.team_list(lg)
                 self.send(h, "NO" if t is None else t or "WAIT", "text/plain; charset=utf-8")
+            elif path == "/games":
+                self.send(h, json.dumps(app.games()))
             elif path == "/frame.png":
                 b = io.BytesIO()
                 app.panel.last.save(b, "PNG")

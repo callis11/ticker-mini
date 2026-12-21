@@ -41,6 +41,12 @@ Dec 21, first real Pi 3B+ (`scoreboxpi`, 192.168.4.75, Trixie): pins all fine by
 a 3 A plug, cable suspected. install.sh adjusted for Trixie (netplan / cloud-init Wi-Fi) and stops when power is low; ran fine Dec 21. Andrew now plans ONE P2.5 128x64 panel (320 x 160 mm,
 AliExpress) per ticker: same dots, no software change; the seam bracket does not fit it, a new Pi holder is needed (wants a photo of the back). Bonnet due Dec 22.
 
+**3.1 (Dec 21), Andrew: a shelf ticker, "bottom ticker and the main game if their favorite team is on, otherwise full screen just showing all the different sports".** `live` = "line" (default: my team's
+live game via `sports(size=40)` plus the bottom line; kind "main"), "full" (old `hold`), "turns". Otherwise full screen, one sport after another (`featured` interleaves leagues): live, then football's
+whole last week / the last day played for the rest (`fetch_past`), then upcoming. `pick` = [league, game id] from the phone (`/games`), back to automatic 30 min after it ends. Logos of EVERY team in
+the followed leagues are fetched ahead (`every_team`, from the team lists). pwm_bits 11 = "Best shading" (was 9; judge flicker by eye on the panel). His bar's P2.5 128x64 panels (ICN2037) go into the
+friend tickers: no program change.
+
 **Left to do**
 1. First real run: does install.sh build the LED library (three ways are tried), do the panels light, refresh and colours, hotspot + pop-up page on an iPhone, unplug test, overlay really on (`findmnt /`).
 2. ESPN pages: checked live Dec 21 (above). Not yet seen: a game in progress (last play, bases, alerts), soccer, how golf / NASCAR rows look.

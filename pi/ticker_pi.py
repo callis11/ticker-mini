@@ -27,11 +27,12 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.0"
+VERSION = "3.1"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
 AP_NAME = "ScoreBoxTicker-Setup"
+LIVES = ("line", "full", "turns")        # while my team plays: their game + the bottom line, their game alone, or take turns
 MODES = ("mix", "sports", "weather", "trivia")
 BOTS = ("scores", "live", "weather", "clock", "off")
 # The same settings as the small board (board/main.py), so a friend's settings carry straight over ...
@@ -48,7 +49,8 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            # ... and the new ones, for what only the Pi can do
            "grid": True, "college_all": True, "detail": True, "cards": True, "standings": True, "rankings": True,
            "news": True, "anim": True, "zone": "", "hw": "", "last_ip": "",
-           "mapping": "adafruit-hat-pwm", "slowdown": 2, "pwm_bits": 9, "pwm_lsb": 130}
+           "live": "line", "pick": None,
+           "mapping": "adafruit-hat-pwm", "slowdown": 2, "pwm_bits": 11, "pwm_lsb": 130}
 SWITCHES = ("logos", "alerts", "bot_all", "hold", "upsets", "wxwarn", "auto_update", "setup_lock", "welcomed",
             "grid", "college_all", "detail", "cards", "standings", "rankings", "news", "anim")
 KEEP = ("order", "panel", "ap_key", "mapping", "slowdown", "pwm_bits", "pwm_lsb", "amps", "hw")   # belong to the parts, not the owner
@@ -71,6 +73,8 @@ def clean_cfg(d):
                 ok = v is None or isinstance(v, (int, float))
             elif k == "sleep":
                 ok = v is None or (isinstance(v, list) and len(v) == 2 and all(isinstance(x, int) and 0 <= x < 24 for x in v))
+            elif k == "pick":
+                ok = v is None or (isinstance(v, list) and len(v) == 2 and v[0] in TEAM_LEAGUES and isinstance(v[1], str))
             elif isinstance(w, bool):
                 ok = isinstance(v, bool)
             elif isinstance(w, (int, float)):
@@ -79,6 +83,12 @@ def clean_cfg(d):
                 ok = isinstance(v, type(w))
             if ok:
                 c[k] = v
+        if "live" not in d:                 # settings from before 3.1, or from a small board
+            c["live"] = "full" if c["hold"] else "line"
+            if c["pwm_bits"] == 9:
+                c["pwm_bits"] = 11
+    if c["live"] not in LIVES:
+        c["live"] = "line"
     c["teams"] = clean_teams(c["teams"])
     c["places"] = [[str(p[0]), str(p[1]), p[2], p[3]] for p in c["places"] if isinstance(p, list) and len(p) == 4][:3]
     if not c["places"] and c["place"]:
@@ -236,17 +246,17 @@ class App:
     def state(self):
         c = self.cfg
         out = {k: c[k] for k in ("name", "mode", "bright", "tone", "amps", "logo", "hold", "delay", "bot", "place", "town", "teams",
-                                 "leagues", "cats_off", "sleep", "order", "night", "note", "note_until", "mapping", "slowdown", "pwm_bits") + SWITCHES}
+                                 "leagues", "cats_off", "sleep", "order", "night", "note", "note_until", "mapping", "slowdown", "pwm_bits", "live", "pick") + SWITCHES}
         out.update(v=VERSION, pi=True, max_teams=MAX_TEAMS, places=[[p[0], p[1]] for p in c["places"]], all=list(TEAM_LEAGUES),
-                   all_lg=[[k, tp_data.LEAGUES[k][2]] for k in LEAGUE_ORDER], cats=self.trivia.cats, ip=self.ip, busy=list(self.lists),
+                   all_lg=[[k, tp_data.LEAGUES[k][2]] for k in LEAGUE_ORDER], cats=self.trivia.cats, pick_name=self.pick_name(), ip=self.ip, busy=list(self.lists),
                    status=self.status(), update="Version " + VERSION + (". " + self.upd_state if self.upd_state else ""))
         return out
 
     def status(self):
         s = "On for %s. " % (("%d days" % (self.up() // 86400)) if self.up() > 2 * 86400 else ("%d hours" % (self.up() // 3600)) if self.up() > 7200
                              else "%d minutes" % (self.up() // 60))
-        s += "%d games held, %d live. %d of %d teams' records loaded. %d logos saved. " % (
-            sum(len(v) for v in self.boards.values()), len(self.live()), len(self.tstats), len(self.cfg["teams"]), len(self.logos.have))
+        s += "%d games held, %d live. %d of %d teams' records loaded. %s " % (
+            sum(len(v) for v in self.boards.values()), len(self.live()), len(self.tstats), len(self.cfg["teams"]), self.logo_words())
         try:
             with open("/sys/class/thermal/thermal_zone0/temp") as f:
                 s += "Temperature %d°F. " % (int(f.read()) / 1000 * 9 / 5 + 32)
@@ -256,6 +266,13 @@ class App:
         if v:
             s += v
         return s + ("Recent download problems: " + "; ".join(self.errors[-3:]) if self.errors else "No download problems.")
+
+    def logo_words(self):
+        want = {self.logos.name(lg, s) for lg, s in self.every_team()}
+        left = sum(1 for n in want if n not in self.logos.have and n not in self.logos.none)
+        if not want or self.lists:
+            return "%d logos saved, getting the lists of teams." % len(self.logos.have)
+        return "%d logos saved, %d still to get." % (len(self.logos.have), left) if left else "Every team's logo is saved (%d)." % len(self.logos.have)
 
     def volts(self):
         """The Pi keeps note of its own power dips: worth showing, they are the usual cause of odd behaviour."""
@@ -291,6 +308,15 @@ class App:
                 self.due.pop("b:CFB", None), self.due.pop("b:CBB", None)
             if k not in ("setup_lock", "auto_update"):
                 self.replan = True
+            if k == "hold" and "live" not in d:                      # copied from a small board
+                c["live"] = "full" if v else "line"
+        elif k == "live" and v in LIVES:
+            c["live"], c["hold"] = v, v == "full"
+            self.replan = True
+        elif k == "pick":
+            g = self.board_game(v) if isinstance(v, list) and len(v) == 2 else None
+            c["pick"] = [g.lg, g.id] if g else None
+            self.replan = True
         elif k == "mode" and v in MODES:
             c[k] = v
             self.replan = True
@@ -484,6 +510,65 @@ class App:
             return ""
 
     # ------------------------------------------------------------ which games matter
+    def board_game(self, pick):
+        """The game picked on the phone, wherever it is held."""
+        lg, gid = str(pick[0]), str(pick[1])
+        if lg not in TEAM_LEAGUES:
+            return None
+        for g in (self.boards.get(lg) or []) + (self.past.get(lg) or []):
+            if g.id == gid:
+                return g
+        for g in self.team_games.values():
+            if g is not None and g.lg == lg and g.id == gid:
+                return g
+        return None
+
+    def picked(self):
+        """The game picked on the phone.  Half an hour after it ends the ticker goes back to choosing by itself."""
+        p = self.cfg["pick"]
+        if not p:
+            return None
+        g = self.board_game(p)
+        now = time.monotonic()
+        if g is not None and g.state != "post":
+            self.pick_seen, self.pick_end = now, None
+            return g
+        if g is not None:
+            live = getattr(self, "pick_seen", None) is not None          # it ended while we watched (else: an old result, shown as asked)
+            if getattr(self, "pick_end", None) is None:
+                self.pick_end = now
+            if now - self.pick_end < (1800 if live else 3600):
+                return g
+        elif not self.boards.get(p[0]) and self.up() < 600:              # just switched on: its scores are on their way
+            return None
+        self.cfg["pick"] = None
+        self.pick_seen = self.pick_end = None
+        self.dirty = time.monotonic()
+        return None
+
+    def pick_name(self):
+        p = self.cfg["pick"]
+        g = self.board_game(p) if p else None
+        return "%s at %s" % (g.a.name or g.a.abbr, g.h.name or g.h.abbr) if g else ""
+
+    def games(self):
+        """The phone page's list to pick from: live, still to come, then finished."""
+        now, out = time.time(), []
+        mine = {(t[0], t[1]) for t in self.cfg["teams"]}
+        for lg in LEAGUE_ORDER:
+            if lg in FIELD or not (lg in self.cfg["leagues"] or any(t[0] == lg for t in self.cfg["teams"])):
+                continue
+            gs = [g for g in self.two_team(lg) if g.state == "in" or (g.state == "pre" and -7200 < g.when - now < 7 * 86400) or
+                  (g.state == "post" and now - g.when < 7 * 86400)]
+            gs.sort(key=lambda g: ({"in": 0, "pre": 1, "post": 2}[g.state], g.when if g.state != "post" else -g.when))
+            for g in gs[:150]:
+                live = g.state == "in"
+                out.append({"lg": lg, "id": g.id, "state": g.state, "a": g.a.name or g.a.abbr, "h": g.h.name or g.h.abbr,
+                            "as": g.a.score if g.state != "pre" else "", "hs": g.h.score if g.state != "pre" else "",
+                            "t": " ".join(x for x in self.scr.status(g) if x) if live else self.scr.when_text(self, g, now) if g.state == "pre" else "FINAL",
+                            "mine": (lg, g.a.id) in mine or (lg, g.h.id) in mine})
+        return out
+
     def my_game(self, t):
         for g in self.boards.get(t[0]) or ():
             if g.side(t[1]) is not None and self.relevant(g, time.time(), True):
@@ -547,17 +632,23 @@ class App:
                 ids.add(g.id)
         live = [g for g in self.live() if g.id not in ids]
         rest = []
+        have = {(g.lg, g.id) for g in mine}
         for lg in LEAGUE_ORDER:
             if lg in self.cfg["leagues"]:
-                rest += [g for g in self.two_team(lg) if g.id not in ids and g.state != "in" and self.relevant(g, now, False)
-                         and self.notable(g) and self.has_logos(g)]
-        if not live and not any(g.state == "in" for g in mine):
-            # nothing on right now: last week's football and last night's other games take turns too
-            have = ids | {g.id for g in rest}
-            for lg in LEAGUE_ORDER:
-                if lg in self.cfg["leagues"]:
-                    rest += [g for g in self.past.get(lg) or () if g.id not in have and self.notable(g) and self.has_logos(g)]
-        return mine, live + rest
+                # one sport: live, then results (last week's football, the last day played for the rest), then what is coming
+                row = [g for g in live if g.lg == lg]
+                old = [g for g in self.two_team(lg) if g.state == "post" and self.relevant(g, now, False)] + list(self.past.get(lg) or ())
+                new = [g for g in self.two_team(lg) if g.state == "pre" and self.relevant(g, now, False)]
+                old.sort(key=lambda g: -g.when)
+                new.sort(key=lambda g: g.when)
+                for g in old + new:
+                    if (g.lg, g.id) not in have and self.notable(g) and self.has_logos(g):
+                        have.add((g.lg, g.id))
+                        row.append(g)
+                rest.append(row)
+        # one from each sport in turn, so no sport has to wait for another to finish
+        out = [r[i] for i in range(max((len(r) for r in rest), default=0)) for r in rest if i < len(r)]
+        return mine, out
 
     def lasts(self):
         now, out = time.time(), []
@@ -572,6 +663,7 @@ class App:
     def strip_games(self, what, now):
         """The bottom line's games: [(league, games)], live ones first.  "live" = every live game and my teams'."""
         mine = {(t[0], t[1]) for t in self.cfg["teams"]}
+        top = (self.cfg["pick"] or ["", ""])[1]                          # the picked game is already on top
         out = []
         for lg in LEAGUE_ORDER:
             if lg in FIELD:
@@ -585,7 +677,7 @@ class App:
                 else:
                     ok = follow and not me and (g.state == "in" or (self.notable(g) and (
                         -3600 < g.when - now < 86400 if g.state == "pre" else now - g.when < 30 * 3600)))
-                if ok:
+                if ok and g.id != top:
                     gs.append(g)
             if gs:
                 gs.sort(key=lambda g: ({"in": 0, "pre": 1, "post": 2}[g.state], g.when))
@@ -771,9 +863,14 @@ class App:
         for t in c["teams"]:
             out.append(("t:%s%s" % (t[0], t[1]), tp_data.fetch_team, (t[0], t[1]), team(t)))
         if c["detail"]:
-            for g in self.featured()[0]:
+            p = self.picked()
+            for g in self.featured()[0] + ([p] if p else []):
                 if g.state == "in":
                     out.append(("d:" + g.id, tp_data.fetch_detail, (g.lg, g.id), lambda r, g=g: (self.later(self.details, g.id, r), 20)[1]))
+        if c["logos"]:                                # the lists of teams, so that every logo is saved ahead of time
+            for lg in c["leagues"]:
+                if lg not in FIELD and lg not in self.lists and not os.path.exists(os.path.join(DATA, "teams", lg + ".txt")):
+                    self.lists.add(lg)
         for lg in list(self.lists):
             def save(r, lg=lg):
                 if r:
@@ -790,11 +887,10 @@ class App:
         for lg in wanted:
             if lg in FIELD:
                 continue
-            wd = {"NFL": 6, "CFB": 5}.get(lg)                       # football: last Sunday / Saturday; the rest: last night
-            back = ((t[6] - wd) % 7 or 7) if wd is not None else 1
-            d = self.local(now - back * 86400)
-            day = "%04d%02d%02d" % (d[0], d[1], d[2])
-            out.append(("p:" + lg + day, tp_data.fetch_board, (lg, day, c["college_all"]), keep(self.past, lg, 6 * 3600)))
+            week = lg in ("NFL", "CFB")              # football: the whole last week; the rest: the last day they played
+            noon = now + (12 - t[3]) * 3600           # (counted from midday, so a clock change never skips a day)
+            days = ["%04d%02d%02d" % self.local(noon - i * 86400)[:3] for i in range(1, 8 if week else 6)]
+            out.append(("p:" + lg + days[0], tp_data.fetch_past, (lg, days, week), keep(self.past, lg, 6 * 3600)))
         for lg in c["leagues"]:
             if c["standings"] and lg not in FIELD:
                 out.append(("st:" + lg, tp_data.fetch_standings, (lg,), keep(self.tables, lg, 3 * 3600)))
@@ -849,6 +945,28 @@ class App:
             if n not in seen and (s.id or s.abbr):
                 seen.add(n)
                 yield lg, s
+        for lg, s in self.every_team():                       # then every other team there is, a few at a time
+            n = self.logos.name(lg, s)
+            if n not in seen:
+                seen.add(n)
+                yield lg, s
+
+    def every_team(self):
+        """Every team in the followed leagues, from the saved lists: [(league, side)]"""
+        key = tuple((lg, os.path.getmtime(p)) for lg in self.cfg["leagues"] for p in [os.path.join(DATA, "teams", lg + ".txt")] if os.path.exists(p))
+        if key != getattr(self, "every_key", None):
+            out = []
+            for lg, _ in key:
+                try:
+                    with open(os.path.join(DATA, "teams", lg + ".txt")) as f:
+                        for x in f:
+                            p = x.rstrip("\n").split("|")
+                            if len(p) >= 4:
+                                out.append((lg, tp_data.Side(id=p[0], abbr=p[1], color=p[2], alt=p[3])))
+                except OSError:
+                    pass
+            self.every_key, self.every = key, out
+        return self.every
 
     def got_warnings(self, w):
         for x in w:
@@ -1072,14 +1190,17 @@ class App:
         plan += [("warn", w, 6) for w in self.warns]
         sporty = m in ("sports", "mix")
         mine, rest = self.featured()
-        if c["hold"] and sporty:
-            # "stay on my team's game while they play": nothing else takes a turn until it ends
-            live = [g for g in mine if g.state == "in"]
+        one = self.picked()
+        if one is not None or (c["live"] != "turns" and sporty):
+            # a game picked on the phone, or my team's while they play: it has the screen until it ends
+            live = [one] if one is not None else [g for g in mine if g.state == "in"]
             if live:
+                line = c["live"] != "full"                   # with the other scores along the bottom
                 for g in live:
-                    p = self.detail_pages(g)
-                    plan.append(("sports", g, 8))
-                    plan.append(("play", g, 9))
+                    p = self.detail_pages(g) if g.state == "in" else []
+                    plan.append(("main" if line else "sports", g, (24 if len(live) == 1 else 15) if line else 8))
+                    if g.state == "in" and (c["detail"] or not line):
+                        plan.append(("play", g, 8))
                     if p:
                         plan.append(p[self.deti % len(p)])
                 self.deti += 1
@@ -1103,12 +1224,12 @@ class App:
                 for i in range(min(n, 5 if full else 3)):
                     plan.append(("grid", (self.gridi + i) % n, 7))
                 self.gridi = (self.gridi + min(n, 5 if full else 3)) % n
-                rest = [g for g in rest if g.state != "in"]
             if full or self.laps % 2 == 0:
                 plan += [("sports", g, 5) for g in self.lasts()]
-            for i in range(min(8 if full else 2, len(rest))):
+            n = min(12 if full else 6, len(rest))               # full screen, through every sport
+            for i in range(n):
                 plan.append(("sports", rest[(self.rot + i) % len(rest)], 5))
-            self.rot += 8 if full else 2
+            self.rot += n
             extra = self.extras()
             k = min(len(extra), 4 if full else 2)
             for i in range(k):
@@ -1168,8 +1289,8 @@ class App:
 
     def draw(self, kind, data, el, dur, low):
         s = self.scr
-        if kind == "sports":
-            return s.sports(self, self.find(data))
+        if kind in ("sports", "main"):
+            return s.sports(self, self.find(data), 40 if kind == "main" else None)
         if kind in ("play", "leaders", "stats", "scoring", "winprob"):
             g = self.find(data)
             d = self.details.get(g.id)
@@ -1242,7 +1363,7 @@ class App:
                 self.cur = self.plan.pop(0) + (now,)
         kind, data, dur, t0 = self.cur
         el = now - t0
-        low = c["bot"] != "off" and (kind in ("weather", "clock", "trivia", "answer") or (kind == "sports" and c["logo"] != 48))
+        low = kind == "main" or c["bot"] != "off" and (kind in ("weather", "clock", "trivia", "answer") or (kind == "sports" and c["logo"] != 48))
         if kind in ("trivia", "answer"):
             low = low and s.trivia_fits(data)
         self.logos.on = c["logos"]

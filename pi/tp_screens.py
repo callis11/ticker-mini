@@ -135,10 +135,13 @@ def bases(im, x, y, b, outs):
 
 
 # ---------------------------------------------------------------- one game
-def sports(app, g):
+def sports(app, g, size=None):
+    """One game.  size 40 = room left for the bottom line."""
     im = blank()
     now = time.time()
     lg = app.cfg.get("logo", 48)
+    if size and lg:
+        lg = size
     if g.state == "pre":
         n = days_off(app, g.when, now) if g.when else 0
         header(im, app, g.lg, clock=False)
@@ -221,23 +224,32 @@ def _wide(im, app, g, x0, x1, room, now):
             y += 10
         return im
     la, lh = lost(g)
-    t = g.a.score + "-" + g.h.score
-    f = biggest(t, room, SCORES[4:] + ["b16", "b14", "b13"])
-    w = width(t, f)
-    x = x0 + (x1 - x0 - w) // 2
-    x += ink(im, x, 15, g.a.score, f, GREY if la else WHITE)
-    x += ink(im, x, 15, "-", f, GREY)
-    ink(im, x, 15, g.h.score, f, GREY if lh else WHITE)
+    for f in SCORES[5:] + ["b16", "b14", "b13", "b12"]:
+        wa, wd, wh = width(g.a.score, f), width("-", f), width(g.h.score, f)
+        if wa + wd + wh + 6 <= room:
+            break
+    x = x0 + (x1 - x0 - (wa + wd + wh + 6)) // 2
+    y = 14 + max(0, (15 - cap(f)) // 2)
+    ink(im, x, y, g.a.score, f, GREY if la else WHITE)
+    ink(im, x + wa + 3, y, "-", f, GREY)
+    xh = x + wa + wd + 6
+    ink(im, xh, y, g.h.score, f, GREY if lh else WHITE)
     if g.state == "in":
+        if g.poss:
+            rect(im, x if g.poss == g.a.id else xh, 30, wa if g.poss == g.a.id else wh, 1, GOLD)
         a, b = status(g)
         t = (a + " " + b).strip()
-        center(im, 33, t, biggest(t, room - 4, ("b13", "b12", "b11", "b10")), GREEN, x0, x1)
-        dot(im, x0, 35)
+        two = bool(g.down) or g.bases is not None
+        center(im, 33 if two else 36, t, biggest(t, room - 2, ("b12", "b11", "b10")), GREEN, x0, x1)
         if g.down:
-            center(im, 43, g.down.upper(), biggest(g.down, room, ("b11", "b10")), RED if g.rz else GOLD, x0, x1)
-        if g.poss:
-            xx = x0 + 6 if g.poss == g.a.id else x1 - 20
-            rect(im, xx, 30, 14, 1, GOLD)
+            t = short_down(g.down, room, "b11")
+            center(im, 42, t, "b11", RED if g.rz else GOLD, x0, x1)
+        elif g.bases is not None:
+            for i, on in enumerate((g.bases[2], g.bases[1], g.bases[0])):      # third, second, first, then the outs
+                rect(im, x0 + 9 + i * 6, 45 - (3 if i == 1 else 0), 4, 4, GOLD if on else (75, 75, 75))
+            for i in range(3):
+                rect(im, x0 + 31 + i * 5, 45, 3, 3, RED if g.outs is not None and i < g.outs else (75, 75, 75))
+        dot(im, x0 + 1, 12)
     else:
         x = _final_word(app, g, now)
         center(im, 35, ("FINAL " + x).strip(), "b12", GREY, x0, x1)
@@ -686,6 +698,8 @@ def strip_game(app, im, x, g, now):
 def build_strip(app):
     """The whole bottom line as one long picture, so scrolling it is just sliding a window along."""
     what, now, segs = app.cfg["bot"], time.time(), []
+    if what == "off":                                    # (still needed under my team's game)
+        what = "scores"
 
     def text(t, c, gap=10):
         segs.append((width(t, "b13") + gap, lambda im, x: ink(im, x, 2, t, "b13", c)))

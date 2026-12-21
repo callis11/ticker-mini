@@ -34,7 +34,11 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <h1>ScoreBoxTicker <small id="ver" class="note"></small></h1>
 <img class="shot" id="shot" alt="What the ticker is showing right now" hidden>
 <div class="card" id="setup"><h2>Finish setting up</h2><div id="todos"></div></div>
-<h2 style="margin-top:6px">What to show</h2>
+<h2 style="margin-top:6px">Pick a game</h2>
+<div class="row" id="pickrow"><b id="pickname"></b><button class="btn q" id="pickauto">Back to automatic</button></div>
+<button class="btn" id="pickgo" style="width:100%">Pick a game to watch</button>
+<div id="gpick" hidden><div style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="text" id="gfind" placeholder="Type a team, or scroll"><button class="btn q" id="gclose">Cancel</button></div><p class="note" id="gmsg"></p><div class="list" id="glist"></div></div>
+<h2>What to show</h2>
 <div class="grid" id="modes"></div><p class="note" id="mhelp"></p>
 <h2>Brightness</h2><input type="range" id="br" min="5" max="100" step="5">
 <h2>Logo size</h2><p class="note">Big: games fill the screen. Medium: a bit smaller, and other scores keep scrolling under the games. No logos: team names in their colours.</p><select id="logo"><option value="48">Big</option><option value="40">Medium</option><option value="0">No logos (team names)</option></select>
@@ -54,7 +58,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <label class="row"><b>Big-moment animations<small>Touchdowns, goals, home runs, buzzer-beaters and wins, with the logo and team colours. Off: just the score.</small></b><input class="sw" type="checkbox" id="anim"></label>
 <label class="row"><b>Extra pages about the game<small>Top players, team stats, how the points were scored, and the chance to win.</small></b><input class="sw" type="checkbox" id="detail"></label>
 <label class="row"><b>Upset alerts<small>Flash when a ranked college team is losing late, and if it loses.</small></b><input class="sw" type="checkbox" id="upsets"></label>
-<label class="row"><b>Show my team's game on the whole screen while they play<small>With every play, down and distance. No weather, trivia or other games until it ends.</small></b><input class="sw" type="checkbox" id="hold"></label>
+<h2>While my team is playing</h2><div id="lives"></div><p class="note" id="lhelp"></p><input type="checkbox" id="hold" hidden>
 <h2>TV delay</h2><p class="note">Streaming and cable TV run behind the real game. Hold the ticker back so a score never shows before you see it: <b id="delayV"></b></p>
 <input type="range" id="delay" min="0" max="120" step="5">
 <label class="row"><b>Show team logos</b><input class="sw" type="checkbox" id="logos"></label>
@@ -87,6 +91,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <section id="p_set" hidden>
 <h2 style="margin-top:6px">Try it</h2>
 <div class="wrap"><button class="btn q" data-a="alert">Test a big moment</button><button class="btn q" data-a="link">Show phone address on ticker</button></div>
+<h2>Picture</h2><p class="note">Best shading shows logos with the smoothest colours. If the picture seems to flicker, pick the next one. It needs a Restart.</p><select id="pwm_bits"><option value="11">Best shading</option><option value="9">Balanced</option><option value="7">Steadiest (for filming it)</option></select>
 <h2>Power plug</h2><p class="note">The ticker keeps its light within what its plug can give, so it never flickers or restarts on bright screens. The plug it came with is 4 A. If it ever flickers, pick the next one down.</p><select id="amps"><option value="3">3 A</option><option value="4">4 A (the one it came with)</option><option value="5">5 A</option><option value="10">10 A</option><option value="0">No limit</option></select>
 <h2>Replacing an older ticker?</h2><p class="note">Copy your teams, towns and settings from it. Both have to be on and on this Wi-Fi. Its address shows on its screen when it is plugged in.</p>
 <div style="display:flex;gap:8px"><input type="text" id="cip" placeholder="Address, like 192.168.1.50" inputmode="decimal"><input type="text" id="cpin" placeholder="PIN" inputmode="numeric" maxlength="4" style="width:90px"><button class="btn" id="cgo">Copy</button></div><p class="note" id="cmsg"></p>
@@ -117,7 +122,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <button class="btn" id="wok">OK, start the ticker</button></div></div>
 <nav class="tabs"><p id="msg"></p><div class="tb" id="tabs"></div></nav>
 </main><script>
-var S=null,LG={},SW=['grid','college_all','standings','rankings','cards','news','anim','detail'];
+var S=null,LG={},LV=[['line','Their game + other scores','Their game stays up, with the other scores moving along the bottom. No weather or trivia until it ends.'],['full','Only their game','Their game on the whole screen, with every play. Nothing else until it ends.'],['turns','Take turns','Their game takes turns with everything else.']],SW=['grid','college_all','standings','rankings','cards','news','anim','detail'];
 var M=[['mix','\u{1F500}','Mix','Takes turns: your games, weather and trivia.'],['sports','\u{1F3C8}','Sports','Games only. Shows the clock when nothing is on.'],['weather','⛅','Weather','Weather only.'],['trivia','❓','Trivia','Trivia questions, then the answer.']];
 var T=[['home','\u{1F3E0}','Home'],['teams','\u{1F3C6}','Teams'],['screen','\u{1F4FA}','Screen'],['set','⚙️','Settings']],tab='home',mt=0;
 function $(i){return document.getElementById(i)}
@@ -133,7 +138,9 @@ function go(t,focus){tab=t;try{localStorage.tab=t}catch(e){}T.forEach(function(x
  var top=$('top');if(top.getBoundingClientRect().top<0)top.scrollIntoView();if(focus)setTimeout(function(){var f=$(focus);if(f){f.scrollIntoView();if(f.focus)f.focus()}},50)}
 function drawTabs(){var b=$('tabs');b.innerHTML='';T.forEach(function(x){var k=el('button',x[0]==tab?'on':'');k.appendChild(el('span','',x[1]));k.appendChild(document.createTextNode(x[2]));k.onclick=function(){go(x[0])};b.appendChild(k)})}
 function draw(){
- S.all_lg.forEach(function(x){LG[x[0]]=x[1]});SW.forEach(function(k){$(k).checked=!!S[k]});$('slowdown').value=S.slowdown;$('mapping').value=S.mapping;
+ S.all_lg.forEach(function(x){LG[x[0]]=x[1]});SW.forEach(function(k){$(k).checked=!!S[k]});$('pwm_bits').value=S.pwm_bits>=10?11:S.pwm_bits>=8?9:7;
+ $('pickrow').hidden=!S.pick;$('pickname').textContent=S.pick_name?'Showing '+S.pick_name:'Getting that game…';
+ var lv=$('lives');lv.innerHTML='';LV.forEach(function(x){var b=el('button','chip'+(S.live==x[0]?' on':''),x[1]);b.onclick=function(){send({live:x[0]})};lv.appendChild(b);if(S.live==x[0])$('lhelp').textContent=x[2]});$('slowdown').value=S.slowdown;$('mapping').value=S.mapping;
  $('ver').textContent='v'+S.v;
  $('welcome').hidden=S.welcomed!==false;
  var todo=[[S.teams.length>0,'Pick your teams','teams','add'],[PL().length>0,'Set your town for weather','screen','place']],td=$('todos');td.innerHTML='';
@@ -157,6 +164,16 @@ function draw(){
  var sl=S.sleep||[0,0];['s0','s1'].forEach(function(id,k){var s=$(id);if(!s.options.length)for(var h=0;h<24;h++){var o=el('option','',hr(h));o.value=h;s.appendChild(o)}s.value=sl[k]});
  var o=$('order');if(!o.options.length)['RGB','RBG','GRB','GBR','BRG','BGR'].forEach(function(v){var e=el('option','','Color setting '+v);e.value=v;o.appendChild(e)});o.value=S.order;
 }
+$('pwm_bits').onchange=function(){send({pwm_bits:+this.value}).then(function(){msg('Saved. Press Restart to see it.')})};
+$('pickauto').onclick=function(){send({pick:null}).then(function(){msg('Back to automatic.')})};$('gclose').onclick=function(){$('gpick').hidden=true;$('pickgo').hidden=false};
+$('pickgo').onclick=function(){$('gpick').hidden=false;$('pickgo').hidden=true;$('gfind').value='';$('glist').innerHTML='';$('gmsg').textContent='Getting the games…';api('/games').then(function(r){return r.json()}).then(function(gs){
+  function show(){var q=$('gfind').value.toLowerCase(),box=$('glist'),last='',n=0;box.innerHTML='';gs.forEach(function(g){var nm=g.a+' at '+g.h;if(n>=120||(q&&(nm+' '+(LG[g.lg]||'')).toLowerCase().indexOf(q)<0))return;n++;
+    if(g.lg!=last){last=g.lg;box.appendChild(el('p','note',LG[g.lg]||g.lg))}
+    var b=el('button','row');b.style.width='100%';b.style.border='0';b.style.textAlign='left';if(g.state=='in'){var d=el('span','dot');d.style.background='#ff3b3b';b.appendChild(d)}
+    var t=el('b','',(g.mine?'★ ':'')+nm);t.appendChild(el('small','',(g.state=='pre'?'':g['as']+' - '+g.hs+'  ')+g.t));b.appendChild(t);
+    b.onclick=function(){$('gpick').hidden=true;$('pickgo').hidden=false;send({pick:[g.lg,g.id]}).then(function(){msg('Showing '+nm+' until it ends.')})};box.appendChild(b)});
+   $('gmsg').textContent=n?'The red dot means it is on right now.':'No games found.'}
+  $('gfind').oninput=show;show()}).catch(function(e){if(e!='pin')$('gmsg').textContent='Could not reach the ticker.'})};
 SW.forEach(function(k){$(k).onchange=function(){var o={};o[k]=this.checked;send(o)}});
 $('slowdown').onchange=function(){send({slowdown:+this.value}).then(function(){msg('Saved. Press Restart to see it.')})};$('mapping').onchange=function(){send({mapping:this.value}).then(function(){msg('Saved. Press Restart to see it.')})};
 $('cgo').onclick=function(){var ip=$('cip').value.trim();if(!ip)return;$('cmsg').textContent='Asking the old ticker…';api('/copy',{method:'POST',body:JSON.stringify({ip:ip,pin:$('cpin').value})}).then(function(r){return r.json()}).then(function(j){$('cmsg').textContent=j.ok?'Done: '+j.teams+' teams and your settings copied. You can unplug the old one.':j.why;if(j.ok)load()}).catch(function(e){if(e!='pin')$('cmsg').textContent='Could not reach this ticker.'})};
