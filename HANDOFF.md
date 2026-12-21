@@ -47,6 +47,25 @@ whole last week / the last day played for the rest (`fetch_past`), then upcoming
 the followed leagues are fetched ahead (`every_team`, from the team lists). pwm_bits 11 = "Best shading" (was 9; judge flicker by eye on the panel). His bar's P2.5 128x64 panels (ICN2037) go into the
 friend tickers: no program change.
 
+**3.2 (Dec 21), Andrew: "ScoreBox is supposed to be a littler version for friends: easy to use, favorite team live games and previous games,
+weather and trivia. Good logos. Changing internet made easy like the first version."** Compared with board/ (first version) and bar-ticker (owner's
+control app: shows, alerts editor, karaoke, ParlayLabs, five looks; far too much for a gift). Changes:
+- Extras start OFF and sit under Teams > "More options": grid, college_all, detail, standings, rankings, news, upsets, anim, soccer/golf/NASCAR.
+  On by default: teams, team cards, live game + bottom line (`live` "line"), score flashes with animations, last night / last week, weather, trivia.
+  A config without `cfgv` >= 2 (3.1 and older, small boards) gets those extras switched off once.
+- Phone page back in the first version's order. Settings starts with Wi-Fi ("On the Wi-Fi called ...", from state `wifi`) and Move to a new Wi-Fi.
+  Picture, power plug, copy-from-old-ticker, setup lock, colour order, signal, wiring and panel test moved under Settings > Advanced.
+  "Pick a game" is now "Watch one game", under Brightness.
+- Wi-Fi fixes from an independent review of the setup path: setup page keeps the ticker from leaving setup while someone types (pings /scan
+  at most every 20 s while they touch the page); no auto-capitals or autocorrect on the typed name/password, and "Other" is there even if
+  the scan list fails; a name picked from the list keeps its spaces; NetworkManager is asked to join again every 20 s while starting and every
+  2 min when Wi-Fi drops (it gives up after one failed try); setup fallback after 10 min without Wi-Fi (was 30); "Move to a new Wi-Fi" removes
+  the home profile from the card (flushed), /run and NetworkManager, and a start with no saved Wi-Fi removes any leftover one; config saves
+  under one lock; the restart worker always quits; the "nothing downloaded for 45 min" restart only if something downloaded since this start;
+  a version is confirmed by the render loop after 2 min (so setup-mode restarts no longer roll a good update back); data.sh keeps a damaged
+  image as scoreboxticker.img.bad instead of deleting it. All covered by new checks in pi/test/run_tests.py (stage 11 now also has a router
+  that refuses the first two joins).
+
 **Left to do**
 1. First real run: does install.sh build the LED library (three ways are tried), do the panels light, refresh and colours, hotspot + pop-up page on an iPhone, unplug test, overlay really on (`findmnt /`).
 2. ESPN pages: checked live Dec 21 (above). Not yet seen: a game in progress (last play, bases, alerts), soccer, how golf / NASCAR rows look.

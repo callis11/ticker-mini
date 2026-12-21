@@ -42,7 +42,7 @@ def ready(**cfg):
     app = ticker_pi.App("none", 0, processes=False, wifi=False)
     app.cfg["welcomed"] = True
     app.msg = None
-    app.apply(dict({"mode": "mix", "live": "turns", "teams": TEAMS, "places": ["49282"], "leagues": list(ticker_pi.LEAGUE_ORDER)}, **cfg))
+    app.apply(dict({"mode": "mix", "live": "turns", "grid": True, "standings": True, "rankings": True, "news": True, "detail": True, "teams": TEAMS, "places": ["49282"], "leagues": list(ticker_pi.LEAGUE_ORDER)}, **cfg))
     return app
 
 

@@ -246,7 +246,12 @@ old = {"ssid": "Home", "pw": "secret-pw", "name": "ticker", "place": "49282", "t
 c = ticker_pi.clean_cfg(old)
 for k in ("ssid", "pw", "mode", "bright", "tone", "logo", "teams", "bot", "pin", "sleep", "welcomed", "leagues", "delay"):
     assert c[k] == old[k], k
-assert c["amps"] == 4 and c["places"] == [["49282", "Somerset Center", 42.0, -84.4]] and c["grid"] is True and "unknown" not in c
+assert c["amps"] == 4 and c["places"] == [["49282", "Somerset Center", 42.0, -84.4]] and "unknown" not in c
+assert not any(c[k] for k in ("grid", "college_all", "detail", "standings", "rankings", "news")) and c["cards"] and c["anim"], "a gift starts simple"
+v31 = dict(c, grid=True, news=True)
+del v31["cfgv"]
+assert ticker_pi.clean_cfg(v31)["grid"] is False, "3.1 had the extras on: 3.2 starts them off once"
+assert ticker_pi.clean_cfg(dict(c, grid=True))["grid"] is True, "after that, the owner's own choice stays"
 assert c["live"] == "full" and c["pwm_bits"] == 11 and ticker_pi.clean_cfg(dict(c, pwm_bits=9))["pwm_bits"] == 9
 assert ticker_pi.clean_cfg(dict(c, live="x", pick=[1]))["live"] == "line"
 assert ticker_pi.clean_cfg(dict(c, amps=3))["amps"] == 3, "but the owner's own choice on the Pi stays"
@@ -265,7 +270,48 @@ a2.apply({"bright": "abc", "teams": "x", "sleep": 5, "logo": 77, "order": "XYZ",
 assert a2.cfg["bright"] == b and a2.cfg["order"] == "RGB" and a2.cfg["zone"] == "" and a2.cfg["mapping"] == "adafruit-hat-pwm"
 a2.apply({"teams": [["NFL", str(i), "T%d" % i, "Team", "112233", "445566"] for i in range(30)]})
 assert len(a2.cfg["teams"]) == 30
-print("old settings, half-written files, junk, 30 teams: ok")
+errs = []
+
+
+def hammer():
+    try:
+        for _ in range(40):
+            ticker_pi.save_cfg(a2.cfg)
+    except Exception as e:
+        errs.append(e)
+
+
+th = [threading.Thread(target=hammer) for _ in range(4)]
+[x.start() for x in th], [x.join() for x in th]
+assert not errs, errs
+a2.quit = False
+real_save, ticker_pi.save_cfg = ticker_pi.save_cfg, lambda c: 1 / 0
+a2.dirty = 1
+a2.restart_soon()
+time.sleep(2)
+ticker_pi.save_cfg = real_save
+assert a2.quit, "a failed save never leaves it stuck on RESTARTING"
+a2.quit, a2.last_ok, a2.t0 = False, time.monotonic() - 9999, time.monotonic() - 9999
+a2.look_after()
+assert not a2.quit, "internet down from the start: no restarting over and over"
+a2.got_any = True
+a2.look_after()
+assert a2.quit, "it worked earlier and stopped for 45 minutes: one restart"
+a2.quit, a2.confirmed = False, False
+seen = []
+import tp_update as tu                                       # noqa: E402
+real_confirm, tu.confirm = tu.confirm, lambda d, v: seen.append(v)
+a2.t0, a2.cur, a2.msg = time.monotonic() - 200, None, [("X", (255, 255, 255))]
+real_step = a2.step
+a2.step = lambda now: (setattr(a2, "quit", True), real_step(now))[1]
+a2.render_loop()
+tu.confirm = real_confirm
+assert a2.confirmed and seen == [ticker_pi.VERSION], "a version is proven by running, even while it waits in setup mode"
+a2.nets = ["Smith Family ", "Other"]
+a2.restart_soon = lambda **k: None
+assert a2.save_wifi({"ssid": "Smith Family ", "pw": "", "pin": "1234"}) and a2.cfg["ssid"] == "Smith Family ", "a name from the list stays exact"
+assert a2.save_wifi({"ssid": " Typed Name ", "pw": "", "pin": "1234"}) and a2.cfg["ssid"] == "Typed Name"
+print("old settings, half-written files, junk, 30 teams, saves at once, a stuck restart, no internet, version proven: ok")
 
 # ---------------------------------------------------------------- 6
 stage("6. Wi-Fi profile and the setup page")
@@ -479,15 +525,18 @@ try:
             pg.click("#pingo")
             pg.wait_for_selector("#modes .big")
             pg.wait_for_selector("#shot:not([hidden])")
+            assert "SpartanHouse" not in pg.content()
             for tab in ("home", "teams", "screen", "set"):
                 pg.evaluate("go('%s')" % tab)
                 pg.wait_for_timeout(300)
                 pg.screenshot(path=os.path.join(screens.OUT, "phone_%s.png" % tab), full_page=True)
                 assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth"), tab + " is too wide for a phone"
             pg.evaluate("go('teams')")
+            assert not pg.is_visible("#grid"), "extras are tucked away"
+            pg.click("#more summary")
             pg.click("#grid")
             pg.wait_for_timeout(400)
-            assert json.loads(http(port, "/s", pin="4821")[1])["grid"] is False
+            assert json.loads(http(port, "/s", pin="4821")[1])["grid"] is True
             pg.evaluate("go('home')")
             pg.click("#pickgo")
             pg.fill("#gfind", "celtics")
@@ -526,7 +575,7 @@ assert "Traceback" not in open(os.path.join(screens.OUT, "program.log")).read(),
 # ---------------------------------------------------------------- 11
 stage("11. a gift's first evening, with a stand-in for the Pi's network program")
 box = tempfile.mkdtemp()
-json.dump({"up": "", "house": {"FriendWiFi": "friendly-pw"}, "log": []}, open(box + "/net.json", "w"))
+json.dump({"up": "", "house": {"FriendWiFi": "friendly-pw"}, "log": [], "booting": 0}, open(box + "/net.json", "w"))
 open(box + "/nmcli", "w").write("""#!%s
 import json, sys, os, re
 P = %r
@@ -548,7 +597,10 @@ elif a[:2] == ["connection", "up"]:
         t = open(P + "/run/sbt-home.nmconnection").read()
         ssid = bytes(int(x) for x in re.search(r"ssid=([0-9;]+)", t)[1].strip(";").split(";")).decode()
         m = re.search(r"psk=(.*)", t)
-        if s["house"].get(ssid) == (m[1] if m else ""):
+        if s["booting"] > 0:
+            s["booting"] -= 1
+            rc = 4
+        elif s["house"].get(ssid) == (m[1] if m else ""):
             s["up"] = "sbt-home"
         else:
             rc = 4
@@ -556,6 +608,8 @@ elif a[:2] == ["connection", "delete"]:
     s["up"] = ""
 elif a[-1] == "show" and "UUID,TYPE,NAME" in a:
     out = "11-22:802-11-wireless:%%s\\n33-44:loopback:lo\\n" %% s["up"] if s["up"] else ""
+elif a[-1] == "show" and "NAME" in a:
+    out = ("sbt-home\\n" if os.path.exists(P + "/run/sbt-home.nmconnection") else "") + ("sbt-setup\\n" if s["up"] == "sbt-setup" else "")
 elif a[-1] == "show":
     out = "sbt-setup\\n" if s["up"] == "sbt-setup" else ""
 t = P + "/net.%%d" %% os.getpid()
@@ -621,7 +675,34 @@ try:
     assert c["ssid"] == "" and c["places"] and not os.path.exists(data + "/nm/sbt-home.nmconnection")
     pr = start()
     assert wait(lambda: http(port, "/scan")[0] == 200)
-    print("plug pulled -> back with everything; Move to a new Wi-Fi -> setup network again, teams and town kept")
+    assert not os.path.exists(box + "/run/sbt-home.nmconnection") and any(x.startswith("connection delete") for x in net()["log"])
+    print("plug pulled -> back with everything; Move to a new Wi-Fi -> setup network again, teams and town kept, old Wi-Fi gone")
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        sync_playwright = None
+    if sync_playwright:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            pg = b.new_page(viewport={"width": 390, "height": 844})
+            pg.goto("http://127.0.0.1:%d/" % port)
+            pg.wait_for_function("document.querySelectorAll('#ssid option').length>=3")
+            assert pg.evaluate("[...document.querySelectorAll('#ssid option')].map(o=>o.textContent)") == ["FriendWiFi", "Next:Door", "Other (type the name)"]
+            pg.select_option("#ssid", "")
+            assert pg.get_attribute("#other", "autocapitalize") == "off" and pg.get_attribute("#other", "autocorrect") == "off"
+            n0 = net()["log"].count("-t -f SIGNAL,SSID device wifi list --rescan yes")
+            pg.fill("#other", "netgear55")
+            pg.screenshot(path=os.path.join(screens.OUT, "phone_setup.png"), full_page=True)
+            b.close()
+        print("setup page: list, Other, no capital letters added")
+    http(port, "/wifi", {"ssid": "FriendWiFi", "pw": "friendly-pw", "pin": "1234"})
+    assert pr.wait(15) == 0
+    s = net()
+    s["booting"], s["up"] = 2, ""
+    json.dump(s, open(box + "/net.json", "w"))
+    pr = start()                                               # the router is still starting: the first tries fail
+    assert wait(lambda: json.loads(http(port, "/s", pin="1234")[1])["ip"] == "192.168.1.50", 40), "keeps asking until the router is ready"
+    print("router still starting after a power cut: it keeps asking, and joins without going to setup")
 finally:
     pr.kill()
 assert "Traceback" not in open(os.path.join(screens.OUT, "gift.log")).read(), "see out/gift.log"

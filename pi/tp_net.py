@@ -130,13 +130,37 @@ def join(data):
     run("connection", "up", HOME, timeout=45)
 
 
+def _gone(p):
+    try:
+        os.remove(p)
+    except OSError:
+        pass
+
+
+def _syncdir(p):
+    try:
+        fd = os.open(p, os.O_RDONLY)
+        os.fsync(fd)
+        os.close(fd)
+    except OSError:
+        pass
+
+
+def forget_home(data):
+    """The ticker's own home network, gone from the card, from NetworkManager and from the air."""
+    _gone(os.path.join(data, "nm", HOME + ".nmconnection"))
+    _syncdir(os.path.join(data, "nm"))       # on the card now, even if the plug is pulled a second later
+    _gone(os.path.join(RUN, HOME + ".nmconnection"))
+    if SIM:
+        return
+    ok, out = run("-t", "-f", "NAME", "connection", "show")
+    if HOME in [split(x)[0] for x in out.splitlines()]:
+        run("connection", "delete", HOME)
+
+
 def forget(data):
     """Forget every home Wi-Fi."""
-    for p in (os.path.join(data, "nm", HOME + ".nmconnection"),):
-        try:
-            os.remove(p)
-        except OSError:
-            pass
+    forget_home(data)
     ok, out = run("-t", "-f", "UUID,TYPE,NAME", "connection", "show")
     for line in out.splitlines():
         f = split(line)

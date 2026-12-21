@@ -8,8 +8,9 @@ button{background:#f5b93a;color:#16130a;border:0;font-weight:700;margin-top:22px
 <h1>Set up your ticker</h1><p class="note">Tell the ticker which Wi-Fi to use. It needs your home Wi-Fi to get scores and weather.</p>
 <div id="form">
 <label for="ssid">Your Wi-Fi</label><select id="ssid"></select>
-<input id="other" placeholder="Type the Wi-Fi name" hidden style="margin-top:8px">
-<label for="pw">Wi-Fi password</label><input id="pw" type="text" autocapitalize="off" autocomplete="off" spellcheck="false">
+<input id="other" placeholder="Type the Wi-Fi name" hidden style="margin-top:8px" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">
+<label for="pw">Wi-Fi password</label><input id="pw" type="text" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">
+<p class="note">Capital letters count. The name and password are exactly as on your router (often on a sticker on it).</p>
 <label for="place">ZIP code for weather (you can skip this)</label><input id="place" inputmode="numeric">
 <label for="pin">Pick a 4-digit PIN for the ticker's phone page</label><input id="pin" inputmode="numeric" maxlength="4" autocomplete="off">
 <p class="note">You'll use this PIN to open the ticker's page on your phone. Anyone on your Wi-Fi who wants to change the ticker will need it. Forget it later? Unplug the ticker and plug it back in: it shows on the screen for the first 30 seconds.</p>
@@ -20,8 +21,11 @@ button{background:#f5b93a;color:#16130a;border:0;font-weight:700;margin-top:22px
 </main><script>
 function $(i){return document.getElementById(i)}
 function zone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}}
-fetch('/scan').then(function(r){return r.json()}).then(function(a){var s=$('ssid');a.forEach(function(n){var o=document.createElement('option');o.textContent=n;o.value=n;s.appendChild(o)});
- var o=document.createElement('option');o.textContent='Other (type the name)';o.value='';s.appendChild(o);s.onchange=function(){$('other').hidden=s.value!==''};s.onchange()});
+var s=$('ssid'),other=document.createElement('option');other.textContent='Other (type the name)';other.value='';s.appendChild(other);
+s.onchange=function(){$('other').hidden=s.value!==''};s.onchange();
+fetch('/scan').then(function(r){return r.json()}).then(function(a){a.forEach(function(n){var o=document.createElement('option');o.textContent=n;o.value=n;s.insertBefore(o,other)});s.value=a.length?a[0]:'';s.onchange()}).catch(function(){});
+// While someone is typing, tell the ticker now and then, so it does not go off to try its old Wi-Fi again meanwhile.
+var kp=0;['input','change','focusin','touchstart'].forEach(function(e){document.addEventListener(e,function(){var n=Date.now();if(n-kp>20000){kp=n;fetch('/scan').catch(function(){})}})});
 $('go').onclick=function(){var n=$('ssid').value||$('other').value;if(!n){$('msg').textContent='Pick or type your Wi-Fi name.';return}
  var p=$('pin').value.trim();if(!/^[0-9]{4}$/.test(p)){$('msg').textContent='The PIN has to be 4 digits.';return}
  if($('pw').value&&$('pw').value.length<8){$('msg').textContent='Wi-Fi passwords have at least 8 characters. Check the password.';return}

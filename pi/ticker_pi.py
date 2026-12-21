@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.1"
+VERSION = "3.2"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
@@ -47,8 +47,9 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            "setup_lock": False, "night": "off", "note": "", "note_until": 0, "upsets": True, "wxwarn": True,
            "auto_update": True,
            # ... and the new ones, for what only the Pi can do
-           "grid": True, "college_all": True, "detail": True, "cards": True, "standings": True, "rankings": True,
-           "news": True, "anim": True, "zone": "", "hw": "", "last_ip": "",
+           # (the extras start off: a friend's ticker is about their teams, last night's games, weather and trivia)
+           "grid": False, "college_all": False, "detail": False, "cards": True, "standings": False, "rankings": False,
+           "news": False, "anim": True, "cfgv": 2, "zone": "", "hw": "", "last_ip": "",
            "live": "line", "pick": None,
            "mapping": "adafruit-hat-pwm", "slowdown": 2, "pwm_bits": 11, "pwm_lsb": 130}
 SWITCHES = ("logos", "alerts", "bot_all", "hold", "upsets", "wxwarn", "auto_update", "setup_lock", "welcomed",
@@ -83,6 +84,10 @@ def clean_cfg(d):
                 ok = isinstance(v, type(w))
             if ok:
                 c[k] = v
+        if not isinstance(d.get("cfgv"), int) or d["cfgv"] < 2:      # before 3.2 the extras started on: start them off
+            for k in ("grid", "college_all", "detail", "standings", "rankings", "news"):
+                c[k] = False
+            c["cfgv"] = 2
         if "live" not in d:                 # settings from before 3.1, or from a small board
             c["live"] = "full" if c["hold"] else "line"
             if c["pwm_bits"] == 9:
@@ -124,8 +129,16 @@ def load_cfg():
     return clean_cfg({"hw": "pi"})
 
 
+_saving = threading.Lock()
+
+
 def save_cfg(c):
     """Never leaves half a file: written beside the old one, flushed to the card, then swapped in."""
+    with _saving:                           # (two saves at once would trip over each other's half-written file)
+        _save(c)
+
+
+def _save(c):
     p = cfg_path()
     text = json.dumps(c)
     for q in (p, p + ".bak"):
@@ -187,6 +200,7 @@ class App:
         self.done_q = queue.Queue()
         self.pool = None
         self.last_ok = time.monotonic()
+        self.got_any = False                     # anything downloaded since this start?
         self.data_beat = time.monotonic()
         # what is on the screen
         self.alerts, self.seen, self.useen = [], {}, {}
@@ -249,7 +263,7 @@ class App:
                                  "leagues", "cats_off", "sleep", "order", "night", "note", "note_until", "mapping", "slowdown", "pwm_bits", "live", "pick") + SWITCHES}
         out.update(v=VERSION, pi=True, max_teams=MAX_TEAMS, places=[[p[0], p[1]] for p in c["places"]], all=list(TEAM_LEAGUES),
                    all_lg=[[k, tp_data.LEAGUES[k][2]] for k in LEAGUE_ORDER], cats=self.trivia.cats, pick_name=self.pick_name(), ip=self.ip, busy=list(self.lists),
-                   status=self.status(), update="Version " + VERSION + (". " + self.upd_state if self.upd_state else ""))
+                   status=self.status(), wifi=c["ssid"], update="Version " + VERSION + (". " + self.upd_state if self.upd_state else ""))
         return out
 
     def status(self):
@@ -437,16 +451,18 @@ class App:
 
     def restart_soon(self, forget=False, reboot=False):
         def go():
-            time.sleep(1.5)
-            if self.dirty:
-                self.dirty = 0
-                save_cfg(self.cfg)
-            if forget and self.wifi:
-                import tp_net
-                tp_net.forget(DATA)
-            if reboot:
-                subprocess.run(["systemctl", "reboot"], timeout=20)
-            self.quit = True
+            try:
+                time.sleep(1.5)
+                if self.dirty:
+                    self.dirty = 0
+                    save_cfg(self.cfg)
+                if forget and self.wifi:
+                    import tp_net
+                    tp_net.forget(DATA)
+                if reboot:
+                    subprocess.run(["systemctl", "reboot"], timeout=20)
+            finally:
+                self.quit = True                  # whatever went wrong above, it still starts over
         self.msg = [("ONE MOMENT", self.d.GOLD), ("RESTARTING", self.d.GREY)]
         threading.Thread(target=go, daemon=True).start()
 
@@ -486,7 +502,8 @@ class App:
             self.link_until = 0
 
     def save_wifi(self, d):
-        ssid = str(d.get("ssid", "")).strip()[:32]
+        raw = str(d.get("ssid", ""))[:32]
+        ssid = raw if raw in self.nets else raw.strip()      # a name picked from the list stays exactly as it is
         pin = str(d.get("pin", "")).strip()
         pw = str(d.get("pw", ""))[:64]
         if not ssid or not re.fullmatch(r"[0-9]{4}", pin) or (pw and len(pw) < 8):
@@ -1011,6 +1028,7 @@ class App:
                 with self.lock:
                     gap = done(f.result())
                 self.last_ok = time.monotonic()
+                self.got_any = True
                 self.fails = 0
             except cf.BrokenExecutor:
                 self.pool = None
@@ -1079,22 +1097,26 @@ class App:
     # ------------------------------------------------------------ looking after itself
     def look_after(self):
         now, up = time.monotonic(), self.up()
-        if not self.confirmed and up > 120:
-            self.confirmed = True
-            import tp_update
-            tp_update.confirm(DATA, VERSION)
         if now - getattr(self, "net_t", 0) > 20:
             self.net_t = now
             self.check_clock()
             if self.wifi:
                 import tp_net
                 ip = tp_net.ip()
+                off = now - getattr(self, "net_ok", now)
                 if ip:
                     self.ip, self.net_ok = ip, now
-                elif now - getattr(self, "net_ok", now) > 1800:       # half an hour with no Wi-Fi: start over, which ends in
-                    print("no Wi-Fi for 30 minutes")                    # the setup network if it is really gone
+                elif off > 600:                      # ten minutes with no Wi-Fi: start over, which ends in the setup
+                    print("no Wi-Fi for 10 minutes")  # network if it is really gone
                     self.quit = True
-        if now - self.last_ok > 2700 and up > 2700:
+                elif off > 60 and now - getattr(self, "join_t", 0) > 120:
+                    # NetworkManager gives up on a network after one failed try (a router still starting after a power
+                    # cut, say): ask it again every 2 minutes
+                    self.join_t = now
+                    threading.Thread(target=tp_net.join, args=(DATA,), daemon=True).start()
+        if self.got_any and now - self.last_ok > 2700 and up > 2700:
+            # downloads worked earlier but nothing for 45 minutes: a restart usually cures that.  (With the internet
+            # simply down there is nothing to cure, and it does not restart over and over.)
             print("nothing downloaded for 45 minutes: starting over")
             self.quit = True
         t = self.local()
@@ -1397,6 +1419,15 @@ class App:
         notify("READY=1")
         while not self.quit:
             now = time.monotonic()
+            if not self.confirmed and self.up() > 120:
+                # running for two minutes: a new version is a keeper (here, not in the download loop, so that a
+                # ticker waiting in setup mode never counts its own restarts as a version that would not start)
+                self.confirmed = True
+                try:
+                    import tp_update
+                    tp_update.confirm(DATA, VERSION)
+                except Exception as e:
+                    print("confirm", repr(e))
             try:
                 im, wait = self.step(now)
                 self.show(im)
@@ -1425,13 +1456,20 @@ class App:
                     tp_net.save_home(DATA, c["ssid"], c["pw"])
                 tp_net.stop_hotspot()
                 self.ip = tp_net.ip()
+                if not c["ssid"]:
+                    tp_net.forget_home(DATA)         # after "Move to a new Wi-Fi": the old network is really gone
                 if not self.ip and c["ssid"]:
                     tp_net.join(DATA)
-                end = time.monotonic() + (75 if c["ssid"] else 25) * float(os.environ.get("SBT_WAIT", 1))      # (the tests wait less)
+                wait = float(os.environ.get("SBT_WAIT", 1))                      # (the tests wait less)
+                end = time.monotonic() + (75 if c["ssid"] else 25) * wait
+                asked = time.monotonic()
                 while not self.ip and time.monotonic() < end and not self.quit:
                     self.data_beat = time.monotonic()
                     time.sleep(1)
                     self.ip = tp_net.ip()
+                    if not self.ip and c["ssid"] and time.monotonic() - asked > 20 * wait:
+                        asked = time.monotonic()     # its first try can fail on a router that is still starting: ask again
+                        tp_net.join(DATA)
                 if not self.ip:
                     return self.setup_mode(bool(c["ssid"]))
             else:

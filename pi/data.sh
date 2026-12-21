@@ -27,8 +27,9 @@ if [ $? -gt 2 ]; then
     e2fsck -y "$IMG" >/dev/null 2>&1
 fi
 if ! open_img; then
-    say "could not be opened: starting it fresh"
-    make_img && open_img || { say "running from memory: settings will not last"; mount -t tmpfs -o size=64m,mode=755 tmpfs "$DATA"; }
+    say "could not be opened: kept as scoreboxticker.img.bad, starting a fresh one"
+    mv -f "$IMG" "$IMG.bad" 2>/dev/null
+    { make_img || { rm -f "$IMG.bad"; make_img; }; } && open_img || { say "running from memory: settings will not last"; mount -t tmpfs -o size=64m,mode=755 tmpfs "$DATA"; }
 fi
 mkdir -p "$DATA"/{nm,app,logos,teams}
 chmod 700 "$DATA" "$DATA/nm"

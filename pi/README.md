@@ -84,6 +84,15 @@ printed beside the panel's socket. Pin numbers count along the Pi's 40-pin heade
   read and removed at the next start. This way brings the Wi-Fi along too.
 - Or just set it up fresh on the phone page.
 
+## Changing the Wi-Fi (new router, new password, another house)
+
+Phone page, **Settings**, at the top: it says which Wi-Fi it is on. Tap **Move to a new Wi-Fi**. The ticker shows **WI-FI SETUP** with a code:
+scan it with the phone, pick the new Wi-Fi from the list, type its password and a PIN, tap Save. Teams, towns and settings stay.
+
+If the old Wi-Fi is simply gone (moved house, router replaced), it does the same by itself: after a power cut it keeps trying its Wi-Fi
+for about a minute and a half, then shows **NO WI-FI FOUND HERE** and the same setup code. While nobody is using the setup page it tries the old
+Wi-Fi again every 5 minutes, so a router that was only slow to start is picked up again on its own.
+
 ## 6. Before it goes to a friend
 
 Phone page, Settings, **Move to a new Wi-Fi** (keeps the teams) or **Erase everything**. It forgets your Wi-Fi and shows

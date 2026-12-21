@@ -34,13 +34,14 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <h1>ScoreBoxTicker <small id="ver" class="note"></small></h1>
 <img class="shot" id="shot" alt="What the ticker is showing right now" hidden>
 <div class="card" id="setup"><h2>Finish setting up</h2><div id="todos"></div></div>
-<h2 style="margin-top:6px">Pick a game</h2>
-<div class="row" id="pickrow"><b id="pickname"></b><button class="btn q" id="pickauto">Back to automatic</button></div>
-<button class="btn" id="pickgo" style="width:100%">Pick a game to watch</button>
-<div id="gpick" hidden><div style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="text" id="gfind" placeholder="Type a team, or scroll"><button class="btn q" id="gclose">Cancel</button></div><p class="note" id="gmsg"></p><div class="list" id="glist"></div></div>
-<h2>What to show</h2>
+<h2 style="margin-top:6px">What to show</h2>
 <div class="grid" id="modes"></div><p class="note" id="mhelp"></p>
 <h2>Brightness</h2><input type="range" id="br" min="5" max="100" step="5">
+<h2>Watch one game</h2><p class="note">Keeps one game on the ticker until it ends, then goes back to normal by itself.</p>
+<div class="row" id="pickrow"><b id="pickname"></b><button class="btn q" id="pickauto">Back to normal</button></div>
+<button class="btn q" id="pickgo" style="width:100%">Pick a game</button>
+<div id="gpick" hidden><div style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="text" id="gfind" placeholder="Type a team, or scroll"><button class="btn q" id="gclose">Cancel</button></div><p class="note" id="gmsg"></p><div class="list" id="glist"></div></div>
+
 <h2>Logo size</h2><p class="note">Big: games fill the screen. Medium: a bit smaller, and other scores keep scrolling under the games. No logos: team names in their colours.</p><select id="logo"><option value="48">Big</option><option value="40">Medium</option><option value="0">No logos (team names)</option></select>
 <h2>Colour</h2><p class="note">LED panels lean blue. Natural suits most rooms; pick the one that looks best to you.</p><select id="tone"><option value="0">Cool (the panel's own colours)</option><option value="1">Natural</option><option value="2">Warm</option></select>
 </section>
@@ -51,23 +52,25 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <button class="btn" id="add">+ Add a team</button>
 <div id="pick" hidden><div style="display:flex;align-items:center;gap:8px"><p class="note" style="flex:1">Pick the league, then the team.</p><button class="btn q" id="pclose">Cancel</button></div><div id="lgs"></div>
 <input type="text" id="find" placeholder="Type to search" hidden><p class="note" id="pmsg"></p><div class="list" id="tl"></div></div>
-<label class="row"><b>Team cards<small>For each team: record, standing, winning streak, last result, a countdown to the next game and the next three games.</small></b><input class="sw" type="checkbox" id="cards"></label>
-<label class="row"><b>Team news<small>The newest headline about each team.</small></b><input class="sw" type="checkbox" id="news"></label>
-<h2>During my teams' games</h2>
-<label class="row"><b>Flash when my team scores<small>And when their game ends.</small></b><input class="sw" type="checkbox" id="alerts"></label>
-<label class="row"><b>Big-moment animations<small>Touchdowns, goals, home runs, buzzer-beaters and wins, with the logo and team colours. Off: just the score.</small></b><input class="sw" type="checkbox" id="anim"></label>
-<label class="row"><b>Extra pages about the game<small>Top players, team stats, how the points were scored, and the chance to win.</small></b><input class="sw" type="checkbox" id="detail"></label>
-<label class="row"><b>Upset alerts<small>Flash when a ranked college team is losing late, and if it loses.</small></b><input class="sw" type="checkbox" id="upsets"></label>
+<label class="row"><b>Team cards<small>For each team: record, standing, streak, last result, and a countdown to the next game.</small></b><input class="sw" type="checkbox" id="cards"></label>
 <h2>While my team is playing</h2><div id="lives"></div><p class="note" id="lhelp"></p><input type="checkbox" id="hold" hidden>
+<label class="row"><b>Flash when my team scores<small>Touchdowns, goals, home runs and wins, with the logo and team colours. And when their game ends.</small></b><input class="sw" type="checkbox" id="alerts"></label>
 <h2>TV delay</h2><p class="note">Streaming and cable TV run behind the real game. Hold the ticker back so a score never shows before you see it: <b id="delayV"></b></p>
 <input type="range" id="delay" min="0" max="120" step="5">
 <label class="row"><b>Show team logos</b><input class="sw" type="checkbox" id="logos"></label>
 <h2>Other games</h2>
-<p class="note">Besides your teams, show games from these leagues. Golf and NASCAR show the leaderboard.</p><div id="leagues"></div>
+<p class="note">Besides your teams: today's games, last night's results, and last week's football from these leagues.</p><div id="leagues"></div>
+<details id="more"><summary>More options</summary>
+<p class="note">More sports (golf and NASCAR show the leaderboard):</p><div id="leagues2"></div>
+<label class="row"><b>Big-moment animations<small>The logo flies in and the word fills the screen. Off: a plain score flash.</small></b><input class="sw" type="checkbox" id="anim"></label>
+<label class="row"><b>Extra pages about my team's game<small>Top players, team stats, how the points were scored, and the chance to win.</small></b><input class="sw" type="checkbox" id="detail"></label>
+<label class="row"><b>Team news<small>The newest headline about each team.</small></b><input class="sw" type="checkbox" id="news"></label>
+<label class="row"><b>Upset alerts<small>Flash when a ranked college team is losing late, and if it loses.</small></b><input class="sw" type="checkbox" id="upsets"></label>
 <label class="row"><b>Live now: four games at once<small>Goes through every game being played, four to a screen.</small></b><input class="sw" type="checkbox" id="grid"></label>
-<label class="row"><b>Every college game<small>On: all of Division I. Off: mostly the Top 25 and your teams.</small></b><input class="sw" type="checkbox" id="college_all"></label>
+<label class="row"><b>Every college game<small>On: all of Division I. Off: the Top 25 and your teams.</small></b><input class="sw" type="checkbox" id="college_all"></label>
 <label class="row"><b>Standings<small>Your teams' divisions first, then the rest.</small></b><input class="sw" type="checkbox" id="standings"></label>
 <label class="row"><b>College Top 25</b><input class="sw" type="checkbox" id="rankings"></label>
+</details>
 </section>
 <section id="p_screen" hidden>
 <h2 style="margin-top:6px">Weather towns</h2>
@@ -89,26 +92,29 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <button class="btn" id="nsave">Show it</button><button class="btn q" id="nclear">Clear</button></div><p class="note" id="nnow"></p>
 </section>
 <section id="p_set" hidden>
-<h2 style="margin-top:6px">Try it</h2>
-<div class="wrap"><button class="btn q" data-a="alert">Test a big moment</button><button class="btn q" data-a="link">Show phone address on ticker</button></div>
-<h2>Picture</h2><p class="note">Best shading shows logos with the smoothest colours. If the picture seems to flicker, pick the next one. It needs a Restart.</p><select id="pwm_bits"><option value="11">Best shading</option><option value="9">Balanced</option><option value="7">Steadiest (for filming it)</option></select>
-<h2>Power plug</h2><p class="note">The ticker keeps its light within what its plug can give, so it never flickers or restarts on bright screens. The plug it came with is 4 A. If it ever flickers, pick the next one down.</p><select id="amps"><option value="3">3 A</option><option value="4">4 A (the one it came with)</option><option value="5">5 A</option><option value="10">10 A</option><option value="0">No limit</option></select>
-<h2>Replacing an older ticker?</h2><p class="note">Copy your teams, towns and settings from it. Both have to be on and on this Wi-Fi. Its address shows on its screen when it is plugged in.</p>
-<div style="display:flex;gap:8px"><input type="text" id="cip" placeholder="Address, like 192.168.1.50" inputmode="decimal"><input type="text" id="cpin" placeholder="PIN" inputmode="numeric" maxlength="4" style="width:90px"><button class="btn" id="cgo">Copy</button></div><p class="note" id="cmsg"></p>
+<h2 style="margin-top:6px">Wi-Fi</h2>
+<div class="row"><b id="wifiname">Wi-Fi</b></div>
+<button class="btn" data-a="forget" style="width:100%">Move to a new Wi-Fi</button>
+<p class="note">For a new router, a new password, or taking the ticker to another house. Your teams, towns and settings stay. The ticker forgets this Wi-Fi and shows <b>WI-FI SETUP</b> with a code: scan it with your phone, pick the new Wi-Fi and type its password. A ticker that cannot find its Wi-Fi does this by itself.</p>
+<h2>Try it</h2>
+<div class="wrap"><button class="btn q" data-a="alert">Test a score flash</button><button class="btn q" data-a="link">Show phone address on ticker</button></div>
 <h2>Fix a problem</h2>
 <div class="wrap"><button class="btn q" data-a="restart">Restart ticker</button></div><p class="note">It is always fine to just unplug it, too.</p>
 <h2>Updates</h2>
 <label class="row"><b>Update itself overnight<small>New versions come from GitHub, signed so the ticker only installs ones from the person who gave it to you.</small></b><input class="sw" type="checkbox" id="auto_update"></label>
 <div class="wrap"><button class="btn q" data-a="update">Check for an update now</button></div><p class="note" id="upd"></p>
 <h2>Status</h2><p class="note" id="status"></p>
-<h2>Wi-Fi</h2>
-<button class="btn q" data-a="forget" style="width:100%">Move to a new Wi-Fi</button>
-<p class="note">Keeps your teams, towns and settings. The ticker forgets this network and restarts in setup mode so you can join another one from your phone.</p>
-<label class="row"><b>Lock the setup Wi-Fi with a code<small>On: joining ScoreBoxTicker-Setup needs the code shown on the ticker. Off: anyone nearby can join it while the ticker is in setup.</small></b><input class="sw" type="checkbox" id="setup_lock"></label>
 <h2>Start over</h2>
 <button class="btn r" data-a="reset" style="width:100%">Erase everything</button>
-<p class="note">For giving the ticker to someone else. Forgets the Wi-Fi and puts every setting back the way it came.</p>
-<details><summary>Advanced: colours or picture look wrong</summary>
+<p class="note">For giving the ticker to someone else. Forgets the Wi-Fi and puts every setting back the way it came. Team logos stay.</p>
+<details><summary>Advanced</summary>
+<h2>Picture</h2><p class="note">Best shading shows logos with the smoothest colours. If the picture seems to flicker, pick the next one. It needs a Restart.</p><select id="pwm_bits"><option value="11">Best shading</option><option value="9">Balanced</option><option value="7">Steadiest (for filming it)</option></select>
+<h2>Power plug</h2><p class="note">The ticker keeps its light within what its plug can give, so it never flickers or restarts on bright screens. The plug it came with is 4 A. If it ever flickers, pick the next one down.</p><select id="amps"><option value="3">3 A</option><option value="4">4 A (the one it came with)</option><option value="5">5 A</option><option value="10">10 A</option><option value="0">No limit</option></select>
+<h2>Replacing an older ticker?</h2><p class="note">Copy your teams, towns and settings from it. Both have to be on and on this Wi-Fi. Its address shows on its screen when it is plugged in.</p>
+<div style="display:flex;gap:8px"><input type="text" id="cip" placeholder="Address, like 192.168.1.50" inputmode="decimal"><input type="text" id="cpin" placeholder="PIN" inputmode="numeric" maxlength="4" style="width:90px"><button class="btn" id="cgo">Copy</button></div><p class="note" id="cmsg"></p>
+<h2>Setup Wi-Fi</h2>
+<label class="row"><b>Lock the setup Wi-Fi with a code<small>On: joining ScoreBoxTicker-Setup needs the code shown on the ticker. Off: anyone nearby can join it while the ticker is in setup.</small></b><input class="sw" type="checkbox" id="setup_lock"></label>
+<h2>Colours or picture look wrong</h2>
 <p class="note">If red shows as blue (or similar), pick another setting, then Restart.</p><select id="order"></select>
 <p class="note">Sparkles or shifted lines: try a slower signal. Everything here needs a Restart.</p><select id="slowdown"><option value="1">Signal: fast</option><option value="2">Signal: normal</option><option value="3">Signal: slow</option><option value="4">Signal: slowest</option></select>
 <p class="note">Dark panels or a faint shimmer: only if the small wire between GPIO4 and GPIO18 was not soldered, pick the second one.</p><select id="mapping"><option value="adafruit-hat-pwm">Wire soldered (smoothest)</option><option value="adafruit-hat">No wire</option><option value="regular">No bonnet: jumper wires, or a Triple Bonnet</option></select>
@@ -122,7 +128,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <button class="btn" id="wok">OK, start the ticker</button></div></div>
 <nav class="tabs"><p id="msg"></p><div class="tb" id="tabs"></div></nav>
 </main><script>
-var S=null,LG={},LV=[['line','Their game + other scores','Their game stays up, with the other scores moving along the bottom. No weather or trivia until it ends.'],['full','Only their game','Their game on the whole screen, with every play. Nothing else until it ends.'],['turns','Take turns','Their game takes turns with everything else.']],SW=['grid','college_all','standings','rankings','cards','news','anim','detail'];
+var S=null,LG={},MAIN=['NFL','NBA','NHL','MLB','CFB','CBB'],LV=[['line','Their game + other scores (best)','Their game stays up, with the other scores moving along the bottom. No weather or trivia until it ends.'],['full','Only their game','Their game on the whole screen, with every play. Nothing else until it ends.'],['turns','Take turns','Their game takes turns with everything else.']],SW=['grid','college_all','standings','rankings','cards','news','anim','detail'];
 var M=[['mix','\u{1F500}','Mix','Takes turns: your games, weather and trivia.'],['sports','\u{1F3C8}','Sports','Games only. Shows the clock when nothing is on.'],['weather','⛅','Weather','Weather only.'],['trivia','❓','Trivia','Trivia questions, then the answer.']];
 var T=[['home','\u{1F3E0}','Home'],['teams','\u{1F3C6}','Teams'],['screen','\u{1F4FA}','Screen'],['set','⚙️','Settings']],tab='home',mt=0;
 function $(i){return document.getElementById(i)}
@@ -154,7 +160,8 @@ function draw(){
  if(!S.teams.length)t.appendChild(el('p','note','No teams yet. Add one below.'));
  $('add').hidden=S.teams.length>=S.max_teams||!$('pick').hidden;
  if(S.teams.length>=S.max_teams&&$('pick').hidden)t.appendChild(el('p','note','That is the most. Remove one to add another.'));
- var l=$('leagues');l.innerHTML='';S.all_lg.forEach(function(q){var g=q[0];var b=el('button','chip'+(S.leagues.indexOf(g)>=0?' on':''),LG[g]);b.onclick=function(){var a=S.leagues.slice(),i=a.indexOf(g);if(i>=0)a.splice(i,1);else a.push(g);send({leagues:a})};l.appendChild(b)});
+ var l=$('leagues'),l2=$('leagues2');l.innerHTML='';l2.innerHTML='';S.all_lg.forEach(function(q){var g=q[0];var b=el('button','chip'+(S.leagues.indexOf(g)>=0?' on':''),LG[g]);b.onclick=function(){var a=S.leagues.slice(),i=a.indexOf(g);if(i>=0)a.splice(i,1);else a.push(g);send({leagues:a})};(S.all.indexOf(g)>=0&&MAIN.indexOf(g)>=0?l:l2).appendChild(b)});
+ $('wifiname').textContent=S.wifi?'On the Wi-Fi called “'+S.wifi+'”':'On a cable, or a Wi-Fi set up before this ticker was installed';
  var pl=PL(),pb=$('places');pb.innerHTML='';pl.forEach(function(x,i){var r=el('div','row');var n=el('b','',x[1]||x[0]);n.appendChild(el('small','',x[1]?(i?x[0]:x[0]+' · bottom line'):'Looking that up…'));r.appendChild(n);
   if(i){var u=el('button','btn q','↑');u.setAttribute('aria-label','Move up');u.onclick=function(){var a=pl.map(function(y){return y[0]});a.splice(i-1,0,a.splice(i,1)[0]);send({places:a})};r.appendChild(u)}
   var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+(x[1]||x[0]));b.onclick=function(){var a=pl.map(function(y){return y[0]});a.splice(i,1);send({places:a}).then(function(){msg('Removed '+(x[1]||x[0])+'.')})};r.appendChild(b);pb.appendChild(r)});
