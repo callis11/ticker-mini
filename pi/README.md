@@ -28,8 +28,8 @@ Same two panels, same phone page and settings, the big bar ticker's logos and le
 
 ## 2. Make the card (10 minutes, on the laptop)
 
-1. In **Raspberry Pi Imager** pick **Raspberry Pi 3**, then **Raspberry Pi OS (other) > Raspberry Pi OS (Legacy, 64-bit) Lite**
-   (it should say *Bookworm*), then the card.
+1. In **Raspberry Pi Imager** pick **Raspberry Pi 3**, then **Raspberry Pi OS (other) > Raspberry Pi OS Lite (64-bit)**
+   (Trixie, or the Legacy one, Bookworm), then the card.
 2. Choose **Edit settings** and fill in: hostname `scoreboxticker` (not `ticker`, that is the bar's), a user name and password
    you will remember, **your own Wi-Fi**, Wi-Fi country US, and under Services **Enable SSH**.
 3. Write the card and put it in the Pi.

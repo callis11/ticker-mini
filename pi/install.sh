@@ -1,11 +1,12 @@
 #!/bin/bash
-# ScoreBoxTicker on a Raspberry Pi 3B+: one command on a fresh Raspberry Pi OS (Legacy, 64-bit) Lite, which is Bookworm:
+# ScoreBoxTicker on a Raspberry Pi 3B+: one command on a fresh Raspberry Pi OS Lite, 64-bit (Bookworm or Trixie):
 #
 #   curl -sSL https://raw.githubusercontent.com/callis11/ticker-mini/main/pi/install.sh | sudo bash
 #
 # It can be run again at any time (after "sudo sbt unlock").  Add options after "bash -s --":
 #   --no-lock     leave the card writable at the end (for trying things out)
 #   --wires       no single bonnet: the panel is on jumper wires (pi/README.md) or a Triple Bonnet
+#   --power-ok    install even though the Pi says its power is low (it may stop part way)
 #   --keep-wifi   leave the Wi-Fi you typed into Raspberry Pi Imager on the card itself
 set -euo pipefail
 
@@ -15,20 +16,25 @@ DATA=/var/lib/scoreboxticker
 FW=/boot/firmware
 LIB=/opt/rpi-rgb-led-matrix
 REPO=https://github.com/callis11/ticker-mini.git
-LOCK=1 KEEPWIFI=0 WIRES=0
+LOCK=1 KEEPWIFI=0 WIRES=0 POWEROK=0
 for a in "$@"; do
-    case "$a" in --no-lock) LOCK=0 ;; --keep-wifi) KEEPWIFI=1 ;; --wires) WIRES=1 ;; *) echo "unknown option $a"; exit 2 ;; esac
+    case "$a" in --no-lock) LOCK=0 ;; --keep-wifi) KEEPWIFI=1 ;; --wires) WIRES=1 ;; --power-ok) POWEROK=1 ;; *) echo "unknown option $a"; exit 2 ;; esac
 done
 step() { echo; echo "=== $*"; }
 stop() { echo; echo "STOPPED: $*" >&2; exit 1; }
 
 [ "$(id -u)" = 0 ] || stop "start it with sudo"
-[ -f "$FW/config.txt" ] && [ -f "$FW/cmdline.txt" ] || stop "this does not look like Raspberry Pi OS Bookworm (no $FW/config.txt)"
+[ -f "$FW/config.txt" ] && [ -f "$FW/cmdline.txt" ] || stop "this does not look like Raspberry Pi OS Bookworm or Trixie (no $FW/config.txt)"
 grep -q "overlayroot=tmpfs" "$FW/cmdline.txt" && [ "$(findmnt -no FSTYPE /)" = overlay ] && stop "the card is read-only. Run  sudo sbt unlock  first, then this again after it restarts"
 . /etc/os-release
-[ "${VERSION_CODENAME:-}" = bookworm ] || echo "NOTE: made for Bookworm; this is ${VERSION_CODENAME:-unknown}. Carrying on."
+case "${VERSION_CODENAME:-}" in bookworm|trixie) ;; *) echo "NOTE: made for Bookworm and Trixie; this is ${VERSION_CODENAME:-unknown}. Carrying on." ;; esac
+# Bit 0: the voltage is too low at this moment.  Building the LED library works the Pi hard, and a dip can spoil the card.
+T=$(vcgencmd get_throttled 2>/dev/null | sed -n 's/^throttled=//p') || true
+if [ "$POWEROK" = 0 ] && [ -n "$T" ] && [ $((T & 1)) = 1 ]; then
+    stop "the Pi's power is low right now ($T). Use a shorter, thicker cable or a Raspberry Pi power supply, then run this again"
+fi
 [ "$(uname -m)" = aarch64 ] || echo "NOTE: made for the 64-bit version. Carrying on."
-systemctl is-active -q NetworkManager || stop "NetworkManager is not running (it is on every Bookworm image)"
+systemctl is-active -q NetworkManager || stop "NetworkManager is not running (it is on every current image)"
 
 step "1 of 7: programs it needs (a few minutes)"
 export DEBIAN_FRONTEND=noninteractive
@@ -64,8 +70,8 @@ fi
 echo "LED library: ok"
 
 step "4 of 7: Pi settings (sound off, one processor core kept for the panels, watchdog)"
-cp -n "$FW/config.txt" "$FW/config.txt.before-sbt"
-cp -n "$FW/cmdline.txt" "$FW/cmdline.txt.before-sbt"
+[ -f "$FW/config.txt.before-sbt" ] || cp "$FW/config.txt" "$FW/config.txt.before-sbt"
+[ -f "$FW/cmdline.txt.before-sbt" ] || cp "$FW/cmdline.txt" "$FW/cmdline.txt.before-sbt"
 sed -i '/^# ScoreBoxTicker$/,/^# end ScoreBoxTicker$/d; s/^dtparam=audio=on/#&/' "$FW/config.txt"
 printf '%s\n' '# ScoreBoxTicker' '[all]' 'dtparam=audio=off' 'dtparam=watchdog=on' 'disable_splash=1' '# end ScoreBoxTicker' >> "$FW/config.txt"
 echo "blacklist snd_bcm2835" > /etc/modprobe.d/blacklist-rgb-matrix.conf
@@ -125,6 +131,11 @@ PYEND
             for f in /etc/NetworkManager/system-connections/*.nmconnection; do
                 [ -f "$f" ] && grep -q "^type=wifi" "$f" && rm -f "$f"
             done
+            # Trixie: Imager's Wi-Fi comes by way of cloud-init and netplan, which would keep bringing it back
+            for f in /etc/netplan/*.yaml "$FW/network-config"; do
+                if [ -f "$f" ] && grep -q "^[[:space:]]*wifis:" "$f"; then rm -f "$f"; fi
+            done
+            if [ -d /etc/cloud ]; then touch /etc/cloud/cloud-init.disabled; fi
             echo "Wi-Fi \"$SSID\" kept in the ticker's own settings"
         fi
     else

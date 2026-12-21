@@ -35,6 +35,10 @@ Panel defaults: adafruit-hat-pwm, slowdown 2, pwm_bits 9, lsb 130 ns (guess betw
 Dec 21: `mapping` can be "regular" (jumper wires or a Triple Bonnet, `install.sh --wires`; wiring table in pi/README.md, from the LED library's standard pinout, untested here);
 `--demo` and `demo-windows.bat` run it on a laptop with live ESPN (untested on Windows itself).
 
+Dec 21, first real Pi 3B+ (`scoreboxpi`, 192.168.4.75, Trixie): pins all fine by `pi/check.py` after a jumper-wire test burnt a small P2 panel (cause unknown); under-voltage 0x50005 on
+a 3 A plug, cable suspected. install.sh adjusted for Trixie (netplan / cloud-init Wi-Fi) and stops when power is low; not run yet. Andrew now plans ONE P2.5 128x64 panel (320 x 160 mm,
+AliExpress) per ticker: same dots, no software change; the seam bracket does not fit it, a new Pi holder is needed (wants a photo of the back). Bonnet due Dec 22.
+
 **Left to do**
 1. First real run: does install.sh build the LED library (three ways are tried), do the panels light, refresh and colours, hotspot + pop-up page on an iPhone, unplug test, overlay really on (`findmnt /`).
 2. Compare every ESPN page with the live one: summary (leaders, stats, scoring, win probability), standings, rankings, news, golf, NASCAR were written from what is known of
