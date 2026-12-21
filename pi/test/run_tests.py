@@ -609,10 +609,12 @@ try:
     http(port, "/set", {"welcomed": True}, "1234")
     assert wait(lambda: json.loads(http(port, "/s", pin="1234")[1])["places"] == [["49282", "Somerset Center"]])
     print("right password -> joined, address shown until OK, town found")
-    pr.send_signal(9)                                          # the plug is pulled
+    http(port, "/set", {"note": "Merry Christmas"}, "1234")
+    pr.send_signal(9)                                          # the plug is pulled the moment the phone has its answer
     pr.wait()
     pr = start()
     assert wait(lambda: json.loads(http(port, "/s", pin="1234")[1])["welcomed"] is True), "settings survive the plug being pulled"
+    assert json.loads(http(port, "/s", pin="1234")[1])["note"] == "Merry Christmas", "even the one made that very moment"
     http(port, "/do", {"a": "forget"}, "1234")
     assert pr.wait(15) == 0
     c = json.load(open(data + "/config.json"))

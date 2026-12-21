@@ -119,11 +119,13 @@ class Web:
                 self.send(h, json.dumps(app.state()))
             elif path == "/set" and method == "POST":
                 app.apply(data)
+                app.save_now()                       # on the card before the phone hears back: the plug can go any time
                 self.send(h, json.dumps(app.state()))
             elif path == "/do" and method == "POST":
                 self.send(h, json.dumps({"ok": app.action(str(data.get("a", "")))}))
             elif path == "/copy" and method == "POST":
                 self.send(h, json.dumps(app.copy_from(str(data.get("ip", "")), str(data.get("pin", "")))))
+                app.save_now()
             elif path == "/teams":
                 lg = args.get("lg", "")
                 t = app.team_list(lg)

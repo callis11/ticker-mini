@@ -301,6 +301,11 @@ class App:
             self.dirty = time.monotonic() + 1.5
             self.strip_dirty = True
 
+    def save_now(self):
+        with self.lock:
+            self.dirty = 0
+            save_cfg(self.cfg)
+
     def _one(self, c, k, v, d):
         if k in SWITCHES:
             c[k] = bool(v)
