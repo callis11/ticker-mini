@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.3"
+VERSION = "3.4"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
@@ -35,6 +35,8 @@ AP_NAME = "ScoreBoxTicker-Setup"
 LIVES = ("line", "full", "turns")        # while my team plays: their game + the bottom line, their game alone, or take turns
 MODES = ("mix", "sports", "weather", "trivia", "news", "stocks")
 BOTS = ("scores", "live", "weather", "stocks", "news", "clock", "off")
+LINE_PARTS = ("live", "scores", "weather", "news", "stocks", "clock")   # what the bottom line can carry, in this order
+LAYOUTS = ("line", "full")              # with a bottom line where a screen has room for it, or every screen full
 # The same settings as the small board (board/main.py), so a friend's settings carry straight over ...
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
            "mode": "mix", "bright": 75, "amps": 4, "tone": 1, "logo": 48, "logos": True, "alerts": True,
@@ -44,7 +46,7 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            "bot": "scores", "bot_all": False, "hold": False, "delay": 0,
            "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
            "order": "RGB", "panel": "generic", "pin": "", "ap_key": "", "places": [], "welcomed": False,
-           "setup_lock": False, "night": "off", "note": "", "note_until": 0, "upsets": True, "wxwarn": True,
+           "setup_lock": False, "night": "off", "note": "", "note_until": 0, "upsets": True, "wxwarn": True, "close": True, "bigplays": True,
            "auto_update": True,
            # ... and the new ones, for what only the Pi can do
            # (the extras start off: a friend's ticker is about their teams, last night's games, weather and trivia)
@@ -53,11 +55,20 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            # stocks and news headlines (3.3): both take a turn in Mix, and either can run along the bottom line
            "stocks_on": True, "stocks": ["^GSPC", "^DJI", "^IXIC"], "headlines": True, "topics": ["top"], "zone": "", "hw": "", "last_ip": "",
            "live": "line", "pick": None,
+           # 3.4: the bottom line carries several things in turn (default: other scores, weather, news), and
+           # "full" keeps it off every screen but my team's game
+           "bots": ["scores", "weather", "news"], "layout": "line",
            "mapping": "adafruit-hat-pwm", "slowdown": 2, "pwm_bits": 11, "pwm_lsb": 130}
-SWITCHES = ("stocks_on", "headlines", "logos", "alerts", "bot_all", "hold", "upsets", "wxwarn", "auto_update", "setup_lock", "welcomed",
+SWITCHES = ("stocks_on", "headlines", "logos", "alerts", "bot_all", "hold", "upsets", "close", "bigplays", "wxwarn", "auto_update", "setup_lock", "welcomed",
             "grid", "college_all", "detail", "cards", "standings", "rankings", "news", "anim")
 KEEP = ("order", "panel", "ap_key", "mapping", "slowdown", "pwm_bits", "pwm_lsb", "amps", "hw")   # belong to the parts, not the owner
 MAX_TEAMS = 40
+
+
+def clean_bots(v):
+    """The bottom line's parts, known ones only, in their set order.  Date and time only ever goes on its own."""
+    v = [x for x in LINE_PARTS if x in (v if isinstance(v, list) else [])]
+    return [x for x in v if x != "clock"] if len(v) > 1 else v
 
 
 def fresh():
@@ -96,6 +107,12 @@ def clean_cfg(d):
                 c["pwm_bits"] = 11
     if c["live"] not in LIVES:
         c["live"] = "line"
+    if isinstance(d, dict) and d and not isinstance(d.get("bots"), list):   # from before 3.4, or a small board: one thing
+        b = c.get("bot", "scores")
+        c["bots"] = list(DEFAULT["bots"]) if b == "scores" else [] if b == "off" else [b]
+    c["bots"] = clean_bots(c["bots"])
+    if c["layout"] not in LAYOUTS:
+        c["layout"] = "line"
     c["teams"] = clean_teams(c["teams"])
     c["places"] = [[str(p[0]), str(p[1]), p[2], p[3]] for p in c["places"] if isinstance(p, list) and len(p) == 4][:3]
     if not c["places"] and c["place"]:
@@ -211,6 +228,7 @@ class App:
         self.data_beat = time.monotonic()
         # what is on the screen
         self.alerts, self.seen, self.useen = [], {}, {}
+        self.cseen, self.bseen = {}, {}
         self.plan, self.replan = [], False
         self.cur = None
         self.gen = 0
@@ -267,7 +285,7 @@ class App:
     def state(self):
         c = self.cfg
         out = {k: c[k] for k in ("name", "mode", "bright", "tone", "amps", "logo", "hold", "delay", "bot", "place", "town", "teams",
-                                 "leagues", "cats_off", "sleep", "order", "night", "note", "note_until", "mapping", "slowdown", "pwm_bits", "live", "pick") + SWITCHES}
+                                 "leagues", "cats_off", "sleep", "order", "night", "note", "note_until", "mapping", "slowdown", "pwm_bits", "live", "pick", "bots", "layout") + SWITCHES}
         out.update(v=VERSION, pi=True, max_teams=MAX_TEAMS, places=[[p[0], p[1]] for p in c["places"]], all=list(TEAM_LEAGUES),
                    all_lg=[[k, tp_data.LEAGUES[k][2]] for k in LEAGUE_ORDER], cats=self.trivia.cats, stocks=c["stocks"], stocks_bad=[x for x in self.stocks_bad if x in c["stocks"]],
                    quotes={q["sym"]: [q["name"], tp_data.price_text(q["price"]), tp_data.pct_text(q["pct"], True)] for q in self.stock_list()},
@@ -360,7 +378,16 @@ class App:
                 k == "mapping" and v in ("adafruit-hat-pwm", "adafruit-hat", "regular") or k == "slowdown" and v in (0, 1, 2, 3, 4) or \
                 k == "pwm_bits" and v in range(5, 12):
             c[k] = v
-            self.replan |= k == "bot"
+            if k == "bot":                                             # an older phone page, or a small board's settings
+                c["bots"] = [] if v == "off" else list(DEFAULT["bots"]) if v == "scores" else [v]
+                self.replan = self.strip_dirty = True
+        elif k == "bots" and isinstance(v, list):
+            c["bots"] = clean_bots([str(x) for x in v])
+            c["bot"] = c["bots"][0] if c["bots"] else "off"
+            self.replan = self.strip_dirty = True
+        elif k == "layout" and v in LAYOUTS:
+            c[k] = v
+            self.replan = True
         elif k == "delay":
             c[k] = max(0, min(120, int(v)))
         elif k == "place" and "places" not in d:
@@ -508,7 +535,7 @@ class App:
         except Exception:
             return {"ok": False, "why": "Could not reach the old ticker. Is it on, and on this Wi-Fi?"}
         got = {k: s[k] for k in ("teams", "places", "mode", "bright", "tone", "logo", "alerts", "bot", "hold", "delay", "leagues", "cats_off",
-                                 "sleep", "night", "note", "upsets", "wxwarn", "auto_update", "name") if k in s}
+                                 "sleep", "night", "note", "upsets", "close", "bigplays", "wxwarn", "auto_update", "name") if k in s}
         self.apply(got)
         return {"ok": True, "teams": len(self.cfg["teams"])}
 
@@ -790,6 +817,8 @@ class App:
                     a.color = self.d.GREY
                     self.alerts.append(a)
         self.check_upsets()
+        self.check_close()
+        self.check_big()
         if len(self.seen) > 400:
             self.seen = dict(list(self.seen.items())[-200:])
         del self.alerts[:-5]
@@ -825,6 +854,68 @@ class App:
                     self.alerts.append(mk("UPSET", "#%d %s FALLS" % (lose.rank, lose.abbr)))
         if len(self.useen) > 400:
             self.useen = {}
+
+    def others_live(self):
+        """Live games in the leagues followed that aren't my teams' (theirs get their own alerts): [(league, game)]"""
+        mine = {(t[0], t[1]) for t in self.cfg["teams"]}
+        for lg in self.cfg["leagues"]:
+            if lg in FIELD:                                       # golf and racing: a leaderboard, not two teams
+                continue
+            for g in self.boards.get(lg) or ():
+                if g.state == "in" and (lg, g.a.id) not in mine and (lg, g.h.id) not in mine:
+                    yield lg, g
+
+    def check_close(self):
+        """A game in the last minutes and within one score: once per game.  Only games first seen before they
+        got close, so switching on mid-evening doesn't flood."""
+        if not (self.cfg["close"] and self.cfg["alerts"]):
+            return
+        for lg, g in self.others_live():
+            m, p, secs = abs(g.a.n - g.h.n), g.period or 0, g.secs
+            late = {"NFL": p >= 4 and (p > 4 or secs is not None and secs <= 300) and m <= 8,
+                    "CFB": p >= 4 and (p > 4 or secs is not None and secs <= 300) and m <= 8,
+                    "NBA": p >= 4 and (p > 4 or secs is not None and secs <= 180) and m <= 5,
+                    "CBB": p >= 2 and (p > 2 or secs is not None and secs <= 180) and m <= 5,
+                    "NHL": p >= 3 and (p > 3 or secs is not None and secs <= 300) and m <= 1,
+                    "MLB": p >= 8 and m <= 1}.get(lg, False)
+            if lg == "CFB" and min(g.a.rank, g.h.rank) > 25:
+                late = False                                      # college: games with a ranked team only
+            if lg == "CBB" and min(g.a.rank, g.h.rank) > 25:
+                late = False
+            step = self.cseen.get(g.id)
+            if step is None:
+                self.cseen[g.id] = 2 if late else 1              # already close when first seen: leave it
+            elif step == 1 and late:
+                self.cseen[g.id] = 2
+                lead, trail = (g.a, g.h) if g.a.n >= g.h.n else (g.h, g.a)
+                line = "%s %s  %s %s" % (g.a.abbr, g.a.score, g.h.abbr, g.h.score)
+                self.alerts.append(self.scr.Alert("CLOSE GAME", g.detail.upper()[:22], line, self.d.GOLD, "plain", lead, lg))
+        if len(self.cseen) > 400:
+            self.cseen = {}
+
+    def check_big(self):
+        """Football plays of 40 yards or more in other games (college: ranked teams only).  Each play once."""
+        if not (self.cfg["bigplays"] and self.cfg["alerts"]):
+            return
+        for lg, g in self.others_live():
+            if lg not in ("NFL", "CFB") or not g.play or (lg == "CFB" and min(g.a.rank, g.h.rank) > 25):
+                continue
+            key = g.id
+            if self.bseen.get(key) == g.play:
+                continue
+            first = key not in self.bseen
+            self.bseen[key] = g.play
+            yd = re.search(r"\b(?:for|of)?\s*(\d{2,3})[- ](?:yd|yds|yard|yards)\b", g.play, re.I)
+            if first or not yd or int(yd.group(1)) < 40 or re.search(r"\b(punt|punts|kickoff|kicks)\b", g.play, re.I) \
+                    and not re.search(r"\breturn", g.play, re.I):
+                continue
+            n = int(yd.group(1))
+            what = "TD" if re.search(r"touchdown|\bTD\b", g.play, re.I) else "RUN" if re.search(r"\brun\b|rush|left end|right end|up the middle|\b(left|right) (tackle|guard)\b", g.play, re.I) \
+                else "RETURN" if re.search(r"return", g.play, re.I) else "PASS" if re.search(r"pass", g.play, re.I) else "PLAY"
+            line = "%s %s  %s %s" % (g.a.abbr, g.a.score, g.h.abbr, g.h.score)
+            self.alerts.append(self.scr.Alert("BIG PLAY", "%d-YARD %s" % (n, what), line, self.d.GOLD, "plain", None, lg))
+        if len(self.bseen) > 400:
+            self.bseen = {}
 
     # ------------------------------------------------------------ TV delay
     # Fresh scores wait here until they are as old as the TV delay, so the ticker is never ahead of the TV.
@@ -916,7 +1007,7 @@ class App:
                             self.dirty = time.monotonic()
                     return 900
                 out.append(("wx:" + p[0], tp_data.fetch_weather, (p[2], p[3]), wx))
-        if c["stocks"] and (c["stocks_on"] or c["mode"] == "stocks" or c["bot"] == "stocks"):
+        if c["stocks"] and (c["stocks_on"] or c["mode"] == "stocks" or "stocks" in c["bots"]):
             def prices(r):
                 for q in r["quotes"]:
                     self.quotes[q["sym"]] = q
@@ -927,7 +1018,7 @@ class App:
                 # every 2 minutes while the market is open; coins (which never close) every 5 on their own; else every 15
                 return 900 if not live else 300 if all(x.endswith("-USD") for x in live) else 120
             out.append(("stk:" + ",".join(c["stocks"]), tp_data.fetch_stocks, (list(c["stocks"]),), prices))
-        if c["topics"] and (c["headlines"] or c["mode"] == "news" or c["bot"] == "news"):
+        if c["topics"] and (c["headlines"] or c["mode"] == "news" or "news" in c["bots"]):
             for tp in c["topics"]:
                 def stories(r, tp=tp):
                     self.stories[tp], self.strip_dirty = r, True
@@ -1463,7 +1554,8 @@ class App:
                 self.cur = self.plan.pop(0) + (now,)
         kind, data, dur, t0 = self.cur
         el = now - t0
-        low = kind == "main" or c["bot"] != "off" and (kind in ("weather", "clock", "trivia", "answer") or (kind == "sports" and c["logo"] != 48))
+        low = kind == "main" or c["layout"] == "line" and bool(c["bots"]) and (
+            kind in ("weather", "clock", "trivia", "answer") or (kind == "sports" and c["logo"] != 48))
         if kind in ("trivia", "answer"):
             low = low and s.trivia_fits(data)
         self.logos.on = c["logos"]

@@ -696,14 +696,8 @@ def strip_game(app, im, x, g, now):
     return x - x0
 
 
-def build_strip(app):
-    """The whole bottom line as one long picture, so scrolling it is just sliding a window along."""
-    what, now, segs = app.cfg["bot"], time.time(), []
-    if what == "off":                                    # (still needed under my team's game)
-        what = "scores"
-
-    def text(t, c, gap=10):
-        segs.append((width(t, "b13") + gap, lambda im, x: ink(im, x, 2, t, "b13", c)))
+def _strip_part(app, what, now, segs, text):
+    """One part of the bottom line: its pieces, added to segs."""
     if what == "weather" and app.wx:
         wx = app.wx
         d = wx["days"]
@@ -748,6 +742,19 @@ def build_strip(app):
             for t, h in app.headlines()[:3]:
                 text(short_name(t), team_rgb(t[4], t[5]), 5)
                 text(h.upper(), (205, 205, 205), 18)
+
+
+def build_strip(app):
+    """The whole bottom line as one long picture, so scrolling it is just sliding a window along."""
+    now, segs = time.time(), []
+    parts = [p for p in app.cfg.get("bots") or [] if p != "clock"] or ["scores"]   # (still needed under my team's game)
+
+    def text(t, c, gap=10):
+        segs.append((width(t, "b13") + gap, lambda im, x: ink(im, x, 2, t, "b13", c)))
+    for n, what in enumerate(parts):
+        if n and segs:
+            segs.append((14, lambda im, x: rect(im, x + 4, 5, 4, 4, app.accent or LINE)))   # a small square between parts
+        _strip_part(app, what, now, segs, text)
     total = sum(s[0] for s in segs)
     if not total:
         return None
@@ -762,7 +769,7 @@ def build_strip(app):
 def bottom(app, im, strip, scroll):
     rect(im, 0, BOT_Y - 1, W, H - BOT_Y + 1, (0, 0, 0))
     rect(im, 0, BOT_Y - 1, W, 1, app.accent or LINE)
-    if strip is None or app.cfg["bot"] == "clock":
+    if strip is None or app.cfg.get("bots") == ["clock"]:
         t = app.local()
         center(im, 54, "%s %s %d   %s" % (DAYS[t[6]], MONTHS[t[1] - 1], t[2], clock_text(t)), "b13", GREY)
         return

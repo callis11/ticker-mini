@@ -42,6 +42,15 @@ Dec 21, first real Pi 3B+ (`scoreboxpi`, 192.168.4.75, Trixie): pins all fine by
 a 3 A plug, cable suspected. install.sh adjusted for Trixie (netplan / cloud-init Wi-Fi) and stops when power is low; ran fine Dec 21. Andrew now plans ONE P2.5 128x64 panel (320 x 160 mm,
 AliExpress) per ticker: same dots, no software change; the seam bracket does not fit it, a new Pi holder is needed (wants a photo of the back). Bonnet due Dec 22.
 
+**3.4 (Dec 22), Andrew: "why can I only pick one thing for the bottom ticker", colour to Settings, single or double, "big play and close games".**
+`bots` (list, default scores + weather + news; `bot` kept as its first item for old pages and small boards, "clock" only alone)
+and `layout` ("line" = bottom line under weather / trivia / clock / medium-logo games as before, "full" = only under my team's game).
+`build_strip` runs the parts in turn with a small square between. Home tab: Brightness, Screen (layout chips), Bottom line (multi chips);
+Colour moved to Settings above Power plug. New alerts (Teams > More options, need `alerts`): `close` (other live games within one score late:
+NFL/CFB 4th <5 min <=8, NBA/CBB last 3 min <=5, NHL 3rd <5 min <=1, MLB 8th+ <=1; college only with a ranked team; once a game, not if
+already close when first seen) and `bigplays` (NFL/CFB 40+ yard plays from the scoreboard's last play, punts/kickoffs only if returned).
+Tests updated (bots/layout in section 3). Only run on a computer so far.
+
 **3.1 (Dec 21), Andrew: a shelf ticker, "bottom ticker and the main game if their favorite team is on, otherwise full screen just showing all the different sports".** `live` = "line" (default: my team's
 live game via `sports(size=40)` plus the bottom line; kind "main"), "full" (old `hold`), "turns". Otherwise full screen, one sport after another (`featured` interleaves leagues): live, then football's
 whole last week / the last day played for the rest (`fetch_past`), then upcoming. `pick` = [league, game id] from the phone (`/games`), back to automatic 30 min after it ends. Logos of EVERY team in

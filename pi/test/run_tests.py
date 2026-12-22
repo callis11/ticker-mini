@@ -225,7 +225,18 @@ assert [q["name"] for q in a.stock_list()] == ["S&P 500", "DOW", "NASDAQ"] and a
 jobs = lambda: [k.split(":")[0] for k, *_ in a.jobs(time.time()) if k.startswith(("stk", "hl:"))]
 assert jobs() == ["stk", "hl"]
 a.apply({"stocks_on": False, "headlines": False})
-assert not {x[0] for _ in range(6) for x in a.build_plan()} & {"stocks", "headline"} and jobs() == [], "switched off: not shown and not fetched"
+assert not {x[0] for _ in range(6) for x in a.build_plan()} & {"stocks", "headline"} and jobs() == ["hl"], "switched off: not shown (news still fetched for the bottom line)"
+a.apply({"bots": ["scores", "weather"]})
+assert jobs() == [], "off everywhere: not fetched"
+a.apply({"bots": ["weather", "clock", "nonsense", "news"]})
+assert a.cfg["bots"] == ["weather", "news"] and a.cfg["bot"] == "weather", a.cfg["bots"]
+a.apply({"bots": ["clock"]})
+assert a.cfg["bots"] == ["clock"]
+a.apply({"bot": "scores"})
+assert a.cfg["bots"] == ["scores", "weather", "news"], "an old phone page's one choice"
+a.apply({"bots": ["scores", "weather"], "layout": "full"})
+assert a.cfg["layout"] == "full"
+a.apply({"layout": "line"})
 a.apply({"mode": "stocks", "stocks": ["^GSPC", "aapl", "APPL", "nvda", "F", "BTC-USD", "not a symbol"]})
 assert a.cfg["stocks"] == ["^GSPC", "AAPL", "APPL", "NVDA", "F", "BTC-USD"] and jobs() == ["stk"]
 assert screens.settle(a)

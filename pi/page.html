@@ -37,13 +37,14 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <h2 style="margin-top:6px">What to show</h2>
 <div class="grid" id="modes"></div><p class="note" id="mhelp"></p>
 <h2>Brightness</h2><input type="range" id="br" min="5" max="100" step="5">
+<h2>Screen</h2><div id="lays"></div><p class="note" id="layhelp"></p>
+<h2>Bottom line</h2><p class="note">Pick as many as you like; they take turns going by. When your team is playing, it always runs under their game.</p><div id="bots"></div>
 <h2>Watch one game</h2><p class="note">Keeps one game on the ticker until it ends, then goes back to normal by itself.</p>
 <div class="row" id="pickrow"><b id="pickname"></b><button class="btn q" id="pickauto">Back to normal</button></div>
 <button class="btn q" id="pickgo" style="width:100%">Pick a game</button>
 <div id="gpick" hidden><div style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="text" id="gfind" placeholder="Type a team, or scroll"><button class="btn q" id="gclose">Cancel</button></div><p class="note" id="gmsg"></p><div class="list" id="glist"></div></div>
 
 <h2>Logo size</h2><p class="note">Big: games fill the screen. Medium: a bit smaller, and other scores keep scrolling under the games. No logos: team names in their colours.</p><select id="logo"><option value="48">Big</option><option value="40">Medium</option><option value="0">No logos (team names)</option></select>
-<h2>Colour</h2><p class="note">LED panels lean blue. Natural suits most rooms; pick the one that looks best to you.</p><select id="tone"><option value="0">Cool (the panel's own colours)</option><option value="1">Natural</option><option value="2">Warm</option></select>
 </section>
 <section id="p_teams" hidden>
 <h2 style="margin-top:6px">My teams</h2>
@@ -65,6 +66,8 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <label class="row"><b>Big-moment animations<small>The logo flies in and the word fills the screen. Off: a plain score flash.</small></b><input class="sw" type="checkbox" id="anim"></label>
 <label class="row"><b>Extra pages about my team's game<small>Top players, team stats, how the points were scored, and the chance to win.</small></b><input class="sw" type="checkbox" id="detail"></label>
 <label class="row"><b>Team news<small>The newest headline about each team.</small></b><input class="sw" type="checkbox" id="news"></label>
+<label class="row"><b>Close games<small>Flash when another game is within one score near the end (college: ranked teams).</small></b><input class="sw" type="checkbox" id="close"></label>
+<label class="row"><b>Big plays<small>Flash on football plays of 40 yards or more in other games (college: ranked teams).</small></b><input class="sw" type="checkbox" id="bigplays"></label>
 <label class="row"><b>Upset alerts<small>Flash when a ranked college team is losing late, and if it loses.</small></b><input class="sw" type="checkbox" id="upsets"></label>
 <label class="row"><b>Live now: four games at once<small>Goes through every game being played, four to a screen.</small></b><input class="sw" type="checkbox" id="grid"></label>
 <label class="row"><b>Every college game<small>On: all of Division I. Off: the Top 25 and your teams.</small></b><input class="sw" type="checkbox" id="college_all"></label>
@@ -87,9 +90,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <h2>News</h2>
 <label class="row"><b>Show news headlines<small>They take a turn in Mix.</small></b><input class="sw" type="checkbox" id="headlines"></label>
 <p class="note">Which news:</p><div id="topics"></div>
-<h2>Bottom line</h2>
-<p class="note">Under the weather, trivia and clock screens (and under games with medium logos), the thin line along the bottom shows:</p><div id="bots"></div>
-<label class="row" style="display:none"><b>Bottom line on every screen<small>(no longer used: games fill the screen)</small></b><input class="sw" type="checkbox" id="bot_all"></label>
+<input class="sw" type="checkbox" id="bot_all" hidden>
 <h2>Trivia topics</h2><p class="note">Green ones are on. Tap to turn a topic on or off.</p><div id="cats"></div>
 <h2>Night</h2><div style="display:flex;gap:8px;align-items:center"><select id="s0"></select><span>to</span><select id="s1"></select></div>
 <p class="note">Between these times. Pick the same time twice to keep it on all night.</p>
@@ -117,6 +118,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <p class="note">For giving the ticker to someone else. Forgets the Wi-Fi and puts every setting back the way it came. Team logos stay.</p>
 <details><summary>Advanced</summary>
 <h2>Picture</h2><p class="note">Best shading shows logos with the smoothest colours. If the picture seems to flicker, pick the next one. It needs a Restart.</p><select id="pwm_bits"><option value="11">Best shading</option><option value="9">Balanced</option><option value="7">Steadiest (for filming it)</option></select>
+<h2>Colour</h2><p class="note">LED panels lean blue. Natural suits most rooms; pick the one that looks best to you.</p><select id="tone"><option value="0">Cool (the panel's own colours)</option><option value="1">Natural</option><option value="2">Warm</option></select>
 <h2>Power plug</h2><p class="note">The ticker keeps its light within what its plug can give, so it never flickers or restarts on bright screens. The plug it came with is 4 A. If it ever flickers, pick the next one down.</p><select id="amps"><option value="3">3 A</option><option value="4">4 A (the one it came with)</option><option value="5">5 A</option><option value="10">10 A</option><option value="0">No limit</option></select>
 <h2>Replacing an older ticker?</h2><p class="note">Copy your teams, towns and settings from it. Both have to be on and on this Wi-Fi. Its address shows on its screen when it is plugged in.</p>
 <div style="display:flex;gap:8px"><input type="text" id="cip" placeholder="Address, like 192.168.1.50" inputmode="decimal"><input type="text" id="cpin" placeholder="PIN" inputmode="numeric" maxlength="4" style="width:90px"><button class="btn" id="cgo">Copy</button></div><p class="note" id="cmsg"></p>
@@ -161,9 +163,10 @@ function draw(){
  todo.forEach(function(x){var b=el('button','todo');b.appendChild(el('span',x[0]?'done':'',x[0]?'✓':'○'));b.appendChild(el('b','',x[1]));b.appendChild(el('span','note','›'));b.onclick=function(){go(x[2],x[3])};td.appendChild(b)});
  $('setup').hidden=todo.every(function(x){return x[0]});
  var m=$('modes');m.innerHTML='';M.forEach(function(x){var b=el('button','big'+(S.mode==x[0]?' on':''));b.appendChild(el('span','',x[1]));b.appendChild(document.createTextNode(x[2]));b.onclick=function(){send({mode:x[0]})};m.appendChild(b);if(S.mode==x[0])$('mhelp').textContent=x[3]});
- $('br').value=S.bright;$('tone').value=S.tone==null?1:S.tone;$('logo').value=S.logo==null?48:S.logo;$('amps').value=S.amps==null?3:S.amps;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('setup_lock').checked=!!S.setup_lock;$('upsets').checked=S.upsets!==false;$('wxwarn').checked=S.wxwarn!==false;$('night').checked=S.night=='dim';$('auto_update').checked=S.auto_update!==false;$('upd').textContent=S.update||'';$('status').textContent=S.status||'';
+ $('br').value=S.bright;$('tone').value=S.tone==null?1:S.tone;$('logo').value=S.logo==null?48:S.logo;$('amps').value=S.amps==null?3:S.amps;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('setup_lock').checked=!!S.setup_lock;$('upsets').checked=S.upsets!==false;$('close').checked=S.close!==false;$('bigplays').checked=S.bigplays!==false;$('wxwarn').checked=S.wxwarn!==false;$('night').checked=S.night=='dim';$('auto_update').checked=S.auto_update!==false;$('upd').textContent=S.update||'';$('status').textContent=S.status||'';
  if(document.activeElement!=$('note')&&document.activeElement!=$('ndays'))$('note').value=S.note||'';$('nnow').textContent=S.note?(S.note_until?'Showing until '+new Date(S.note_until*1000).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'}):'Showing until you clear it'):'';$('hold').checked=S.hold;if(document.activeElement!=$('delay'))$('delay').value=S.delay||0;$('delayV').textContent=S.delay?S.delay+' seconds':'Off';
- var bb=$('bots');bb.innerHTML='';[['scores','Other games'],['live','Live games and my teams'],['weather','Weather'],['stocks','Stocks'],['news','News'],['clock','Date and time'],['off','Nothing']].forEach(function(x){var b=el('button','chip'+(S.bot==x[0]?' on':''),x[1]);b.onclick=function(){send({bot:x[0]})};bb.appendChild(b)});
+ var BS=S.bots||(S.bot&&S.bot!='off'?[S.bot]:[]),bb=$('bots');bb.innerHTML='';[['scores','Other games'],['live','Live games and my teams'],['weather','Weather'],['news','News'],['stocks','Stocks'],['clock','Just the date and time']].forEach(function(x){var on=BS.indexOf(x[0])>=0,b=el('button','chip'+(on?' on':''),x[1]);b.onclick=function(){var a=x[0]=='clock'?(on?[]:['clock']):BS.filter(function(y){return y!=x[0]&&y!='clock'});if(!on&&x[0]!='clock')a.push(x[0]);send({bots:a})};bb.appendChild(b)});
+ var ly=$('lays');ly.innerHTML='';[['line','With a bottom line','Weather, trivia and clock screens (and games with medium logos) get the bottom line. Your team\'s game always has it.'],['full','Full screen','Every screen fills the panel. The bottom line only runs under your team\'s game while they play.']].forEach(function(x){var L=S.layout||'line',b=el('button','chip'+(L==x[0]?' on':''),x[1]);b.onclick=function(){send({layout:x[0]})};ly.appendChild(b);if(L==x[0])$('layhelp').textContent=x[2]});
  var t=$('teams');t.innerHTML='';S.teams.forEach(function(x,i){var r=el('div','row');var d=el('span','dot');d.style.background=dc(x[4],x[5]);r.appendChild(d);var n=el('b','',x[3]);n.appendChild(el('small','',LG[x[0]]||x[0]));r.appendChild(n);var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+x[3]);b.onclick=function(){var a=S.teams.slice();a.splice(i,1);send({teams:a}).then(function(){msg('Removed '+x[3]+'.')})};r.appendChild(b);t.appendChild(r)});
  if(!S.teams.length)t.appendChild(el('p','note','No teams yet. Add one below.'));
  $('add').hidden=S.teams.length>=S.max_teams||!$('pick').hidden;
@@ -213,7 +216,7 @@ $('stock').onchange=function(){var f=this,v=f.value.trim().toUpperCase();if(!v)r
  if(S.stocks.indexOf(v)>=0){msg(v+' is already on the list.');return}
  send({stocks:S.stocks.concat([v])}).then(function(){msg('Added '+v+'. Getting its price…');later()})};
 $('stock').onkeydown=function(e){if(e.key=='Enter')this.blur()};
-$('upsets').onchange=function(){send({upsets:this.checked})};$('wxwarn').onchange=function(){send({wxwarn:this.checked})};$('auto_update').onchange=function(){send({auto_update:this.checked})};
+$('upsets').onchange=function(){send({upsets:this.checked})};$('close').onchange=function(){send({close:this.checked})};$('bigplays').onchange=function(){send({bigplays:this.checked})};$('wxwarn').onchange=function(){send({wxwarn:this.checked})};$('auto_update').onchange=function(){send({auto_update:this.checked})};
 $('night').onchange=function(){send({night:this.checked?'dim':'off'})};
 $('nsave').onclick=function(){send({note:$('note').value,note_days:+$('ndays').value})};$('nclear').onclick=function(){$('note').value='';send({note:''})};
 $('s0').onchange=$('s1').onchange=function(){send({sleep:[+$('s0').value,+$('s1').value]})};
