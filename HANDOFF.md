@@ -42,6 +42,9 @@ Dec 21, first real Pi 3B+ (`scoreboxpi`, 192.168.4.75, Trixie): pins all fine by
 a 3 A plug, cable suspected. install.sh adjusted for Trixie (netplan / cloud-init Wi-Fi) and stops when power is low; ran fine Dec 21. Andrew now plans ONE P2.5 128x64 panel (320 x 160 mm,
 AliExpress) per ticker: same dots, no software change; the seam bracket does not fit it, a new Pi holder is needed (wants a photo of the back). Bonnet due Dec 22.
 
+**3.5 (Dec 22): the phone preview draws round LED dots** (canvas `#shot`, `leds()` in page.html) instead of blown-up squares, because
+Andrew judged the image by the preview ("not clear like my bar ticker"). No change to what the panel shows.
+
 **3.4 (Dec 22), Andrew: "why can I only pick one thing for the bottom ticker", colour to Settings, single or double, "big play and close games".**
 `bots` (list, default scores + weather + news; `bot` kept as its first item for old pages and small boards, "clock" only alone)
 and `layout` ("line" = bottom line under weather / trivia / clock / medium-logo games as before, "full" = only under my team's game).

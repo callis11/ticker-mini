@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.4"
+VERSION = "3.5"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")

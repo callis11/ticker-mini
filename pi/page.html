@@ -12,7 +12,7 @@ main{position:relative;max-width:520px;margin:0 auto;padding:14px 14px 0;min-hei
 .btn{background:#f5b93a;color:#16130a;border:0;border-radius:12px;padding:12px 16px;font-weight:700}.btn.q{background:#2c2f38;color:#f2f2f2}.btn.r{background:#4a2020;color:#f2f2f2}
 input[type=text],select,textarea{background:#1c1e24;border:2px solid #2c2f38;border-radius:12px;padding:12px;width:100%}
 input[type=range]{width:100%;height:36px}.note{color:#a9adb8;font-size:15px;margin:6px 0}.sw{width:26px;height:26px}
-.shot{display:block;width:100%;image-rendering:pixelated;border-radius:10px;border:6px solid #000;background:#000;margin-bottom:6px;aspect-ratio:2}
+.shot{display:block;width:100%;border-radius:10px;border:6px solid #000;background:#000;margin-bottom:6px;aspect-ratio:2}
 .list{max-height:330px;overflow:auto;border-radius:14px}.dot{width:14px;height:14px;border-radius:50%;flex:none}
 .card{background:#1d1a10;border:2px solid #5a4614;border-radius:16px;padding:12px 14px;margin-bottom:16px}.card h2{margin:2px 0 8px}
 .todo{display:flex;width:100%;align-items:center;gap:10px;background:#1c1e24;border:0;border-radius:12px;padding:12px;margin-bottom:8px;text-align:left}
@@ -32,7 +32,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <div class="panes">
 <section id="p_home">
 <h1>ScoreBoxTicker <small id="ver" class="note"></small></h1>
-<img class="shot" id="shot" alt="What the ticker is showing right now" hidden>
+<canvas class="shot" id="shot" width="1280" height="640" role="img" aria-label="What the ticker is showing right now, drawn as LED dots" hidden></canvas>
 <div class="card" id="setup"><h2>Finish setting up</h2><div id="todos"></div></div>
 <h2 style="margin-top:6px">What to show</h2>
 <div class="grid" id="modes"></div><p class="note" id="mhelp"></p>
@@ -201,7 +201,12 @@ $('pickgo').onclick=function(){$('gpick').hidden=false;$('pickgo').hidden=true;$
 SW.forEach(function(k){$(k).onchange=function(){var o={};o[k]=this.checked;send(o)}});
 $('slowdown').onchange=function(){send({slowdown:+this.value}).then(function(){msg('Saved. Press Restart to see it.')})};$('mapping').onchange=function(){send({mapping:this.value}).then(function(){msg('Saved. Press Restart to see it.')})};
 $('cgo').onclick=function(){var ip=$('cip').value.trim();if(!ip)return;$('cmsg').textContent='Asking the old ticker…';api('/copy',{method:'POST',body:JSON.stringify({ip:ip,pin:$('cpin').value})}).then(function(r){return r.json()}).then(function(j){$('cmsg').textContent=j.ok?'Done: '+j.teams+' teams and your settings copied. You can unplug the old one.':j.why;if(j.ok)load()}).catch(function(e){if(e!='pin')$('cmsg').textContent='Could not reach this ticker.'})};
-function shot(){if(document.hidden||tab!='home'||!S||!$('pinbox').hidden)return;api('/frame.png').then(function(r){return r.blob()}).then(function(b){var i=$('shot'),u=URL.createObjectURL(b);i.onload=function(){URL.revokeObjectURL(u)};i.src=u;i.hidden=false}).catch(function(){})}
+function shot(){if(document.hidden||tab!='home'||!S||!$('pinbox').hidden)return;api('/frame.png').then(function(r){return r.blob()}).then(function(b){var u=URL.createObjectURL(b),im=new Image();im.onload=function(){URL.revokeObjectURL(u);leds(im)};im.src=u}).catch(function(){})}
+/* draw the picture as the panel shows it: one round LED per dot, with dark space between, so the preview looks like the real thing */
+function leds(im){var c=$('shot'),w=im.width,h=im.height,t=document.createElement('canvas');t.width=w;t.height=h;var tx=t.getContext('2d');tx.drawImage(im,0,0);var d=tx.getImageData(0,0,w,h).data,x=c.getContext('2d'),k=c.width/w,r=k*0.42;
+ x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);
+ for(var j=0;j<h;j++)for(var i=0;i<w;i++){var o=(j*w+i)*4,R=d[o],G=d[o+1],B=d[o+2];x.fillStyle=(R|G|B)<12?'#0b0b0b':'rgb('+R+','+G+','+B+')';x.beginPath();x.arc(i*k+k/2,j*k+k/2,r,0,6.2832);x.fill()}
+ c.hidden=false}
 setInterval(shot,1500);
 $('br').onchange=function(){send({bright:+this.value})};$('tone').onchange=function(){send({tone:+this.value})};$('logo').onchange=function(){send({logo:+this.value})};$('amps').onchange=function(){send({amps:+this.value})};
 $('logos').onchange=function(){send({logos:this.checked})};$('bot_all').onchange=function(){send({bot_all:this.checked})};$('hold').onchange=function(){send({hold:this.checked})};$('setup_lock').onchange=function(){send({setup_lock:this.checked})};$('delay').oninput=function(){$('delayV').textContent=+this.value?this.value+' seconds':'Off'};$('delay').onchange=function(){send({delay:+this.value})};$('alerts').onchange=function(){send({alerts:this.checked})};
