@@ -18,7 +18,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SKIP = ("pi/boot.py", "pi/release.py", "pi/check.py")         # boot.py is the safety net and is never replaced; release.py is for the laptop
-BOARD = ("board/trivia.txt", "board/history.txt", "board/icon.png", "board/h8.fnt", "board/h10.fnt")
+BOARD = ("board/trivia.txt", "board/history.txt", "board/icon.png", "board/h8.fnt", "board/h10.fnt", "board/h12.fnt", "board/h14.fnt")
 
 
 def names(root=ROOT):

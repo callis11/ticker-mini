@@ -73,6 +73,12 @@ Pi 2 (`scoreboxpi2`) still unknown ("not loading up"). The Interstate at 192.168
 Walk notes that are NOT bugs: the to-do card is hidden from the start because a new ticker already has the five Michigan teams and the ZIP
 typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stand-in's team names read "The Lions".
 
+**3.11 (Dec 22, about 3:50 PM): READ FIRST. The signed 3.10 was PULLED (`pi/release/` holds the signed 3.8 again).** 3.9's letters use board/h12.fnt and
+h14.fnt, but `release.py` and install.sh only carried h8 and h10 (this chat's mistake), so 3.10 as packaged would have failed on every screen with those letters
+(trivia, news, STARTING ...). 3.11 = 3.10 + both files in the package and in install.sh, `_dots` falls back to a smaller letter instead of failing, and
+test stage 1b. **3.11 is on main but NOT SIGNED: the chat with the key should run `pi/release.py KEY` and push `pi/release/`.** install.sh on main is good now.
+Andrew at 3:39 PM: BOTH Pi tickers flicker (the second was on "No wire" just then); video looked at, whole picture correct, no missing rows.
+
 **3.10 (Dec 22, about 3:45 PM): 3.9 below plus a steadier picture, SIGNED AND RELEASED (`pi/release/`).** Two chats were working at once: this one
 (has the release key on Andrew's laptop, the test rigs) and the one that wrote 3.9 (no key). Andrew here: "the board is flickering some" and the text is
 "very hard to read". Read from the lit ticker (scoreboxpi2, 192.168.4.95) at 3:35 PM: **still 3.5**, `pwm_bits` 9, mapping adafruit-hat-pwm, brightness 55,

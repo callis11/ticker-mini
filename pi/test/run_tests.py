@@ -86,6 +86,26 @@ for ip, pin in (("192.168.100.200", "4821"), ("10.0.0.7", ""), ("192.168.4.84", 
     assert code_clear(S.link(app, ip, pin), "http://" + ip), "words run into the phone page's code"
 print("Wi-Fi setup and phone-page screens: the words stop short of the code to scan")
 
+# ---------------------------------------------------------------- what gets to a ticker (3.11)
+stage("1b. a ticker has every file the screens need: by update, and by install.sh")
+sys.path.insert(0, os.path.join(PI, "..", "pi"))
+import release                                                # noqa: E402
+used = {os.path.basename(x) for x in re.findall(r"[a-z0-9]+\.fnt", " ".join(v + ".fnt" for v in tp_draw.CRISP.values()) + " " + " ".join(
+    f + ".fnt" for f, _ in tp_draw.TEXT_SIZES + S.HEAD_SIZES if f[0] == "h"))}
+with open(os.path.join(PI, "install.sh")) as f:
+    inst = f.read()
+for n in sorted(used):
+    assert "board/" + n in release.names(), n + " is not in the update package"
+    assert n in inst, n + " is not copied by install.sh"
+keep, tp_draw.BOARD = tp_draw.BOARD, tempfile.mkdtemp()        # and with only the two old files there: smaller letters, no crash
+for n in ("h8.fnt", "h10.fnt"):
+    shutil.copy(os.path.join(keep, n), tp_draw.BOARD)
+tp_draw._dots.cache_clear(), tp_draw.mask.cache_clear(), tp_draw._capdots.cache_clear()
+assert tp_draw.width("TRIVIA", "h14") > 0 and tp_draw.width("TRIVIA", "b18") > 0
+tp_draw.BOARD = keep
+tp_draw._dots.cache_clear(), tp_draw.mask.cache_clear(), tp_draw._capdots.cache_clear()
+print("letters used:", ", ".join(sorted(used)))
+
 # ---------------------------------------------------------------- which games (3.9)
 stage("1c. Which games: only the kinds picked on the phone page take turns")
 app = screens.ready(extras=False, mode="sports", live="turns", cards=False)

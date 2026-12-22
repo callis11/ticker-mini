@@ -22,7 +22,7 @@ E = 65537
 DIGEST = bytes.fromhex("3031300d060960864801650304020105000420")
 NAME = re.compile(r"^(pi|board)/([A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*$")
 MUST = ("pi/ticker_pi.py", "pi/tp_data.py", "pi/tp_draw.py", "pi/tp_screens.py", "pi/tp_web.py", "pi/tp_net.py",
-        "pi/tp_update.py", "pi/page.html", "pi/setup.html", "board/trivia.txt")
+        "pi/tp_update.py", "pi/page.html", "pi/setup.html", "board/trivia.txt", "board/h8.fnt", "board/h10.fnt", "board/h12.fnt", "board/h14.fnt")
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the folder with pi/ and board/ in it
 
 

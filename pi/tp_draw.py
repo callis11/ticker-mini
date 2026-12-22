@@ -52,7 +52,13 @@ class _Dots:
 
 @functools.lru_cache(maxsize=8)
 def _dots(k):
-    d = _Dots(os.path.join(BOARD, k + ".fnt"))
+    try:
+        d = _Dots(os.path.join(BOARD, k + ".fnt"))
+    except OSError as e:                                               # a file left out of an update: smaller letters, not a dark screen
+        if k == "h8":
+            raise
+        print("letters", k, repr(e))
+        return _dots({"h14": "h12", "h12": "h10"}.get(k, "h8"))
     ring = Image.new("L", (3, d.h), 0)                                 # the degree sign, which these fonts do not have
     ring.paste(255, (0, d.cap, 3, d.cap + 3))
     ring.putpixel((1, d.cap + 1), 0)
