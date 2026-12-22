@@ -1,8 +1,9 @@
 """ScoreBoxTicker (Raspberry Pi) - drawing: letters, team logos, weather pictures, and the LED panels themselves.
 
 Same look as the big bar ticker: Barlow Condensed Bold and Oswald SemiBold, ESPN's big logos trimmed and shrunk with
-LANCZOS with colours x1.25, brightness done by the LED library (not by dimming the picture).  The hand-drawn dot
-letters (board/h8.fnt, h10.fnt) are used only for the smallest text, where smooth letters turn to mush.
+LANCZOS with colours x1.25, brightness done by the LED library (not by dimming the picture).  Everything up to 18 dots
+is written in the hand-drawn dot letters (board/h8, h10, h12, h14.fnt), where every dot is fully on or fully off: seen on
+the first real panel (Dec 22), the half-lit edge dots of smooth letters glow and fill the small letters in.
 """
 import functools
 import math
@@ -11,6 +12,7 @@ import re
 import shutil
 import subprocess
 import threading
+import unicodedata
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFont
 
@@ -29,7 +31,7 @@ _scratch = ImageDraw.Draw(Image.new("L", (4, 4)))
 # ---------------------------------------------------------------- letters
 @functools.lru_cache(maxsize=64)
 def _ttf(face, size):
-    return ImageFont.truetype(os.path.join(HERE, "fonts", {"b": "BarlowCondensed-Bold.ttf", "o": "Oswald-SemiBold.ttf"}[face]), size)
+    return ImageFont.truetype(os.path.join(HERE, "fonts", {"b": "BarlowCondensed-Bold.ttf", "s": "BarlowCondensed-Bold.ttf", "o": "Oswald-SemiBold.ttf"}[face]), size)
 
 
 class _Dots:
@@ -50,7 +52,34 @@ class _Dots:
 
 @functools.lru_cache(maxsize=8)
 def _dots(k):
-    return _Dots(os.path.join(BOARD, k + ".fnt"))
+    d = _Dots(os.path.join(BOARD, k + ".fnt"))
+    ring = Image.new("L", (3, d.h), 0)                                 # the degree sign, which these fonts do not have
+    ring.paste(255, (0, d.cap, 3, d.cap + 3))
+    ring.putpixel((1, d.cap + 1), 0)
+    d.g["\u00b0"] = (0, 3, 5, ring)
+    for c, rows in REDRAWN.items() if k == "h8" else ():
+        g = Image.new("L", (len(rows[0]), d.h), 0)
+        g.putdata([0] * len(rows[0]) * d.cap + [255 if x == "#" else 0 for r in rows for x in r] + [0] * len(rows[0]) * (d.h - d.cap - len(rows)))
+        d.g[c] = (0, g.width, g.width + 1, g)
+    return d
+
+
+# In the smallest letters Y looked like a V, and 8 and 6 like each other.
+REDRAWN = {"Y": ("##..##", ".####.", "..##..", "..##..", "..##..", "..##.."),
+           "8": (".###.", "##.##", ".###.", "##.##", "##.##", ".###."),
+           "6": (".###.", "##...", "####.", "##.##", "##.##", ".###.")}
+# The small sizes the screens ask for, and the dot letters of about the same width that are drawn instead.
+CRISP = {"b10": "h8", "b11": "h8", "b12": "h10", "b13": "h10", "b14": "h10", "b15": "h12", "b16": "h12", "b18": "h14"}
+
+
+def _letter(d, c):
+    """A dot letter; accented ones lose their accent."""
+    return d.g.get(c) or d.g.get(unicodedata.normalize("NFKD", c)[:1]) or d.g["?"]
+
+
+def _edge(v):
+    """Big smooth letters: thin out the half-lit dots at the edges, which look brighter on a panel than on paper."""
+    return max(0, min(255, int((v - 80) * 1.9)))
 
 
 def _plain(s):
@@ -64,11 +93,13 @@ def _plain(s):
 @functools.lru_cache(maxsize=1500)
 def mask(s, f):
     """(picture of the words, width, cap height).  The picture's top row is the top of a capital letter minus 4.
-    f = "b14" (Barlow 14), "o20" (Oswald 20), "h8" / "h10" (dot letters)."""
+    f = "b14" (Barlow 14; up to 18 drawn in dot letters, see CRISP), "s10" (Barlow 10, always the narrow smooth one: only
+    where nothing else fits), "o20" (Oswald 20), "h8" / "h10" (dot letters)."""
     s = _plain(s)
+    f = CRISP.get(f, f)
     if f[0] == "h":
         d = _dots(f)
-        gl = [d.g.get(c) or d.g["?"] for c in s]
+        gl = [_letter(d, c) for c in s]
         w = max(1, sum(g[2] for g in gl))
         im = Image.new("L", (w + 4, d.h + 8), 0)
         x = 0
@@ -107,6 +138,7 @@ def _glyph(c, f):
     ft = _ttf(f[0], size)
     im = Image.new("L", (int(ft.getlength(c)) + 8, int(size * 1.6) + 8), 0)
     ImageDraw.Draw(im).text((3, 4 - _caps(f)[0]), c, font=ft, fill=255)
+    im = im.point(_edge)
     b = im.point(lambda v: 255 if v > 95 else 0).getbbox()
     return (im, b[0], b[2]) if b else (None, 0, 0)
 
@@ -178,7 +210,7 @@ def wrap(s, room, f):
 
 
 # the biggest first; the number after each is the distance from one line to the next
-TEXT_SIZES = (("b22", 19), ("b20", 17), ("b18", 15), ("b16", 14), ("b15", 13), ("b14", 12), ("b13", 11), ("h8", 9))
+TEXT_SIZES = (("b22", 19), ("h14", 14), ("h12", 12), ("h10", 10), ("h8", 9))
 
 
 def fit_lines(s, room_w, room_h, sizes=TEXT_SIZES):

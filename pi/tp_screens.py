@@ -115,10 +115,11 @@ def shorter(t):
 
 def fit(t, room, fonts):
     """(words, font) that fit in the room: the biggest font, and shorter words before any would run over what is beside them."""
-    for s in shorter(t):
-        for f in fonts:
-            if width(s, f) <= room:
-                return s, f
+    for kind in ([f for f in fonts if f[0] != "s"], [f for f in fonts if f[0] == "s"]):      # the dot letters first
+        for s in shorter(t):
+            for f in kind:
+                if width(s, f) <= room:
+                    return s, f
     return cut(s, room, fonts[-1]), fonts[-1]
 
 
@@ -133,7 +134,7 @@ def short_down(t, room, f="b10"):
     for x in (t, t.replace(" & ", "&"), t.replace(" & ", "&").replace("GOAL", "G").replace("INCHES", "IN")):
         if width(x, f) <= room:
             return x
-    return cut(x, room, f)
+    return x if width(x, "s10") <= room else cut(x, room, f)
 
 
 def lost(g):
@@ -157,7 +158,7 @@ def header(im, app, left, c=GOLD, clock=True):
         t = clock_text(app.local())
         right(im, W - 1, 1, t, TOP, GREY)
         room -= width(t, TOP) + 6
-    f = biggest(left, room, (TOP, "b11", "b10"))
+    f = biggest(left, room, (TOP, "b11", "b10", "s10"))
     ink(im, 2, 1, cut(left, room, f), f, c)
 
 
@@ -206,7 +207,7 @@ def sports(app, g, size=None):
             rows.append((tv_name(g.tv, room, "b12"), ICE))
         y = 14 + (4 - len(rows)) * 6
         for t, c in rows:
-            f = biggest(t, room, ("b13", "b12", "b11", "b10"))
+            f = biggest(t, room, ("b13", "b12", "b11", "b10", "s10"))
             center(im, y, t, f, c, x0, x1)
             y += 12
         return im
@@ -222,7 +223,7 @@ def sports(app, g, size=None):
                 rect(im, W // 2 - 5, y, 11, 1, GOLD)
         a, b = status(g)
         if g.bases:
-            fitted(im, 49, (a + " " + b).strip(), room, ("b11", "b10"), GREEN, x0, x1)
+            fitted(im, 49, (a + " " + b).strip(), room, ("b11", "b10", "s10"), GREEN, x0, x1)
             for i in range(3):
                 rect(im, W // 2 - 6 + i * 5, 60, 3, 3, RED if g.outs is not None and i < g.outs else DIM)
             return im
@@ -231,16 +232,16 @@ def sports(app, g, size=None):
         else:
             c = GREEN
         if b:
-            fitted(im, 47, a, room, ("b12", "b11", "b10"), GREEN, x0, x1)
-            fitted(im, 56, b, room, ("b10", "h8"), c, x0, x1)
+            fitted(im, 47, a, room, ("b12", "b11", "b10", "s10"), GREEN, x0, x1)
+            fitted(im, 56, b, room, ("b10", "s10"), c, x0, x1)
         else:
-            fitted(im, 52, a, room, ("b13", "b12", "b11", "b10"), GREEN, x0, x1)
+            fitted(im, 52, a, room, ("b13", "b12", "b11", "b10", "s10"), GREEN, x0, x1)
         dot(im, x0 + 1, 13)
     else:
         x = _final_word(app, g, now)
-        fitted(im, 47 if x else 51, g.off or "FINAL", room, ("b12", "b11", "b10"), GREY, x0, x1)
+        fitted(im, 47 if x else 51, g.off or "FINAL", room, ("b12", "b11", "b10", "s10"), GREY, x0, x1)
         if x:
-            fitted(im, 56, x, room, ("b10", "h8"), GREY, x0, x1)
+            fitted(im, 56, x, room, ("b10", "s10"), GREY, x0, x1)
     return im
 
 
@@ -258,7 +259,7 @@ def _wide(im, app, g, x0, x1, room, now):
                                     (tv_name(g.tv, room, "b11"), ICE)) if t]
         y = 13 + (4 - len(rows)) * 5
         for t, c in rows:
-            center(im, y, t, biggest(t, room, ("b12", "b11", "b10")), c, x0, x1)
+            center(im, y, t, biggest(t, room, ("b12", "b11", "b10", "s10")), c, x0, x1)
             y += 10
         return im
     la, lh = lost(g)
@@ -278,10 +279,10 @@ def _wide(im, app, g, x0, x1, room, now):
         a, b = status(g)
         t = (a + " " + b).strip()
         two = bool(g.down) or g.bases is not None
-        fitted(im, 33 if two else 36, t, room - 2, ("b12", "b11", "b10"), GREEN, x0, x1)
+        fitted(im, 33 if two else 36, t, room - 2, ("b12", "b11", "b10", "s10"), GREEN, x0, x1)
         if g.down:
             t = short_down(g.down, room - 2, "b11")
-            center(im, 42, t, "b11", RED if g.rz else GOLD, x0, x1)
+            fitted(im, 42, t, room - 2, ("b11", "s10"), RED if g.rz else GOLD, x0, x1)
         elif g.bases is not None:
             for i, on in enumerate((g.bases[2], g.bases[1], g.bases[0])):      # third, second, first, then the outs
                 rect(im, x0 + 9 + i * 6, 45 - (3 if i == 1 else 0), 4, 4, GOLD if on else (75, 75, 75))
@@ -290,7 +291,7 @@ def _wide(im, app, g, x0, x1, room, now):
         dot(im, x0 + 1, 12)
     else:
         x = _final_word(app, g, now)
-        fitted(im, 35, ((g.off or "FINAL") + " " + x).strip(), room - 2, ("b12", "b11", "b10"), GREY, x0, x1)
+        fitted(im, 35, ((g.off or "FINAL") + " " + x).strip(), room - 2, ("b12", "b11", "b10", "s10"), GREY, x0, x1)
     return im
 
 
@@ -333,7 +334,7 @@ def _scorebar(im, app, g):
     if g.state == "in":
         a, b = status(g)
         t = (a + " " + b).strip()
-        center(im, 4, t, biggest(t, 46, ("b13", "b12", "b11", "b10")), GREEN)
+        center(im, 4, t, biggest(t, 46, ("b13", "b12", "b11", "b10", "s10")), GREEN)
     else:
         center(im, 4, "FINAL", "b13", GREY)
 
@@ -367,7 +368,7 @@ def play(app, g, d, el):
     txt = g.play or (d.play if d else "")
     if txt:
         pages = [txt]
-        f, ls, p = fit_lines(txt, 124, bottom - y - 1, (("b15", 13), ("b14", 12), ("b13", 11), ("b12", 10)))
+        f, ls, p = fit_lines(txt, 124, bottom - y - 1, (("h12", 12), ("h10", 10)))
         n = max(1, (bottom - y - 1 - cap(f) - 1) // p + 1)
         full = wrap(txt, 124, f)
         if len(full) > n:                                       # a long play turns its page every 3.5 s
@@ -476,19 +477,19 @@ def _cell(im, app, g, x, y):
         right(im, x + 39, yy + 2, s.score, f, c)
         if g.poss and g.poss == s.id and g.state == "in":
             rect(im, x + 39 - width(s.score, f), yy + 14, width(s.score, f), 1, GOLD)
-    a, b = status(g) if g.state == "in" else (fit(g.off or "FINAL", 22, ("b12", "b11", "b10"))[0], "")
+    a, b = status(g) if g.state == "in" else (fit(g.off or "FINAL", 22, ("b12", "b11", "s10"))[0], "")
     cx0, cx1 = x + 40, x + 63
     if g.bases and g.state == "in":
         t = (a + " " + b).strip()
-        fitted(im, y + 2, INNING.sub(r"\1 \2", t), 22, ("b11", "b10"), GREEN, cx0, cx1)             # "BOT 7"
+        fitted(im, y + 2, INNING.sub(r"\1 \2", t), 22, ("b11", "s10"), GREEN, cx0, cx1)             # "BOT 7"
         bases(im, x + 44, y + 13, g.bases, g.outs)
         return
     col = GREEN if g.state == "in" else GREY
     if b:
-        fitted(im, y + 5, a, 22, ("b12", "b11", "b10"), col, cx0, cx1)
-        fitted(im, y + 17, b, 22, ("b12", "b11", "b10"), RED if g.rz else col, cx0, cx1)
+        fitted(im, y + 5, a, 22, ("b12", "b11", "s10"), col, cx0, cx1)
+        fitted(im, y + 17, b, 22, ("b12", "b11", "s10"), RED if g.rz else col, cx0, cx1)
     else:
-        fitted(im, y + 11, a, 22, ("b12", "b11", "b10"), col, cx0, cx1)
+        fitted(im, y + 11, a, 22, ("b12", "b11", "s10"), col, cx0, cx1)
 
 
 # ---------------------------------------------------------------- my teams
@@ -558,7 +559,9 @@ def team_card(app, t):
     sk = app.streaks.get(key, "")
     if sk:
         right(im, W - 1, 14, {"W": "WON ", "L": "LOST ", "T": "TIED "}[sk[0]] + sk[1:], "b12", GREEN if sk[0] == "W" else RED if sk[0] == "L" else GREY)
-    ink(im, x, 25, cut(short_stand(st.get("stand", "")), W - x, "b12"), "b12", GREY)
+    place = short_stand(st.get("stand", ""))
+    f = biggest(place, W - x, ("b12", "s12", "b11", "s11"))
+    ink(im, x, 25, cut(place, W - x, f), f, GREY)
     la = app.last.get(key)
     if la is not None:
         k, a, b, d = result(app, t, la)
@@ -576,7 +579,7 @@ def team_card(app, t):
         ink(im, 21, 47, ("VS " if s.home else "AT ") + o.abbr, "b11", WHITE)
         w = max(ink(im, 21, 56, when_text(app, g), "b10", GREY), width("VS " + o.abbr, "b11"))
         cd = countdown(app, g)
-        right(im, W - 1, 50, cd, biggest(cd, W - 25 - w, ("b16", "b14", "b13", "b12", "b11", "b10")), GOLD)
+        right(im, W - 1, 50, cd, biggest(cd, W - 25 - w, ("b16", "b14", "b13", "b12", "b11", "b10", "s10")), GOLD)
     else:
         center(im, 51, "NO GAME SCHEDULED YET", "b12", GREY)
     return im
@@ -605,7 +608,7 @@ def news(app, t, text):
     s = tp_data.Side(id=t[1], abbr=t[2], color=t[4], alt=t[5])
     app.logos.draw(im, t[0], s, 0, 38, 36, 40)
     header(im, app, short_name(t) + " NEWS", team_rgb(t[4], t[5]))
-    block(im, text, WHITE, 40, 13, W, 63, left=True, sizes=(("b18", 15), ("b16", 13), ("b15", 12), ("b14", 11), ("b13", 10), ("b12", 10)))
+    block(im, text, WHITE, 40, 13, W, 63, left=True, sizes=(("h12", 12), ("h10", 10)))
     return im
 
 
@@ -900,7 +903,7 @@ def stocks(app, syms):
         center(im, 28, "GETTING PRICES", "b15", GREY)
         return im
     if not opened:
-        right(im, W - 1, 1, "MARKET CLOSED", TOP, GREY)
+        right(im, W - 1, 1, "CLOSED", TOP, GREY)
     y = 15 + (3 - len(qs)) * 8
     for q in qs:
         p, c = _change(q["pct"])
@@ -912,14 +915,14 @@ def stocks(app, syms):
         price = tp_data.price_text(q["price"])
         right(im, x - 4, y, price, "b14", (225, 225, 225))
         room = x - 4 - width(price, "b14") - 5
-        f = biggest(q["name"], room, ("b14", "b13", "b12", "b11", "b10"))
+        f = biggest(q["name"], room, ("b14", "b13", "b12", "b11", "b10", "s10"))
         ink(im, 1, y + cap("b14") - cap(f), cut(q["name"], room, f), f, WHITE)
         y += 17
     return im
 
 
-# The smooth letters stay readable down to 11 dots tall; the tiny dot letters do not in lower case, so they are not used here.
-HEAD_SIZES = (("b20", 17), ("b18", 15), ("b16", 14), ("b15", 13), ("b14", 12), ("b13", 11), ("b12", 10), ("b11", 10))
+# The smallest dot letters are hard to read in lower case, so they are not used here.
+HEAD_SIZES = (("h14", 14), ("h12", 12), ("h10", 10))
 
 
 def headline_fits(text):
@@ -956,7 +959,7 @@ def headline(app, item):
     header(im, app, label, (255, 95, 95), clock=False)
     room = W - 8 - width(label, TOP)
     if who:
-        f = biggest(who, room, (TOP, "b11", "b10"))
+        f = biggest(who, room, (TOP, "b11", "b10", "s10"))
         right(im, W - 1, 1 + cap(TOP) - cap(f), cut(who, room, f), f, GREY)
     rect(im, 0, 11, W, 1, (70, 28, 28))
     block(im, _headline_words(text), WHITE, 2, 14, 126, 64, sizes=HEAD_SIZES)
@@ -1056,18 +1059,18 @@ def setup(app, name, ip, pw="", lost_wifi=False, el=0):
     x = _qr_right(im, "WIFI:T:%s;S:%s;%s;" % ("WPA" if pw else "nopass", name, "P:%s;" % pw if pw else ""))
     if lost_wifi and el % 5 < 2.5:
         ink(im, 2, 2, "NO WI-FI", "b14", RED)
-        ink(im, 2, 14, "FOUND HERE", "b13", RED)
+        ink(im, 2, 14, "FOUND HERE", biggest("FOUND HERE", x - 2, ("b13", "s13", "s12", "s11")), RED)
     else:
-        ink(im, 2, 2, "WI-FI SETUP", "b13", GOLD)
-        ink(im, 2, 14, "SCAN, OR JOIN", biggest("SCAN, OR JOIN", x - 2, ("b11", "b10")), GREY)
+        ink(im, 2, 2, "WI-FI SETUP", biggest("WI-FI SETUP", x - 2, ("b13", "s13", "s12", "s11")), GOLD)
+        ink(im, 2, 14, "SCAN, OR JOIN", biggest("SCAN, OR JOIN", x - 2, ("b11", "s12", "s11", "s10")), GREY)
     a, _, b = name.partition("-")
-    ink(im, 2, 27, a, biggest(a, x - 2, ("b13", "b12", "b11", "b10")), WHITE)
+    ink(im, 2, 27, a, biggest(a, x - 2, ("b13", "s13", "s12", "s11", "s10")), WHITE)
     ink(im, 2, 37, "-" + b if b else "", "b13", WHITE)
     if pw:
         t = pw[:4] + " TWICE" if pw[:4] == pw[4:] else pw
-        ink(im, 2, 51, t, biggest(t, x - 2, ("b12", "b11", "b10")), GOLD)
+        ink(im, 2, 51, t, biggest(t, x - 2, ("b12", "b11", "s12", "s11", "s10")), GOLD)
     else:
-        ink(im, 2, 51, "ON YOUR PHONE", biggest("ON YOUR PHONE", x - 2, ("b12", "b11", "b10")), GREY)
+        ink(im, 2, 51, "ON YOUR PHONE", biggest("ON YOUR PHONE", x - 2, ("b12", "b11", "s12", "s11", "s10")), GREY)
     return im
 
 
@@ -1103,8 +1106,8 @@ def alert_card(app, al, el):
             y = 31
     else:
         y = 37 if width(al.word, "b16") > x1 - x0 else 31
-    center(im, y, al.who, biggest(al.who, x1 - x0, ("b18", "b16", "b14", "b12", "b11", "b10")), al.color, x0, x1)
-    center(im, 50, al.line, biggest(al.line, x1 - x0, ("b14", "b13", "b12", "b11", "b10")), WHITE, x0, x1)
+    center(im, y, al.who, biggest(al.who, x1 - x0, ("b18", "b16", "b14", "b12", "b11", "b10", "s10")), al.color, x0, x1)
+    center(im, 50, al.line, biggest(al.line, x1 - x0, ("b14", "b13", "b12", "b11", "b10", "s10")), WHITE, x0, x1)
     return im
 
 

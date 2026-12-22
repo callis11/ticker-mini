@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.8"
+VERSION = "3.9"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
@@ -37,6 +37,7 @@ MODES = ("mix", "sports", "weather", "trivia", "news", "stocks")
 BOTS = ("scores", "live", "weather", "stocks", "news", "clock", "off")
 LINE_PARTS = ("live", "scores", "weather", "news", "stocks", "clock")   # what the bottom line can carry, in this order
 MAPPINGS = ("auto", "adafruit-hat-pwm", "adafruit-hat", "regular")   # how the panel is connected ("auto": a bonnet, wire or not)
+SHOW = ("mine", "live", "close", "next", "done")          # which games take turns on the big screen
 LAYOUTS = ("line", "full")              # with a bottom line where a screen has room for it, or every screen full
 # The same settings as the small board (board/main.py), so a friend's settings carry straight over ...
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
@@ -59,6 +60,8 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            # 3.4: the bottom line carries several things in turn (default: other scores, weather, news), and
            # "full" keeps it off every screen but my team's game
            "bots": ["scores", "weather", "news"], "layout": "line",
+           # 3.9: which games take turns: my teams', live, close, coming up, finished
+           "show": ["mine", "live", "next", "done"],
            "mapping": "auto", "slowdown": 2, "pwm_bits": 11, "pwm_lsb": 130}
 SWITCHES = ("stocks_on", "headlines", "logos", "alerts", "bot_all", "hold", "upsets", "close", "bigplays", "wxwarn", "auto_update", "setup_lock", "welcomed",
             "grid", "college_all", "detail", "cards", "standings", "rankings", "news", "anim")
@@ -115,6 +118,7 @@ def clean_cfg(d):
         b = c.get("bot", "scores")
         c["bots"] = list(DEFAULT["bots"]) if b == "scores" else [] if b == "off" else [b]
     c["bots"] = clean_bots(c["bots"])
+    c["show"] = [x for x in SHOW if x in c["show"]] or list(DEFAULT["show"])
     if c["layout"] not in LAYOUTS:
         c["layout"] = "line"
     if c["mapping"] not in MAPPINGS:
@@ -292,7 +296,7 @@ class App:
     def state(self):
         c = self.cfg
         out = {k: c[k] for k in ("name", "mode", "bright", "tone", "amps", "logo", "hold", "delay", "bot", "place", "town", "teams",
-                                 "leagues", "cats_off", "sleep", "order", "night", "note", "note_until", "mapping", "slowdown", "pwm_bits", "live", "pick", "bots", "layout") + SWITCHES}
+                                 "leagues", "cats_off", "sleep", "order", "night", "note", "note_until", "mapping", "slowdown", "pwm_bits", "live", "pick", "bots", "layout", "show") + SWITCHES}
         out.update(v=VERSION, pi=True, max_teams=MAX_TEAMS, places=[[p[0], p[1]] for p in c["places"]], all=list(TEAM_LEAGUES),
                    all_lg=[[k, tp_data.LEAGUES[k][2]] for k in LEAGUE_ORDER], cats=self.trivia.cats, stocks=c["stocks"], stocks_bad=[x for x in self.stocks_bad if x in c["stocks"]],
                    quotes={q["sym"]: [q["name"], tp_data.price_text(q["price"]), tp_data.pct_text(q["pct"], True)] for q in self.stock_list()},
@@ -394,6 +398,11 @@ class App:
             c["bots"] = clean_bots([str(x) for x in v])
             c["bot"] = c["bots"][0] if c["bots"] else "off"
             self.replan = self.strip_dirty = True
+        elif k == "show" and isinstance(v, list):
+            v = [x for x in SHOW if x in v]
+            if v:                                                      # the last one cannot be switched off
+                c["show"] = v
+                self.replan = True
         elif k == "layout" and v in LAYOUTS:
             c[k] = v
             self.replan = True
@@ -696,15 +705,27 @@ class App:
         return not self.cfg["logos"] or (self.logos.got(g.lg, g.a) and self.logos.got(g.lg, g.h)) or \
             any(self.logos.none.get(self.logos.name(g.lg, s), 0) for s in (g.a, g.h))
 
+    def tight(self, g):
+        """A live game within one score, from about the second half on."""
+        half, by = {"NFL": (3, 8), "CFB": (3, 8), "NBA": (3, 6), "CBB": (2, 6), "NHL": (2, 1), "MLB": (6, 1)}.get(g.lg, (2, 1))
+        return g.state == "in" and (g.period or 0) >= half and abs(g.a.n - g.h.n) <= by
+
+    def wanted(self, g):
+        """Is this one of the kinds of game picked on the phone page?  (My teams' games are a kind of their own.)"""
+        show = self.cfg["show"]
+        if g.state == "in":
+            return "live" in show or "close" in show and self.tight(g)
+        return ("next" if g.state == "pre" else "done") in show
+
     def featured(self):
-        """(my teams' games, everyone else's for the big screen)"""
+        """(my teams' games, everyone else's for the big screen), of the kinds picked under "Which games" """
         now, mine, ids = time.time(), [], set()
-        for t in self.cfg["teams"]:
+        for t in self.cfg["teams"] if "mine" in self.cfg["show"] else ():
             g = self.my_game(t)
             if g is not None and g.id not in ids and self.relevant(g, now, True):
                 mine.append(g)
                 ids.add(g.id)
-        live = [g for g in self.live() if g.id not in ids]
+        live = [g for g in self.live() if g.id not in ids and self.wanted(g)]
         rest = []
         have = {(g.lg, g.id) for g in mine}
         for lg in LEAGUE_ORDER:
@@ -716,7 +737,7 @@ class App:
                 old.sort(key=lambda g: -g.when)
                 new.sort(key=lambda g: g.when)
                 for g in old + new:
-                    if (g.lg, g.id) not in have and self.notable(g) and self.has_logos(g):
+                    if self.wanted(g) and (g.lg, g.id) not in have and self.notable(g) and self.has_logos(g):
                         have.add((g.lg, g.id))
                         row.append(g)
                 rest.append(row)
@@ -726,6 +747,8 @@ class App:
 
     def lasts(self):
         now, out = time.time(), []
+        if "mine" not in self.cfg["show"]:
+            return out
         ids = {g.id for g in self.featured()[0]}
         for t in self.cfg["teams"]:
             g = self.last.get(t[0] + t[1])
@@ -1402,7 +1425,7 @@ class App:
                         plan.append(p[self.deti % len(p)])
             self.deti += 1
             live = self.live()
-            if c["grid"] and len(live) > 1:                  # four at a time, carrying on next time round where it stopped
+            if c["grid"] and "live" in c["show"] and len(live) > 1:                  # four at a time, carrying on next time round where it stopped
                 n = (len(live) + 3) // 4
                 for i in range(min(n, 5 if full else 3)):
                     plan.append(("grid", (self.gridi + i) % n, 7))
@@ -1444,14 +1467,15 @@ class App:
             q = self.trivia.pick(c["cats_off"])
             if q:
                 plan += [("trivia", q, 9), ("answer", q, 4)]
-        return plan or [("clock", "NO GAMES RIGHT NOW" if m == "sports" else "", 6)]
+        return plan or [("clock", "" if m != "sports" else "NO LIVE GAMES NOW" if c["show"] in (["live"], ["live", "close"]) else
+                          "NO CLOSE GAMES NOW" if c["show"] == ["close"] else "NO GAMES RIGHT NOW", 6)]
 
     def extras(self):
         """The slower pages that take turns, one or a few per round: team cards, standings, rankings, news, golf, racing.
         They are dealt out in turn (a card, a table, a headline ...) so no kind waits long."""
         c = self.cfg
         cards, tables, heads, fields = [], [], [], []
-        if c["cards"]:
+        if c["cards"] and "mine" in c["show"]:
             for t in c["teams"]:
                 if t[0] + t[1] in self.tstats:
                     one = [("card", t, 8)]

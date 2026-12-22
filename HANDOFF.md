@@ -73,6 +73,18 @@ Pi 2 (`scoreboxpi2`) still unknown ("not loading up"). The Interstate at 192.168
 Walk notes that are NOT bugs: the to-do card is hidden from the start because a new ticker already has the five Michigan teams and the ZIP
 typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stand-in's team names read "The Lions".
 
+**3.9 (Dec 22, about 3:20 PM): crisp letters, and "Which games". On main, NOT SIGNED YET** (this chat had no key: run `pi/release.py KEY` on it, or
+run install.sh on the ticker after `sudo sbt unlock`). Only run on a computer; all Pi checks pass.
+- Andrew's photo of the first bonnet + P2.5 panel (scoreboxpi2 / 192.168.4.95: picture complete, E bridged to 8): "The font is terrible". The half-lit edge
+  dots of the smooth Barlow letters glow on the panel and fill small letters in. `tp_draw.CRISP` now draws every size up to b18 in the dot letters h8 / h10 /
+  h12 / h14 (board/*.fnt); "s10".."s13" = the narrow smooth letters, only as the last resort where nothing else fits; bigger letters and scores stay
+  Oswald / Barlow with thinner edges (`_edge`). Pi-only redraw of h8's Y, 8 and 6 (`REDRAWN`), a degree sign, accents dropped.
+- Andrew: "pick in the sports category live games, close games, standings ... not games that are already done". Setting `show` (list of `SHOW`: mine, live,
+  close, next, done; default all but close; never empty), chips on Home under Sports and Mix, with Standings and College Top 25 beside them (the old
+  switches). `featured()` / `wanted()` / `tight()` (within one score from about the second half). "mine" = my teams' games in any state, last results and team
+  cards; with it off, their games count like anyone's. Test stage 1c.
+- Flicker on the first video: mild; suggested Picture > Balanced, checking the wire line and Status. No answer yet.
+
 **3.7 (Dec 22): phone page recovers if it opened while the ticker was restarting** (Andrew: "+ Add a team" showed no leagues: the
 page had no settings yet, `S` null). `load()` retries every 4 s until it has them; "+ Add a team" fetches them first instead of failing.
 

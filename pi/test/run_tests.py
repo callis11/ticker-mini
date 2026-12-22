@@ -66,7 +66,7 @@ n, wrong = overlap.run(app)
 assert not wrong, "writing on a logo or off the screen:\n" + "\n".join("%s (logo %s, %s): %s" % (k + (v,)) for k, v in list(wrong.items())[:12])
 S = app.scr
 assert S.shorter("0:45.3 2ND HALF") == ["0:45.3 2ND HALF", "0:45.3 2ND", "0:45 2ND"] and S.shorter("BOT 11TH")[-2:] == ["BOT 11", "B11"]
-assert S.fit("1ST INTERMISSION", 31, ("b12", "b10"))[0] == "1ST INT" and S.fit("FINAL", 31, ("b12", "b10")) == ("FINAL", "b12")
+assert S.fit("1ST INTERMISSION", 31, ("b12", "b10", "s10"))[0] == "1ST INT" and S.fit("FINAL", 31, ("b12", "b10"))[0] == "FINAL"
 assert S.short_down("4th & Inches", 31) == "4TH&IN" and S.short_down("1st & Goal", 31) == "1ST&G" and S.short_down("3rd & 7", 60) == "3RD & 7"
 print(n, "game screens (every logo size, long clocks, lines and channels): no writing on a logo, none off the edge")
 def code_clear(im, text):
@@ -85,6 +85,44 @@ for pw in ("", "58205820"):                                   # the first screen
 for ip, pin in (("192.168.100.200", "4821"), ("10.0.0.7", ""), ("192.168.4.84", "1234")):
     assert code_clear(S.link(app, ip, pin), "http://" + ip), "words run into the phone page's code"
 print("Wi-Fi setup and phone-page screens: the words stop short of the code to scan")
+
+# ---------------------------------------------------------------- which games (3.9)
+stage("1c. Which games: only the kinds picked on the phone page take turns")
+app = screens.ready(extras=False, mode="sports", live="turns", cards=False)
+assert screens.settle(app)
+
+
+def shown():
+    out = set()
+    for _ in range(12):
+        out |= {(app.find(d).state, d.id) for k, d, _ in app.build_plan() if k in ("sports", "main")}
+    return out
+
+
+everything = {s for s, _ in shown()}
+assert everything == {"in", "pre", "post"}, everything
+app.apply({"show": ["live"]})
+now_on = shown()
+assert now_on and {s for s, _ in now_on} == {"in"}, now_on
+assert {i for _, i in now_on} == {g.id for g in app.live()}, "every live game gets a turn, my teams' too"
+app.apply({"show": ["close"]})
+assert all(app.tight(g) for g in app.live() if ("in", g.id) in shown()) and {s for s, _ in shown()} <= {"in"}
+app.apply({"show": ["done"]})
+assert {s for s, _ in shown()} == {"post"}
+app.apply({"show": ["next"]})
+assert {s for s, _ in shown()} == {"pre"}
+app.apply({"show": []})
+assert app.cfg["show"] == ["next"], "the last one stays on"
+app.apply({"show": ["live"], "standings": True})
+assert screens.settle(app)                                     # the tables arrive
+assert any(k == "table" for _ in range(4) for k, _, _ in app.build_plan()), "standings go with live games only"
+assert ticker_pi.clean_cfg({"show": ["junk", 4]})["show"] == ticker_pi.DEFAULT["show"]
+for g in app.live():
+    for b in app.boards.values():
+        b[:] = [x for x in b if x.state != "in"]
+app.apply({"standings": False, "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"]})      # (golf and racing have pages of their own)
+assert app.build_plan() == [("clock", "NO LIVE GAMES NOW", 6)]
+print("live only, close only, coming up, finished, and standings with them: ok")
 
 # ---------------------------------------------------------------- 2
 stage("2. ESPN pages with pieces missing or odd never stop it")
