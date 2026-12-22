@@ -236,7 +236,7 @@ function watchUpd(){var u=$('upd'),gone=0,n=0;u.textContent='Checking for a new 
   if(gone){clearInterval(t);location.reload();return}u.textContent=j.update;if(/checked/.test(j.update)&&n>1&&!/restarting/.test(j.update))clearInterval(t)
  }).catch(function(e){if(e=='pin')return;gone=1;u.textContent='Installed. The ticker is starting again; this page comes back by itself.'});
  if(n>90)clearInterval(t)},3000)}
-$('add').onclick=function(){$('pick').hidden=false;$('add').hidden=true;$('tl').innerHTML='';$('pmsg').textContent='';$('find').hidden=true;var l=$('lgs');l.innerHTML='';S.all.forEach(function(g){var b=el('button','chip',LG[g]);b.onclick=function(){Array.prototype.forEach.call(l.children,function(k){k.className='chip'+(k==b?' on':'')});list(g)};l.appendChild(b)})};
+$('add').onclick=function(){if(!S){load();msg('Getting the ticker\'s settings. Tap again in a moment.');return}$('pick').hidden=false;$('add').hidden=true;$('tl').innerHTML='';$('pmsg').textContent='';$('find').hidden=true;var l=$('lgs');l.innerHTML='';S.all.forEach(function(g){var b=el('button','chip',LG[g]);b.onclick=function(){Array.prototype.forEach.call(l.children,function(k){k.className='chip'+(k==b?' on':'')});list(g)};l.appendChild(b)})};
 $('wok').onclick=function(){send({welcomed:true}).then(function(){msg('Your ticker is starting.')})};
 $('pclose').onclick=function(){$('pick').hidden=true;draw()};
 function list(g){$('tl').innerHTML='';$('find').hidden=true;$('pmsg').textContent='Getting the '+LG[g]+' teams…';
@@ -252,7 +252,7 @@ function list(g){$('tl').innerHTML='';$('find').hidden=true;$('pmsg').textConten
 function zone(){try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}}
 function tz(){return -new Date().getTimezoneOffset()*60}
 function dc(a,b){function lum(h){var v=parseInt(h,16);return isNaN(v)?0:Math.max(v>>16&255,v>>8&255,v&255)}return '#'+(lum(a)>=90?a:lum(b)>=90?b:'aaaaaa')}
-function load(){api('/s').then(function(r){return r.json()}).then(function(j){S=j;if(!(S.places&&S.places.length))api('/set',{method:'POST',body:JSON.stringify({tz:tz(),zone:zone()})});draw()}).catch(function(e){if(e!='pin')msg('Could not reach the ticker. Is your phone on the same Wi-Fi?')})}
+function load(){api('/s').then(function(r){return r.json()}).then(function(j){S=j;if(!(S.places&&S.places.length))api('/set',{method:'POST',body:JSON.stringify({tz:tz(),zone:zone()})});draw()}).catch(function(e){if(e!='pin'){msg('Could not reach the ticker. Is your phone on the same Wi-Fi?');setTimeout(function(){if(!S)load()},4000)}})}
 try{if(localStorage.tab)tab=localStorage.tab}catch(e){}if(!$('p_'+tab))tab='home';go(tab);
 load();
 </script></body></html>

@@ -42,6 +42,9 @@ Dec 21, first real Pi 3B+ (`scoreboxpi`, 192.168.4.75, Trixie): pins all fine by
 a 3 A plug, cable suspected. install.sh adjusted for Trixie (netplan / cloud-init Wi-Fi) and stops when power is low; ran fine Dec 21. Andrew now plans ONE P2.5 128x64 panel (320 x 160 mm,
 AliExpress) per ticker: same dots, no software change; the seam bracket does not fit it, a new Pi holder is needed (wants a photo of the back). Bonnet due Dec 22.
 
+**3.7 (Dec 22): phone page recovers if it opened while the ticker was restarting** (Andrew: "+ Add a team" showed no leagues: the
+page had no settings yet, `S` null). `load()` retries every 4 s until it has them; "+ Add a team" fetches them first instead of failing.
+
 **3.6 (Dec 22): pre-game line and over/under no longer run over big logos.** With 48 logos the middle is 31 dots; "OKC -1.5" /
 "O/U 219.5" need 31-37 even in b10. `sports()`: a pre-game screen whose line or O/U won't fit in b10 draws its logos at 40 for that screen.
 
