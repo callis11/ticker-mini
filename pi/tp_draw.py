@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import threading
+import time
 import unicodedata
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFont
@@ -395,6 +396,7 @@ def _light(v):
 
 
 MAPPINGS = ("auto", "adafruit-hat-pwm", "adafruit-hat", "regular")
+REFRESH = (0, 100, 120, 150, 200)                 # 0: as fast as the Pi can redraw the panel; or held at so many times a second
 
 
 def _pinctrl(*a):
@@ -448,6 +450,8 @@ class Panel:
     def __init__(self, cfg, kind="auto"):
         self.last = blank()
         self.mapping = ""               # how the panel is connected, once the real panels are running
+        self.hz = None                  # (usual, slowest) times a second the LED library redraws the panel, once measured
+        self.sent = None                # the last picture handed to the panels
         self.m = self.canvas = None
         self.kind = "none"
         self.level = -1
@@ -481,6 +485,8 @@ class Panel:
         put("pwm_bits", max(5, min(11, int(cfg.get("pwm_bits", 8)))))
         put("pwm_lsb_nanoseconds", max(50, min(300, int(cfg.get("pwm_lsb", 130)))))
         put("pwm_dither_bits", 1)
+        if cfg.get("refresh") in REFRESH[1:]:        # held at one steady rate: a rate that wanders shows as flicker
+            put("limit_refresh_rate_hz", cfg["refresh"])
         put("brightness", max(5, min(100, int(cfg.get("bright", 75)))))
         put("led_rgb_sequence", cfg.get("order") if cfg.get("order") in ORDERS else "RGB")
         put("panel_type", "FM6126A" if cfg.get("panel") == "fm6126a" else "")
@@ -524,6 +530,26 @@ class Panel:
         if not self.fast:
             self.canvas.SetImage(im, 0, 0, False)
         self.canvas = self.m.SwapOnVSync(self.canvas)
+        self.sent = im
+
+    def measure(self, n=30):
+        """Times the LED library's own redraws (a swap waits for the end of one): self.hz = (usual, slowest) a second.
+        Both buffers get the picture that is showing, so nothing changes on the panel; it takes about n redraws."""
+        if self.m is None or self.sent is None:
+            return None
+        try:
+            ts = []
+            for i in range(n + 3):
+                if i < 2:
+                    self.canvas.SetImage(self.sent) if self.fast else self.canvas.SetImage(self.sent, 0, 0, False)
+                self.canvas = self.m.SwapOnVSync(self.canvas)
+                ts.append(time.monotonic())
+            d = sorted(b - a for a, b in zip(ts[2:], ts[3:]) if b > a)
+            if d:
+                self.hz = (round(1 / d[len(d) // 2]), round(1 / d[-1]))
+        except Exception as e:
+            print("refresh not measured:", repr(e)[:80])
+        return self.hz
 
     def close(self):
         """Panels dark before the program stops, so no row is left lit."""

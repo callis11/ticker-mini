@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.11"
+VERSION = "3.12"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
@@ -37,7 +37,9 @@ MODES = ("mix", "sports", "weather", "trivia", "news", "stocks")
 BOTS = ("scores", "live", "weather", "stocks", "news", "clock", "off")
 LINE_PARTS = ("live", "scores", "weather", "news", "stocks", "clock")   # what the bottom line can carry, in this order
 MAPPINGS = ("auto", "adafruit-hat-pwm", "adafruit-hat", "regular")   # how the panel is connected ("auto": a bonnet, wire or not)
+REFRESH = (0, 100, 120, 150, 200)        # the panel redrawn as fast as the Pi can (0), or held steady at so many times a second
 SHOW = ("mine", "live", "close", "next", "done")          # which games take turns on the big screen
+SPEEDS = {1: 28, 2: 42, 3: 60}           # how fast the bottom line goes by, in dots a second: slow, normal, fast
 LAYOUTS = ("line", "full")              # with a bottom line where a screen has room for it, or every screen full
 # The same settings as the small board (board/main.py), so a friend's settings carry straight over ...
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
@@ -62,10 +64,11 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            "bots": ["scores", "weather", "news"], "layout": "line",
            # 3.9: which games take turns: my teams', live, close, coming up, finished
            "show": ["mine", "live", "next", "done"],
-           "mapping": "auto", "slowdown": 2, "pwm_bits": 8, "pwm_lsb": 130}
+           "speed": 2,                  # 3.12: the bottom line's speed (SPEEDS)
+           "mapping": "auto", "slowdown": 2, "pwm_bits": 8, "pwm_lsb": 130, "refresh": 0}
 SWITCHES = ("stocks_on", "headlines", "logos", "alerts", "bot_all", "hold", "upsets", "close", "bigplays", "wxwarn", "auto_update", "setup_lock", "welcomed",
             "grid", "college_all", "detail", "cards", "standings", "rankings", "news", "anim")
-KEEP = ("order", "panel", "ap_key", "mapping", "slowdown", "pwm_bits", "pwm_lsb", "amps", "hw")   # belong to the parts, not the owner
+KEEP = ("order", "panel", "ap_key", "mapping", "slowdown", "pwm_bits", "pwm_lsb", "refresh", "amps", "hw")   # belong to the parts, not the owner
 MAX_TEAMS = 40
 
 
@@ -119,6 +122,10 @@ def clean_cfg(d):
         c["bots"] = list(DEFAULT["bots"]) if b == "scores" else [] if b == "off" else [b]
     c["bots"] = clean_bots(c["bots"])
     c["show"] = [x for x in SHOW if x in c["show"]] or list(DEFAULT["show"])
+    if c["speed"] not in SPEEDS:
+        c["speed"] = 2
+    if c["refresh"] not in REFRESH:
+        c["refresh"] = 0
     if c["layout"] not in LAYOUTS:
         c["layout"] = "line"
     if c["mapping"] not in MAPPINGS:
@@ -244,6 +251,8 @@ class App:
         self.cur = None
         self.gen = 0
         self.strip, self.strip_dirty, self.scroll = None, True, 0.0
+        self.hz_due, self.draw_t = time.monotonic() + 20, 0.0
+        self.hop, self.hop_dt, self.creep_t = 1, 1 / 42, 0.0          # the bottom line: dots a picture, time a picture takes, the last one
         self.accent = None
         self.rot = self.laps = self.gridi = self.cardi = self.tabi = self.newsi = self.deti = self.hist_i = self.fieldi = 0
         self.link_until, self.link_start = 0, False
@@ -296,14 +305,14 @@ class App:
     def state(self):
         c = self.cfg
         out = {k: c[k] for k in ("name", "mode", "bright", "tone", "amps", "logo", "hold", "delay", "bot", "place", "town", "teams",
-                                 "leagues", "cats_off", "sleep", "order", "night", "note", "note_until", "mapping", "slowdown", "pwm_bits", "live", "pick", "bots", "layout", "show") + SWITCHES}
+                                 "leagues", "cats_off", "sleep", "order", "night", "note", "note_until", "mapping", "slowdown", "pwm_bits", "live", "pick", "bots", "layout", "show", "speed", "refresh") + SWITCHES}
         out.update(v=VERSION, pi=True, max_teams=MAX_TEAMS, places=[[p[0], p[1]] for p in c["places"]], all=list(TEAM_LEAGUES),
                    all_lg=[[k, tp_data.LEAGUES[k][2]] for k in LEAGUE_ORDER], cats=self.trivia.cats, stocks=c["stocks"], stocks_bad=[x for x in self.stocks_bad if x in c["stocks"]],
                    quotes={q["sym"]: [q["name"], tp_data.price_text(q["price"]), tp_data.pct_text(q["pct"], True)] for q in self.stock_list()},
                    stock_picks=[list(x) for x in tp_data.STOCK_PICKS], max_stocks=tp_data.MAX_STOCKS, stock_names={x: tp_data.stock_name(x) for x in c["stocks"]}, topics=c["topics"],
                    all_topics=[[k, v[0]] for k, v in tp_data.NEWS.items()], pick_name=self.pick_name(), ip=self.ip, busy=list(self.lists),
                    status=self.status(), wifi=c["ssid"], update="Version " + VERSION + (". " + self.upd_state if self.upd_state else ""),
-                   mapping_now=self.panel.mapping, places_bad=[p[0] for p in c["places"] if p[2] is None and p[0] in self.no_place])
+                   mapping_now=self.panel.mapping, hz=self.panel.hz, draw_ms=round(self.draw_t * 1000), places_bad=[p[0] for p in c["places"] if p[2] is None and p[0] in self.no_place])
         return out
 
     def status(self):
@@ -320,6 +329,10 @@ class App:
         v = self.volts()
         if v:
             s += v
+        if self.panel.hz:                                     # how steadily the panel is redrawn: what flicker comes down to
+            s += "Panel redrawn %d times a second (slowest %d); a picture takes %d ms to draw. " % (self.panel.hz + (round(self.draw_t * 1000),))
+            if not self.core_free():
+                s += "The Pi's fourth core is NOT set aside for the panel (run the installer again). "
         return s + ("Recent download problems: " + "; ".join(self.errors[-3:]) if self.errors else "No download problems.")
 
     def logo_words(self):
@@ -403,6 +416,8 @@ class App:
             if v:                                                      # the last one cannot be switched off
                 c["show"] = v
                 self.replan = True
+        elif k == "speed" and v in SPEEDS or k == "refresh" and v in REFRESH:
+            c[k] = v
         elif k == "layout" and v in LAYOUTS:
             c[k] = v
             self.replan = True
@@ -1601,17 +1616,51 @@ class App:
         if low:
             if self.strip_dirty and (self.strip is None or not self.processes):
                 self.make_strip()
-            self.scroll += (now - getattr(self, "scroll_t", now)) * 42 if now - getattr(self, "scroll_t", 0) < .3 else 0
+            wait = self.creep(now)
             s.bottom(self, im, self.strip, self.scroll)
-            wait = .024
         elif kind in ("alert", "table", "rank", "field"):
             wait = .024
         self.scroll_t = now
         return im, wait
 
+    def core_free(self):
+        """install.sh sets one of the Pi's four cores aside for the LED library (isolcpus=3); without it the panel flickers."""
+        if not hasattr(self, "_core"):
+            try:
+                with open("/proc/cmdline") as f:
+                    self._core = "isolcpus=3" in f.read()
+            except OSError:
+                self._core = True
+        return self._core
+
+    def creep(self, now):
+        """Moves the bottom line on for this picture and gives back how long until the next one.
+        It moves a whole number of dots, the same number every picture: letters that jump one dot, then two, then
+        one shimmer and are hard to read.  A Pi that cannot draw as fast as the speed asks takes two dots a picture."""
+        rate = SPEEDS.get(self.cfg["speed"], SPEEDS[2])
+        dt, self.creep_t = now - self.creep_t, now
+        if not 0 < dt < .3:                                   # the line was not on the last picture: start evenly again
+            self.hop, self.hop_dt = 1, 1 / rate
+            return 1 / rate
+        self.hop_dt += (dt - self.hop_dt) * .1
+        if self.hop_dt * rate > self.hop + .6:                # drawing takes longer than a one-dot step allows
+            self.hop += 1
+        elif self.hop > 1 and self.hop_dt * rate < self.hop - .6:
+            self.hop -= 1
+        self.scroll = int(self.scroll) + self.hop
+        return self.hop / rate
+
     def show(self, im):
         c = self.cfg
         self.panel.show(im, 8 if self.asleep() and c["night"] == "dim" else c["bright"], c["tone"], c["amps"])
+
+    def gauge(self, now):
+        """Keeps note of how long a picture takes to draw and, now and then, how fast the panel is really redrawn."""
+        self.draw_t += (time.monotonic() - now - self.draw_t) * .05
+        if time.monotonic() > self.hz_due:
+            self.hz_due = time.monotonic() + (20 if self.panel.hz is None else 120)
+            self.panel.measure()
+            self.creep_t = 0.0                                # the bottom line starts evenly again after the pause
 
     def render_loop(self):
         beat = bad = 0
@@ -1630,6 +1679,7 @@ class App:
             try:
                 im, wait = self.step(now)
                 self.show(im)
+                self.gauge(now)
                 bad = 0
             except Exception:                                  # one screen that will not draw is skipped, never the end
                 import traceback

@@ -73,6 +73,26 @@ Pi 2 (`scoreboxpi2`) still unknown ("not loading up"). The Interstate at 192.168
 Walk notes that are NOT bugs: the to-do card is hidden from the start because a new ticker already has the five Michigan teams and the ZIP
 typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stand-in's team names read "The Lions".
 
+**3.12 (Dec 22, about 4:20 PM), by the chat with the key. 3.11 was signed and released at 3:49 PM (checked first by installing it with the 3.8
+updater into a scratch DATA and drawing all 66 screens from the installed copy; both tickers took it).** Andrew on 3.11, scoreboxpi2 (192.168.4.95: wire
+FOUND by the bonnet check, `mapping_now` adafruit-hat-pwm, 8 shades, no power dips): "flickering still there, but it seems better"; "the NFL font looks
+good, but NHL / college looks to be a different font"; "update ticker speed". 3.12:
+- **One letter size per line, whatever the league.** "Biggest that fits" put short lines (DET -3.5, 4:31 3RD) in h10 and longer ones (MSU -12.5,
+  12:10 2ND, FINAL SAT) in h8. `fit()` now tries shorter words in the big letters before smaller letters; `pre_rows()` (both layouts): every row h10, a long
+  line goes on two rows (MICH / -21.5) and AT gives way; big logos draw at 38 before any game that has a line; medium status uses the whole gap;
+  FINAL / SAT on two rows; "1ST INTERMISSION" = 1ST / INT.
+- **Bottom line: Slow / Normal / Fast** (`speed`, `SPEEDS` 28 / 42 / 60 dots a second; Home, under Bottom line), and `creep()` moves it a whole number
+  of dots, the same every picture (it was time x 42 as a float: 1, 1, 2, 1 dots, which shimmers). A Pi that cannot draw in time takes 2 dots a picture.
+- **Flicker, measured instead of guessed:** `Panel.measure()` times the LED library's own redraws (30 swaps) 20 s after start and every 2 min:
+  state `hz` = (usual, slowest), `draw_ms`; Status says "Panel redrawn N times a second (slowest M); a picture takes K ms to draw", and warns if
+  `isolcpus=3` is missing. Settings > Advanced: "Steady: 200 / 150 / 120 / 100 a second" (`refresh`, the library's limit_refresh_rate_hz; default 0,
+  kept through Erase). NEXT: read `hz` from http://<ticker>/s, pick the default from real numbers (a held rate dims the picture by held / usual).
+- Bar ticker for comparison (bar-ticker/ticker.py `open_matrix`): Pi 4, Triple Bonnet = mapping "regular" (hardware-timed), 8 shades, 130 ns, dither 1,
+  no isolcpus. The mini has the same on paper; what differs is a Pi 3B+ drawing 42 pictures a second beside the LED thread.
+- Andrew's other ticker "just stays on full screen": it is on Logo size Big (games fill the screen, no bottom line). Medium is what .95 has.
+TWO CHATS ARE PUSHING TO main. Pull before every change; only the chat with the key can release (`pi/release.py KEY`), and before publishing it
+installs the package with the previous version's updater and draws every screen from the installed copy.
+
 **3.11 (Dec 22, about 3:50 PM): READ FIRST. The signed 3.10 was PULLED (`pi/release/` holds the signed 3.8 again).** 3.9's letters use board/h12.fnt and
 h14.fnt, but `release.py` and install.sh only carried h8 and h10 (this chat's mistake), so 3.10 as packaged would have failed on every screen with those letters
 (trivia, news, STARTING ...). 3.11 = 3.10 + both files in the package and in install.sh, `_dots` falls back to a smaller letter instead of failing, and

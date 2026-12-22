@@ -89,6 +89,8 @@ def status(g):
             return {"BOTTOM": "BOT", "MIDDLE": "MID"}.get(p[0], p[0]), p[1]
     if d.startswith("END OF "):
         return "END", d[7:]
+    if d.endswith(" INTERMISSION"):
+        return d[:-13], "INT"
     return {"HALFTIME": "HALF", "HT": "HALF"}.get(d, d), ""
 
 
@@ -116,8 +118,8 @@ def shorter(t):
 def fit(t, room, fonts):
     """(words, font) that fit in the room: the biggest font, and shorter words before any would run over what is beside them."""
     for kind in ([f for f in fonts if f[0] != "s"], [f for f in fonts if f[0] == "s"]):      # the dot letters first
-        for s in shorter(t):
-            for f in kind:
+        for f in kind:                    # and the same size from game to game: shorter words before smaller letters
+            for s in shorter(t):
                 if width(s, f) <= room:
                     return s, f
     return cut(s, room, fonts[-1]), fonts[-1]
@@ -126,6 +128,25 @@ def fit(t, room, fonts):
 def fitted(im, y, t, room, fonts, c, x0, x1):
     t, f = fit(t, room, fonts)
     center(im, y, t, f, c, x0, x1)
+
+
+def pre_rows(g, room, f="b12"):
+    """What a game still to come says between the logos, every row in the same letters whatever the league: AT, the
+    line, the over/under, the channel.  A line too long for the room goes on two rows (MICH / -21.5), not into
+    smaller letters, and AT gives way when there are more than four."""
+    rows = []
+    odds = g.odds.upper()
+    if odds and width(odds, f) > room and " " in odds:
+        rows += [(x, WHITE) for x in odds.rsplit(" ", 1)]
+    elif odds:
+        rows.append((odds, WHITE))
+    if g.ou:
+        rows.append(("O/U " + g.ou, WHITE))
+    if tv_name(g.tv, room, f):
+        rows.append((tv_name(g.tv, room, f), ICE))
+    if len(rows) < 4:
+        rows.insert(0, ("AT" if g.lg not in tp_data.SOCCER else "VS", GREY))
+    return [(cut(t, room, f), c) for t, c in rows[:4]]
 
 
 def short_down(t, room, f="b10"):
@@ -189,8 +210,9 @@ def sports(app, g, size=None):
         return _names(im, app, g)
     size = 48 if lg == 48 else 38
     cy = 38 if lg == 48 else 31
-    if lg == 48 and g.state == "pre" and any(width(t, "b10") > W - 2 * size - 1 for t in (g.odds.upper(), "O/U " + g.ou if g.ou else "")):
-        size = 40                  # the line and over/under need more middle than big logos leave: a little smaller, never over them
+    if lg == 48 and g.state == "pre" and (g.odds or g.ou):
+        size = 38                  # the line and over/under need more middle than big logos leave: the logos a little smaller,
+                                   # so that every game's line is in the same letters (not small ones for the long lines)
     app.logos.draw(im, g.lg, g.a, 0, cy, size)
     app.logos.draw(im, g.lg, g.h, W - size, cy, size)
     x0, x1 = size, W - size
@@ -198,17 +220,10 @@ def sports(app, g, size=None):
     if lg != 48:
         return _wide(im, app, g, x0, x1, room, now)
     if g.state == "pre":
-        rows = [("AT" if g.lg not in tp_data.SOCCER else "VS", GREY)]
-        if g.odds:
-            rows.append((g.odds.upper(), WHITE))
-        if g.ou:
-            rows.append(("O/U " + g.ou, WHITE))
-        if tv_name(g.tv, room, "b12"):
-            rows.append((tv_name(g.tv, room, "b12"), ICE))
+        rows = pre_rows(g, room)
         y = 14 + (4 - len(rows)) * 6
         for t, c in rows:
-            f = biggest(t, room, ("b13", "b12", "b11", "b10", "s10"))
-            center(im, y, t, f, c, x0, x1)
+            center(im, y, t, "b12", c, x0, x1)
             y += 12
         return im
     la, lh = lost(g)
@@ -255,11 +270,10 @@ def _final_word(app, g, now):
 def _wide(im, app, g, x0, x1, room, now):
     """The smaller-logo layout: the score across the middle, room for the bottom line underneath."""
     if g.state == "pre":
-        rows = [(t, c) for t, c in (("AT", GREY), (g.odds.upper(), WHITE), ("O/U " + g.ou if g.ou else "", WHITE),
-                                    (tv_name(g.tv, room, "b11"), ICE)) if t]
+        rows = pre_rows(g, room)
         y = 13 + (4 - len(rows)) * 5
         for t, c in rows:
-            center(im, y, t, biggest(t, room, ("b12", "b11", "b10", "s10")), c, x0, x1)
+            center(im, y, t, "b12", c, x0, x1)
             y += 10
         return im
     la, lh = lost(g)
@@ -279,7 +293,7 @@ def _wide(im, app, g, x0, x1, room, now):
         a, b = status(g)
         t = (a + " " + b).strip()
         two = bool(g.down) or g.bases is not None
-        fitted(im, 33 if two else 36, t, room - 2, ("b12", "b11", "b10", "s10"), GREEN, x0, x1)
+        fitted(im, 33 if two else 36, t, room, ("b12", "b11", "b10", "s10"), GREEN, x0, x1)
         if g.down:
             t = short_down(g.down, room - 2, "b11")
             fitted(im, 42, t, room - 2, ("b11", "s10"), RED if g.rz else GOLD, x0, x1)
@@ -291,7 +305,12 @@ def _wide(im, app, g, x0, x1, room, now):
         dot(im, x0 + 1, 12)
     else:
         x = _final_word(app, g, now)
-        fitted(im, 35, ((g.off or "FINAL") + " " + x).strip(), room - 2, ("b12", "b11", "b10", "s10"), GREY, x0, x1)
+        t = ((g.off or "FINAL") + " " + x).strip()
+        if x and width(t, "b12") > room:                     # FINAL / SAT on two rows, in the same letters as a plain FINAL
+            fitted(im, 31, g.off or "FINAL", room, ("b12", "b11", "s10"), GREY, x0, x1)
+            fitted(im, 41, x, room, ("b12", "b11", "s10"), GREY, x0, x1)
+        else:
+            fitted(im, 35, t, room, ("b12", "b11", "b10", "s10"), GREY, x0, x1)
     return im
 
 

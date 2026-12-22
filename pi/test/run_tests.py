@@ -496,6 +496,62 @@ assert [tp_draw.pick_mapping(m, lambda: 1 / 0) for m in tp_draw.MAPPINGS[1:]] ==
 assert tp_draw.pick_mapping("nonsense", lambda: True) == "adafruit-hat-pwm" and tp_draw.pick_mapping(None, lambda: False) == "adafruit-hat"
 assert a2.state()["mapping"] == "auto" and a2.state()["mapping_now"] == "", "no panels here: nothing was worked out"
 print("bonnet: with the wire the smooth signal, without it the plain one, pins let go afterwards; old hand-picked settings move over")
+
+
+def creep(speed, render, secs=6.0):
+    """The bottom line as the Pi's loop moves it: draw (takes `render` seconds), then sleep the rest of the wait."""
+    a2.apply({"speed": speed})
+    a2.creep_t, a2.scroll, now, steps = 0.0, 0, 100.0, []
+    while now < 100.0 + secs:
+        before = int(a2.scroll)
+        wait = a2.creep(now)
+        steps.append(int(a2.scroll) - before)
+        now += max(render + .002, wait)
+    return int(a2.scroll) / secs, set(steps[40:])
+
+
+assert ticker_pi.DEFAULT["speed"] == 2 and ticker_pi.clean_cfg(dict(c, speed=9))["speed"] == 2 and ticker_pi.clean_cfg(dict(c, speed=1))["speed"] == 1
+a2.apply({"speed": 7})
+assert a2.cfg["speed"] in ticker_pi.SPEEDS and a2.state()["speed"] == a2.cfg["speed"]
+for sp, want in ticker_pi.SPEEDS.items():
+    for render in (.004, .010, .022, .035, .055):                # a quick Pi, and ones that cannot keep up
+        rate, kinds = creep(sp, render)
+        assert len(kinds) == 1, ("the line must move the same number of dots every picture", sp, render, kinds)
+        assert rate <= want * 1.02 and (render + .002 > 1 / want or rate >= want * .97), (sp, render, rate)
+assert creep(1, .01)[0] < creep(2, .01)[0] < creep(3, .01)[0]
+
+
+class FakeMatrix:
+    """Stands in for the LED library: a swap waits for the end of a redraw, 5 ms each, now and then 8."""
+    brightness = 50
+
+    def __init__(self):
+        self.n = 0
+
+    def SetImage(self, im, *a):
+        self.last = im
+
+    def SwapOnVSync(self, c):
+        self.n += 1
+        time.sleep(.008 if self.n % 7 == 0 else .005)
+        return c
+
+
+pn = tp_draw.Panel({}, "none")
+assert pn.measure() is None and a2.state()["hz"] is None, "no panel, nothing measured"
+pn.m = pn.canvas = FakeMatrix()
+pn.show(tp_draw.blank(), 60)
+usual, slowest = pn.measure()
+assert 150 <= usual <= 205 and 90 <= slowest <= 130 and slowest < usual, (usual, slowest)
+assert ticker_pi.clean_cfg(dict(c, refresh=77))["refresh"] == 0 and ticker_pi.clean_cfg(dict(c, refresh=120))["refresh"] == 120
+a2.apply({"refresh": 150})
+assert a2.cfg["refresh"] == 150 and "refresh" in ticker_pi.KEEP and tp_draw.REFRESH == ticker_pi.REFRESH
+a2.apply({"refresh": 33})
+assert a2.cfg["refresh"] == 150
+a2.apply({"refresh": 0})
+print("the panel's real redraw rate is measured (usual and slowest), and can be held steady from the phone page")
+a2.apply({"speed": 2})
+print("bottom line: slow, normal and fast; always whole dots and the same step every picture, also on a Pi that cannot keep up")
 errs = []
 
 
