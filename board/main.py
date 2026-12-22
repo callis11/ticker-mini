@@ -15,7 +15,7 @@ import tk_web
 import tk_logo
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "2.14"
+VERSION = "2.15"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
@@ -155,7 +155,7 @@ class App:
                 "busy": list(self.lists), "night": c["night"], "note": c["note"], "note_until": c["note_until"],
                 "upsets": c["upsets"], "wxwarn": c["wxwarn"], "auto_update": c["auto_update"],
                 "status": "Memory free %d KB. %d of %d teams' records loaded. %d logos saved, %s. %s%s" % (
-                    self.mem // 1024, len(self.tstats), len(c["teams"]), self.logo_count(),
+                    self.mem // 1024, min(len(self.tstats), len(c["teams"])), len(c["teams"]), self.logo_count(),
                     "every game today and tomorrow has its logos" if not self.logos_missing()
                     else "%d still to get for today and tomorrow" % self.logos_missing(),
                     ("Recent download problems: " + "; ".join(tk_net.errors)) if tk_net.errors else "No download problems.",

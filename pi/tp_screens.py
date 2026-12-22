@@ -2,14 +2,15 @@
 import functools
 import math
 import random
+import re
 import time
 import calendar
 
 import tp_data
-from tp_data import team_rgb, DAYS, LEAGUES
+from tp_data import team_rgb, DAYS
 from tp_draw import (W, H, WHITE, GREY, DIM, RED, GREEN, GOLD, BLUE, ICE, ORANGE, LINE, blank, ink, right, center, cut,
                      biggest, width, cap, block, rect, frame, scale, paste_icon, qr, mask, fit_lines, wrap)
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageDraw
 
 MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
 SCORES = ["o%d" % n for n in range(24, 11, -1)]
@@ -91,13 +92,48 @@ def status(g):
     return {"HALFTIME": "HALF", "HT": "HALF"}.get(d, d), ""
 
 
+# A game's state said in fewer letters, for the narrow gap between two logos.
+SHORT = (("INTERMISSION", "INT"), ("SHOOTOUT", "SO"), ("RAIN DELAY", "DELAY"), ("DELAYED", "DELAY"), ("SUSPENDED", "SUSP"),
+         ("POSTPONED", "PPD"), ("CANCELED", "CANC"), ("CANCELLED", "CANC"), ("HALFTIME", "HALF"), ("OVERTIME", "OT"), (" HALF", ""),
+         ("END OF ", "END "), ("BOTTOM", "BOT"), ("MIDDLE", "MID"))
+INNING = re.compile(r"^(TOP|BOT|MID|END) (\d+)(ST|ND|RD|TH)$")
+
+
+def shorter(t):
+    """The same thing in fewer letters, a step at a time: "0:45.3 2ND HALF", "0:45.3 2ND", "0:45 2ND"; "BOT 11TH", "BOT 11", "B11"."""
+    out = [t]
+    for a, b in SHORT:
+        t = t.replace(a, b)
+    out.append(t)
+    m = INNING.match(t)
+    if m:
+        out += [m[1] + " " + m[2], m[1][0] + m[2]]
+    else:
+        out.append(re.sub(r"(\d)\.\d(?!\d)", r"\1", t))               # without the tenths of a second
+    return out
+
+
+def fit(t, room, fonts):
+    """(words, font) that fit in the room: the biggest font, and shorter words before any would run over what is beside them."""
+    for s in shorter(t):
+        for f in fonts:
+            if width(s, f) <= room:
+                return s, f
+    return cut(s, room, fonts[-1]), fonts[-1]
+
+
+def fitted(im, y, t, room, fonts, c, x0, x1):
+    t, f = fit(t, room, fonts)
+    center(im, y, t, f, c, x0, x1)
+
+
 def short_down(t, room, f="b10"):
-    """"2ND & 10", or "2ND&10" / "1ST&G" where there is less room."""
+    """"2ND & 10", or "2ND&10" / "1ST&G" / "4TH&IN" where there is less room."""
     t = t.upper()
-    for x in (t, t.replace(" & ", "&"), t.replace(" & ", "&").replace("GOAL", "G")):
+    for x in (t, t.replace(" & ", "&"), t.replace(" & ", "&").replace("GOAL", "G").replace("INCHES", "IN")):
         if width(x, f) <= room:
             return x
-    return x
+    return cut(x, room, f)
 
 
 def lost(g):
@@ -144,7 +180,6 @@ def sports(app, g, size=None):
     if size and lg:
         lg = size
     if g.state == "pre":
-        n = days_off(app, g.when, now) if g.when else 0
         header(im, app, g.lg, clock=False)
         right(im, W - 1, 1, when_text(app, g, now), TOP, GOLD)
     else:
@@ -187,25 +222,25 @@ def sports(app, g, size=None):
                 rect(im, W // 2 - 5, y, 11, 1, GOLD)
         a, b = status(g)
         if g.bases:
-            center(im, 49, (a + " " + b).strip(), biggest(a + " " + b, room, ("b11", "b10")), GREEN, x0, x1)
+            fitted(im, 49, (a + " " + b).strip(), room, ("b11", "b10"), GREEN, x0, x1)
             for i in range(3):
                 rect(im, W // 2 - 6 + i * 5, 60, 3, 3, RED if g.outs is not None and i < g.outs else DIM)
             return im
         if g.down and int(now / 2.5) & 1:                       # football: down and distance take turns
-            b, c = short_down(g.down, room + 1), RED if g.rz else GOLD
+            b, c = short_down(g.down, room, "b10"), RED if g.rz else GOLD
         else:
             c = GREEN
         if b:
-            center(im, 47, a, biggest(a, room, ("b12", "b11", "b10")), GREEN, x0, x1)
-            center(im, 56, b, biggest(b, room + 1, ("b10", "h8")), c, x0, x1)
+            fitted(im, 47, a, room, ("b12", "b11", "b10"), GREEN, x0, x1)
+            fitted(im, 56, b, room, ("b10", "h8"), c, x0, x1)
         else:
-            center(im, 52, a, biggest(a, room, ("b13", "b12", "b11", "b10")), GREEN, x0, x1)
+            fitted(im, 52, a, room, ("b13", "b12", "b11", "b10"), GREEN, x0, x1)
         dot(im, x0 + 1, 13)
     else:
         x = _final_word(app, g, now)
-        center(im, 47 if x else 51, g.off[:9] or "FINAL", "b12", GREY, x0, x1)
+        fitted(im, 47 if x else 51, g.off or "FINAL", room, ("b12", "b11", "b10"), GREY, x0, x1)
         if x:
-            center(im, 56, x, biggest(x, room, ("b10", "h8")), GREY, x0, x1)
+            fitted(im, 56, x, room, ("b10", "h8"), GREY, x0, x1)
     return im
 
 
@@ -243,9 +278,9 @@ def _wide(im, app, g, x0, x1, room, now):
         a, b = status(g)
         t = (a + " " + b).strip()
         two = bool(g.down) or g.bases is not None
-        center(im, 33 if two else 36, t, biggest(t, room - 2, ("b12", "b11", "b10")), GREEN, x0, x1)
+        fitted(im, 33 if two else 36, t, room - 2, ("b12", "b11", "b10"), GREEN, x0, x1)
         if g.down:
-            t = short_down(g.down, room, "b11")
+            t = short_down(g.down, room - 2, "b11")
             center(im, 42, t, "b11", RED if g.rz else GOLD, x0, x1)
         elif g.bases is not None:
             for i, on in enumerate((g.bases[2], g.bases[1], g.bases[0])):      # third, second, first, then the outs
@@ -255,7 +290,7 @@ def _wide(im, app, g, x0, x1, room, now):
         dot(im, x0 + 1, 12)
     else:
         x = _final_word(app, g, now)
-        center(im, 35, ("FINAL " + x).strip(), "b12", GREY, x0, x1)
+        fitted(im, 35, ((g.off or "FINAL") + " " + x).strip(), room - 2, ("b12", "b11", "b10"), GREY, x0, x1)
     return im
 
 
@@ -441,19 +476,19 @@ def _cell(im, app, g, x, y):
         right(im, x + 39, yy + 2, s.score, f, c)
         if g.poss and g.poss == s.id and g.state == "in":
             rect(im, x + 39 - width(s.score, f), yy + 14, width(s.score, f), 1, GOLD)
-    a, b = status(g) if g.state == "in" else (g.off[:5] or "FINAL", "")
+    a, b = status(g) if g.state == "in" else (fit(g.off or "FINAL", 22, ("b12", "b11", "b10"))[0], "")
     cx0, cx1 = x + 40, x + 63
     if g.bases and g.state == "in":
-        t = (a[:3] + " " + b.rstrip("STNDRH")).strip()                     # "BOT 7"
-        center(im, y + 2, t, biggest(t, 23, ("b11", "b10")), GREEN, cx0, cx1)
+        t = (a + " " + b).strip()
+        fitted(im, y + 2, INNING.sub(r"\1 \2", t), 22, ("b11", "b10"), GREEN, cx0, cx1)             # "BOT 7"
         bases(im, x + 44, y + 13, g.bases, g.outs)
         return
     col = GREEN if g.state == "in" else GREY
     if b:
-        center(im, y + 5, a, biggest(a, 23, ("b12", "b11", "b10")), col, cx0, cx1)
-        center(im, y + 17, b, biggest(b, 23, ("b12", "b11", "b10")), RED if g.rz else col, cx0, cx1)
+        fitted(im, y + 5, a, 22, ("b12", "b11", "b10"), col, cx0, cx1)
+        fitted(im, y + 17, b, 22, ("b12", "b11", "b10"), RED if g.rz else col, cx0, cx1)
     else:
-        center(im, y + 11, a, biggest(a, 23, ("b12", "b11", "b10")), col, cx0, cx1)
+        fitted(im, y + 11, a, 22, ("b12", "b11", "b10"), col, cx0, cx1)
 
 
 # ---------------------------------------------------------------- my teams
@@ -1024,7 +1059,7 @@ def setup(app, name, ip, pw="", lost_wifi=False, el=0):
         ink(im, 2, 14, "FOUND HERE", "b13", RED)
     else:
         ink(im, 2, 2, "WI-FI SETUP", "b13", GOLD)
-        ink(im, 2, 14, "SCAN, OR JOIN", "b11", GREY)
+        ink(im, 2, 14, "SCAN, OR JOIN", biggest("SCAN, OR JOIN", x - 2, ("b11", "b10")), GREY)
     a, _, b = name.partition("-")
     ink(im, 2, 27, a, biggest(a, x - 2, ("b13", "b12", "b11", "b10")), WHITE)
     ink(im, 2, 37, "-" + b if b else "", "b13", WHITE)
@@ -1051,7 +1086,7 @@ def alert_card(app, al, el):
     on = el > 1.5 or int(el * 4) & 1 == 0
     if al.side is not None and app.cfg.get("logos", True):
         app.logos.draw(im, al.lg, al.side, 3, 32, 44, 48)
-        x0, x1 = 50, 125
+        x0, x1 = 49, 124
     else:
         x0, x1 = 4, 124
     if on:

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""ScoreBoxTicker: is this Pi healthy?  Nothing may be connected to its pins (no screen, no wires, no bonnet).
+"""ScoreBoxTicker: is this Pi healthy?  Best with nothing on its pins (no screen, no wires).  With the bonnet on it
+still works, and it also says whether the bonnet's smooth-picture wire (hole 4 to hole 18) is soldered.
 
     curl -sSL https://raw.githubusercontent.com/callis11/ticker-mini/main/pi/check.py | sudo python3 -
 
@@ -35,14 +36,28 @@ def pins():
         return say(None, "pins", "not checked (no pinctrl on this system)")
     wrong = []
     for g, place in PINS.items():
+        if g in (4, 18):                       # a bonnet's smooth-picture wire joins these two: the other one lets go first
+            sh("pinctrl", "set", str(22 - g), "ip", "pn")
         for how, want in ((("ip", "pu"), "hi"), (("ip", "pd"), "lo"), (("op", "dh"), "hi"), (("op", "dl"), "lo")):
             sh("pinctrl", "set", str(g), *how)
             m = re.search(r"\|\s*(hi|lo)", sh("pinctrl", "get", str(g)))
             if not m or m[1] != want:
                 wrong.append("header pin %d (GPIO%d) %s" % (place, g, "will not go " + ("high" if want == "hi" else "low")))
                 break
-        sh("pinctrl", "set", str(g), "ip", "pd")
+        sh("pinctrl", "set", str(g), "ip", "pn" if g in (4, 18) else "pd")
     say(not wrong, "all %d pins the screens use" % len(PINS), "; ".join(wrong))
+    seen = []                                  # GPIO18 pulled low, then high, while GPIO4 is driven high and low
+    for pull in ("pd", "pu"):
+        sh("pinctrl", "set", "18", "ip", pull)
+        for drive in ("dh", "dl"):
+            sh("pinctrl", "set", "4", "op", drive)
+            m = re.search(r"\|\s*(hi|lo)", sh("pinctrl", "get", "18"))
+            seen.append(m[1] if m else "?")
+    sh("pinctrl", "set", "4", "ip", "pu")
+    sh("pinctrl", "set", "18", "ip", "pn")
+    say(None, "bonnet's smooth-picture wire (hole 4 to hole 18)", "soldered: the ticker will use the smooth signal" if seen == ["hi", "lo", "hi", "lo"]
+        else "not there (fine without a bonnet; with one, the picture works and the wire only takes out a faint shimmer)" if seen == ["lo", "lo", "hi", "hi"]
+        else "could not tell (%s)" % " ".join(seen))
 
 
 def espn():

@@ -310,6 +310,11 @@ def answer(host, path):
     if host == "api.open-meteo.com":
         return J(WX)
     if host == "geocoding-api.open-meteo.com":
+        name = urllib.parse.parse_qs(q).get("name", [""])[0]
+        if name.lower().startswith("zzz"):                     # a town nobody has heard of: the real service leaves "results" out
+            return J({"generationtime_ms": 0.2})
+        if name.lower() == "chicago":
+            return J({"results": [{"name": "Chicago", "latitude": 41.85, "longitude": -87.65, "country_code": "US", "admin1": "Illinois"}]})
         return J(GEO)
     if host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
         if W.yahoo_down >= (1 if host.startswith("query1") else 2):

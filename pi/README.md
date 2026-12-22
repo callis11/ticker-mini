@@ -25,7 +25,8 @@ or a panel plugged in (the bonnets arrive Dec 22). Everything else here was test
    solder across the middle pad and the **8** pad. Without it the picture is scrambled or doubled. (If the picture is still
    scrambled with 8, move the blob to 16: a few panels want that.)
 2. **Worth doing: the smooth-picture wire.** A short wire on the bonnet from the hole marked **4** to the hole marked **18**. It stops a
-   faint shimmer. If you skip it: phone page, Settings, Advanced, "No wire", then Restart.
+   faint shimmer. Nothing to set either way: every time it starts, the ticker checks for the wire and uses the smooth signal when it
+   is there (phone page, Settings, Advanced shows which it found).
 
 ## 2. Make the card (10 minutes, on the laptop)
 
@@ -74,7 +75,7 @@ printed beside the panel's socket. Pin numbers count along the Pi's 40-pin heade
 - The **panels** get 5 V from their own supply through the white plugs, never from the Pi's pins. The **Pi** gets its normal USB supply.
 - Keep the wires short (20 cm or less). Sparkles or shifted lines are normal on loose wires: Settings, Advanced, slower signal.
 - Install with `--wires`: `curl -sSL https://raw.githubusercontent.com/callis11/ticker-mini/main/pi/install.sh | sudo bash -s -- --wires --no-lock`
-- When the bonnet arrives: Settings, Advanced, "Wire soldered (smoothest)", then unplug, swap, plug in, and `sudo sbt lock`.
+- When the bonnet arrives: Settings, Advanced, "Bonnet: works it out by itself", then unplug, swap, plug in, and `sudo sbt lock`.
 - A Triple Bonnet works with the same option (panels on its first output).
 
 ## 5. Bring over a friend's settings (any one of these)

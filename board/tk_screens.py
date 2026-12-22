@@ -79,6 +79,22 @@ def fit(g, txt, room):
     return txt
 
 
+# A game's state said in fewer letters where it has to fit between two logos, instead of being cut off mid-word.
+SHORT = (("HALFTIME", "HALF"), (" HALF", ""), ("INTERMISSION", "INT"), ("SHOOTOUT", "SO"), ("RAIN DELAY", "DELAY"),
+         ("DELAYED", "DELAY"), ("SUSPENDED", "SUSP"), ("POSTPONED", "PPD"), ("CANCELED", "CANC"), ("OVERTIME", "OT"),
+         ("BOTTOM", "BOT"), ("MIDDLE", "MID"), (" & ", "&"), ("GOAL", "G"), ("INCHES", "IN"))
+
+
+def tight(g, t, room, k="h8"):
+    """The words as they are when they fit; otherwise shorter ones, a step at a time ("2ND HALF" becomes "2ND",
+    "1ST & GOAL" becomes "1ST&G"), and cut off only when nothing else is left."""
+    for a, b in SHORT:
+        if g.fwidth(t, k) <= room:
+            return t
+        t = t.replace(a, b)
+    return g.ffit(t, room, k)
+
+
 LOGO = 48                  # team logo size, 48 or 40 dots, or 0 for none (setting "logo"; main.py sets this)
                            #   48: the game screens use the whole panel, no bottom line under them
                            #   40: a bit smaller, and the bottom line of other scores stays under the games
@@ -161,17 +177,15 @@ def sports(g, app, game, full=True):
             if game.poss == s.id:
                 g.rect(W // 2 - 4, y, 9, 1, GOLD)      # a gold bar under the score of the team with the ball
     if game.state == "in":
-        d = game.detail.upper().replace(" - ", " ")
+        d = game.detail.upper().replace(" - ", " ").replace("END OF ", "END ")
         clock, _, per = d.partition(" ")
         if game.down and (time.ticks_ms() // 2500) & 1:     # football: down and distance take turns with the period
-            per = game.down.upper()
-            if g.fwidth(per, "h8") > room + 4:
-                per = per.replace(" & ", "&")              # "2ND&10" when "2ND & 10" is too wide
+            per = game.down.upper()                        # ("2ND&10" when "2ND & 10" is too wide)
             pc = RED if game.rz else GOLD
         else:
             pc = GREEN
-        g.fctext(g.ffit(clock, room, "h8"), 46, GREEN, "h8", MX0, MX1)
-        g.fctext(g.ffit(per, room + 4, "h8"), 55, pc, "h8", MX0 - 2, MX1 + 2)
+        g.fctext(tight(g, clock, room), 46, GREEN, "h8", MX0, MX1)
+        g.fctext(tight(g, per, room + 4), 55, pc, "h8", MX0 - 2, MX1 + 2)
         if (time.ticks_ms() // 600) & 1:
             g.rect(MX0 + 1, 47, 3, 3, RED)             # the blinking "live" dot
     else:
@@ -179,7 +193,7 @@ def sports(g, app, game, full=True):
         if game.when and now - game.when > 20 * 3600:       # an older result: say which day it was
             g.fctext(tk_data.DAYS[time.gmtime(game.when + app.off)[6]], 55, GREY, "h8", MX0, MX1)
         elif game.detail and game.detail.upper() not in ("FINAL", ""):
-            g.fctext(g.ffit(game.detail.upper().replace("FINAL/", ""), room + 4, "h8"), 55, GREY, "h8", MX0 - 2, MX1 + 2)
+            g.fctext(tight(g, game.detail.upper().replace("FINAL/", ""), room + 4), 55, GREY, "h8", MX0 - 2, MX1 + 2)
 
 
 def _sports40(g, app, game, now):
@@ -222,13 +236,13 @@ def _sports40(g, app, game, now):
             if game.poss == s.id:
                 g.rect(x0, 30, x1 - x0, 1, GOLD)
     if game.state == "in":
-        txt = g.ffit(game.detail.upper().replace(" - ", " "), room - 6, "h8")
+        txt = tight(g, game.detail.upper().replace(" - ", " ").replace("END OF ", "END "), room - 6)
         x = mid - (g.fwidth(txt, "h8") + 5) // 2
         g.ftext(txt, x + 5, 34, GREEN, "h8")
         if (time.ticks_ms() // 600) & 1:
             g.rect(x, 35, 3, 3, RED)
         if game.down:
-            g.fctext(g.ffit(game.down.upper(), room, "h8"), 43, RED if game.rz else GOLD, "h8", MX0, MX1)
+            g.fctext(tight(g, game.down.upper(), room), 43, RED if game.rz else GOLD, "h8", MX0, MX1)
     else:
         g.fctext("FINAL", 34, GREY, "h8", MX0, MX1)
         if game.when and now - game.when > 20 * 3600:

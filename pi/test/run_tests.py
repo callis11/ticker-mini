@@ -60,6 +60,31 @@ app.scr.team_card(app, screens.TEAMS[1])
 assert "VS MICH" in said and "IN 5 DAYS" in said and "NO GAME SCHEDULED YET" not in said, said
 app.scr.ink, app.scr.center, app.scr.right = real_ink, real_center, real_right
 print("team cards say the right things")
+import overlap                                               # noqa: E402
+W_, H_ = 128, 64
+n, wrong = overlap.run(app)
+assert not wrong, "writing on a logo or off the screen:\n" + "\n".join("%s (logo %s, %s): %s" % (k + (v,)) for k, v in list(wrong.items())[:12])
+S = app.scr
+assert S.shorter("0:45.3 2ND HALF") == ["0:45.3 2ND HALF", "0:45.3 2ND", "0:45 2ND"] and S.shorter("BOT 11TH")[-2:] == ["BOT 11", "B11"]
+assert S.fit("1ST INTERMISSION", 31, ("b12", "b10"))[0] == "1ST INT" and S.fit("FINAL", 31, ("b12", "b10")) == ("FINAL", "b12")
+assert S.short_down("4th & Inches", 31) == "4TH&IN" and S.short_down("1st & Goal", 31) == "1ST&G" and S.short_down("3rd & 7", 60) == "3RD & 7"
+print(n, "game screens (every logo size, long clocks, lines and channels): no writing on a logo, none off the edge")
+def code_clear(im, text):
+    """The code to scan is whole (no words drawn over it) and has a dark column beside it."""
+    q = tp_draw.qr(text)
+    x, y = 128 - q.width - 1, (64 - q.height) // 2
+    return list(im.crop((x, y, x + q.width, y + q.height)).getdata()) == list(q.convert("RGB").getdata()) and all(im.getpixel((x - 1, yy)) == (0, 0, 0) for yy in range(64))
+
+
+for pw in ("", "58205820"):                                   # the first screens a friend sees
+    for lost in (False, True):
+        for el in (0, 3, 11):
+            im = S.setup(app, ticker_pi.AP_NAME, "192.168.4.1", pw, lost, el)
+            text = "http://192.168.4.1" if el > 10 else "WIFI:T:%s;S:%s;%s;" % ("WPA" if pw else "nopass", ticker_pi.AP_NAME, "P:%s;" % pw if pw else "")
+            assert code_clear(im, text), ("words run into the code to scan", pw, lost, el)
+for ip, pin in (("192.168.100.200", "4821"), ("10.0.0.7", ""), ("192.168.4.84", "1234")):
+    assert code_clear(S.link(app, ip, pin), "http://" + ip), "words run into the phone page's code"
+print("Wi-Fi setup and phone-page screens: the words stop short of the code to scan")
 
 # ---------------------------------------------------------------- 2
 stage("2. ESPN pages with pieces missing or odd never stop it")
@@ -365,9 +390,51 @@ a2 = ticker_pi.App("none", 0, processes=False, wifi=False)
 assert a2.cfg["pin"] == "4821" and not os.path.exists(os.path.join(ticker_pi.BOOT, "scoreboxticker-config.json"))
 b = a2.cfg["bright"]
 a2.apply({"bright": "abc", "teams": "x", "sleep": 5, "logo": 77, "order": "XYZ", "zone": "../../etc/passwd", "mapping": "rm -rf", "nonsense": 1, "leagues": [["x"]], "delay": None})
-assert a2.cfg["bright"] == b and a2.cfg["order"] == "RGB" and a2.cfg["zone"] == "" and a2.cfg["mapping"] == "adafruit-hat-pwm"
+assert a2.cfg["bright"] == b and a2.cfg["order"] == "RGB" and a2.cfg["zone"] == "" and a2.cfg["mapping"] == "auto"
 a2.apply({"teams": [["NFL", str(i), "T%d" % i, "Team", "112233", "445566"] for i in range(30)]})
 assert len(a2.cfg["teams"]) == 30
+# how the panel is connected: a bonnet works itself out (3.8); before that it was picked by hand
+assert ticker_pi.MAPPINGS == tp_draw.MAPPINGS and ticker_pi.DEFAULT["mapping"] == "auto"
+for was, v, now in (("regular", 2, "auto"), ("adafruit-hat-pwm", 2, "auto"), ("adafruit-hat", 2, "adafruit-hat"), ("regular", 3, "regular"),
+                    ("adafruit-hat-pwm", 3, "adafruit-hat-pwm"), ("rm -rf", 3, "auto"), ("auto", 3, "auto")):
+    got = ticker_pi.clean_cfg(dict(c, mapping=was, cfgv=v))
+    assert got["mapping"] == now and got["cfgv"] == 3, (was, v, got["mapping"])
+a2.apply({"mapping": "regular"})
+assert a2.cfg["mapping"] == "regular" and ticker_pi.clean_cfg(a2.cfg)["mapping"] == "regular", "jumper wires picked on the phone page stay"
+a2.apply({"mapping": "auto"})
+
+
+def pins(joined, broken=False):
+    """A stand-in for the Pi's pinctrl: GPIO4 and GPIO18, joined by the bonnet's wire or not."""
+    st = {"4": ("ip", "pu"), "18": ("ip", "pn")}
+    log = []
+
+    def run(*a):
+        log.append(a)
+        if broken:
+            raise OSError("no pinctrl")
+        if a[0] == "set":
+            st[a[1]] = a[2:]
+            return ""
+        other = st["4" if a[1] == "18" else "18"]
+        mine = st[a[1]]
+        lev = mine[1] == "dh" if mine[0] == "op" else other[1] == "dh" if joined and other[0] == "op" else mine[1] == "pu"
+        return "%s: %s    %s | %s // GPIO%s = %s" % (a[1], mine[0], mine[1], "hi" if lev else "lo", a[1], "input" if mine[0] == "ip" else "output")
+    return run, st, log
+
+
+for joined, want, name in ((True, True, "adafruit-hat-pwm"), (False, False, "adafruit-hat")):
+    run, st, log = pins(joined)
+    assert tp_draw.bonnet_wire(run) is want
+    assert st == {"4": ("ip", "pu"), "18": ("ip", "pn")}, "both pins are let go again, so nothing pushes against the LED library"
+    assert tp_draw.pick_mapping("auto", lambda: tp_draw.bonnet_wire(pins(joined)[0])) == name
+run, st, log = pins(True, broken=True)
+assert tp_draw.bonnet_wire(run) is None and tp_draw.pick_mapping("auto", lambda: None) == "adafruit-hat", "when it cannot tell: the way that lights up on every bonnet"
+assert tp_draw.bonnet_wire(lambda *a: "18: ip    pn | hi // GPIO18 = input") is None and tp_draw.bonnet_wire(lambda *a: "") is None
+assert [tp_draw.pick_mapping(m, lambda: 1 / 0) for m in tp_draw.MAPPINGS[1:]] == list(tp_draw.MAPPINGS[1:]), "a hand-picked one is used as it is, nothing is tested"
+assert tp_draw.pick_mapping("nonsense", lambda: True) == "adafruit-hat-pwm" and tp_draw.pick_mapping(None, lambda: False) == "adafruit-hat"
+assert a2.state()["mapping"] == "auto" and a2.state()["mapping_now"] == "", "no panels here: nothing was worked out"
+print("bonnet: with the wire the smooth signal, without it the plain one, pins let go afterwards; old hand-picked settings move over")
 errs = []
 
 

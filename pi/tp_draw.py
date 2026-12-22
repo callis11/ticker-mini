@@ -7,8 +7,10 @@ letters (board/h8.fnt, h10.fnt) are used only for the smallest text, where smoot
 import functools
 import math
 import os
+import re
+import shutil
+import subprocess
 import threading
-import time
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFont
 
@@ -354,10 +356,60 @@ def _light(v):
     return L / 902.3 if L <= 8 else ((L + 16) / 116) ** 3
 
 
+MAPPINGS = ("auto", "adafruit-hat-pwm", "adafruit-hat", "regular")
+
+
+def _pinctrl(*a):
+    return subprocess.run(("pinctrl",) + a, capture_output=True, text=True, timeout=5).stdout
+
+
+def bonnet_wire(run=None):
+    """Is the bonnet's smooth-picture wire (the hole marked 4 joined to the hole marked 18) soldered?
+    True or False, or None when it cannot be told.  GPIO18 is read with a weak pull down and then a weak pull up while
+    GPIO4 is driven high and low: joined, it follows GPIO4 every time; alone, it only ever follows its own pull.
+    Both pins are left as inputs: with the wire in, the LED library drives GPIO18, and GPIO4 must not push against it."""
+    if run is None:
+        if not shutil.which("pinctrl"):
+            return None
+        run = _pinctrl
+    seen = []
+    try:
+        for _ in range(2):
+            for pull in ("pd", "pu"):
+                run("set", "18", "ip", pull)
+                for drive in ("dh", "dl"):
+                    run("set", "4", "op", drive)
+                    m = re.search(r"\|\s*(hi|lo)", run("get", "18") or "")
+                    seen.append(m[1] if m else "?")
+    except Exception as e:
+        print("bonnet check:", repr(e))
+        seen = []
+    finally:
+        for a in (("set", "4", "ip", "pu"), ("set", "18", "ip", "pn")):
+            try:
+                run(*a)
+            except Exception:
+                pass
+    if seen == ["hi", "lo", "hi", "lo"] * 2:
+        return True
+    if seen == ["lo", "lo", "hi", "hi"] * 2:
+        return False
+    return None
+
+
+def pick_mapping(want, wire):
+    """The LED library's name for how the panel is connected.  "auto" is a bonnet: with the wire found, the smooth
+    way; without it (or when it could not be told) the way that lights up on every bonnet."""
+    if want in MAPPINGS[1:]:
+        return want
+    return "adafruit-hat-pwm" if wire() is True else "adafruit-hat"
+
+
 class Panel:
     """Shows 128x64 pictures: on the real panels, in RGBMatrixEmulator, or nowhere (tests and the phone preview)."""
     def __init__(self, cfg, kind="auto"):
         self.last = blank()
+        self.mapping = ""               # how the panel is connected, once the real panels are running
         self.m = self.canvas = None
         self.kind = "none"
         self.level = -1
@@ -384,7 +436,9 @@ class Panel:
                 setattr(o, k, v)
             except Exception as e:                # an older library, or the emulator, without this setting
                 print("LED setting", k, "skipped:", e)
-        put("hardware_mapping", cfg.get("mapping") if cfg.get("mapping") in ("adafruit-hat-pwm", "adafruit-hat", "regular") else "adafruit-hat-pwm")
+        self.mapping = pick_mapping(cfg.get("mapping"), bonnet_wire) if kind != "emulator" else "regular"
+        print("panel connection:", cfg.get("mapping"), "->", self.mapping, flush=True)
+        put("hardware_mapping", self.mapping)
         put("gpio_slowdown", max(0, min(5, int(cfg.get("slowdown", 2)))))
         put("pwm_bits", max(5, min(11, int(cfg.get("pwm_bits", 9)))))
         put("pwm_lsb_nanoseconds", max(50, min(300, int(cfg.get("pwm_lsb", 130)))))

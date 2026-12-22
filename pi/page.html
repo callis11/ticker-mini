@@ -127,7 +127,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <h2>Colours or picture look wrong</h2>
 <p class="note">If red shows as blue (or similar), pick another setting, then Restart.</p><select id="order"></select>
 <p class="note">Sparkles or shifted lines: try a slower signal. Everything here needs a Restart.</p><select id="slowdown"><option value="1">Signal: fast</option><option value="2">Signal: normal</option><option value="3">Signal: slow</option><option value="4">Signal: slowest</option></select>
-<p class="note">Dark panels or a faint shimmer: only if the small wire between GPIO4 and GPIO18 was not soldered, pick the second one.</p><select id="mapping"><option value="adafruit-hat-pwm">Wire soldered (smoothest)</option><option value="adafruit-hat">No wire</option><option value="regular">No bonnet: jumper wires, or a Triple Bonnet</option></select>
+<p class="note">How the panel is connected. Leave it on the first one: every time it starts, the ticker checks whether the bonnet's small wire (hole 4 to hole 18) is soldered and uses the smoother signal when it is. <b id="mapnow"></b></p><select id="mapping"><option value="auto">Bonnet: works it out by itself</option><option value="adafruit-hat-pwm">Bonnet, wire soldered (smoothest)</option><option value="adafruit-hat">Bonnet, no wire</option><option value="regular">No bonnet: jumper wires, or a Triple Bonnet</option></select>
 <div class="wrap" style="margin-top:8px"><button class="btn q" data-a="panels">Show the panel test</button></div></details>
 </section>
 </div>
@@ -148,7 +148,9 @@ var PIN='';try{PIN=localStorage.getItem('tickerPin')||''}catch(e){}
 function api(u,o){o=o||{};o.headers={'X-Pin':PIN};return fetch(u,o).then(function(r){if(r.status==403){return r.text().then(function(t){askPin(t=='LOCKED'?'Too many wrong tries. Wait 5 minutes, then try again.':(PIN?'That PIN is not right.':''));throw 'pin'})}return r})}
 function askPin(why){$('pinbox').hidden=false;$('pinmsg').textContent=why||'';$('pinin').focus()}
 $('pingo').onclick=function(){PIN=$('pinin').value.trim();try{localStorage.setItem('tickerPin',PIN)}catch(e){}$('pinbox').hidden=true;load()};
-function send(o){return api('/set',{method:'POST',body:JSON.stringify(o)}).then(function(r){return r.json()}).then(function(j){S=j;draw()}).catch(function(e){if(e!='pin')msg('Could not reach the ticker. Is your phone on the same Wi-Fi?')})}
+// A change that did not get through never reports success: what comes after send() only runs once the ticker has saved it.
+function send(o){return new Promise(function(ok){api('/set',{method:'POST',body:JSON.stringify(o)}).then(function(r){if(r.ok===false)throw 'http';return r.json()}).then(function(j){S=j;draw();ok(j)}).catch(function(e){if(e!='pin')msg('That did not get through. Is your phone on the same Wi-Fi as the ticker? Try again.');if(S)try{draw()}catch(x){}})})}
+function NF(x){return !x[1]&&(S.places_bad||[]).indexOf(x[0])>=0}
 function hr(h){return (h%12||12)+(h<12?' AM':' PM')}
 function go(t,focus){tab=t;try{localStorage.tab=t}catch(e){}T.forEach(function(x){$('p_'+x[0]).hidden=x[0]!=t});drawTabs();
  var top=$('top');if(top.getBoundingClientRect().top<0)top.scrollIntoView();if(focus)setTimeout(function(){var f=$(focus);if(f){f.scrollIntoView();if(f.focus)f.focus()}},50)}
@@ -156,7 +158,7 @@ function drawTabs(){var b=$('tabs');b.innerHTML='';T.forEach(function(x){var k=e
 function draw(){
  S.all_lg.forEach(function(x){LG[x[0]]=x[1]});SW.forEach(function(k){$(k).checked=!!S[k]});$('pwm_bits').value=S.pwm_bits>=10?11:S.pwm_bits>=8?9:7;
  $('pickrow').hidden=!S.pick;$('pickname').textContent=S.pick_name?'Showing '+S.pick_name:'Getting that game…';
- var lv=$('lives');lv.innerHTML='';LV.forEach(function(x){var b=el('button','chip'+(S.live==x[0]?' on':''),x[1]);b.onclick=function(){send({live:x[0]})};lv.appendChild(b);if(S.live==x[0])$('lhelp').textContent=x[2]});$('slowdown').value=S.slowdown;$('mapping').value=S.mapping;
+ var lv=$('lives');lv.innerHTML='';LV.forEach(function(x){var b=el('button','chip'+(S.live==x[0]?' on':''),x[1]);b.onclick=function(){send({live:x[0]})};lv.appendChild(b);if(S.live==x[0])$('lhelp').textContent=x[2]});$('slowdown').value=S.slowdown;$('mapping').value=S.mapping;$('mapnow').textContent=S.mapping!='auto'?'':S.mapping_now=='adafruit-hat-pwm'?'Right now: wire found, smoothest signal.':S.mapping_now=='adafruit-hat'?'Right now: no wire found. The picture works; the wire only takes out a faint shimmer.':'';
  $('ver').textContent='v'+S.v;
  $('welcome').hidden=S.welcomed!==false;
  var todo=[[S.teams.length>0,'Pick your teams','teams','add'],[PL().length>0,'Set your town for weather','screen','place']],td=$('todos');td.innerHTML='';
@@ -173,11 +175,11 @@ function draw(){
  if(S.teams.length>=S.max_teams&&$('pick').hidden)t.appendChild(el('p','note','That is the most. Remove one to add another.'));
  var l=$('leagues'),l2=$('leagues2');l.innerHTML='';l2.innerHTML='';S.all_lg.forEach(function(q){var g=q[0];var b=el('button','chip'+(S.leagues.indexOf(g)>=0?' on':''),LG[g]);b.onclick=function(){var a=S.leagues.slice(),i=a.indexOf(g);if(i>=0)a.splice(i,1);else a.push(g);send({leagues:a})};(S.all.indexOf(g)>=0&&MAIN.indexOf(g)>=0?l:l2).appendChild(b)});
  $('wifiname').textContent=S.wifi?'On the Wi-Fi called “'+S.wifi+'”':'On a cable, or a Wi-Fi set up before this ticker was installed';
- var pl=PL(),pb=$('places');pb.innerHTML='';pl.forEach(function(x,i){var r=el('div','row');var n=el('b','',x[1]||x[0]);n.appendChild(el('small','',x[1]?(i?x[0]:x[0]+' · bottom line'):'Looking that up…'));r.appendChild(n);
+ var pl=PL(),pb=$('places');pb.innerHTML='';pl.forEach(function(x,i){var r=el('div','row');var n=el('b','',x[1]||x[0]);n.appendChild(el('small','',x[1]?(i?x[0]:x[0]+' · bottom line'):NF(x)?'Not found. Remove it and try the ZIP code.':'Looking that up…'));r.appendChild(n);
   if(i){var u=el('button','btn q','↑');u.setAttribute('aria-label','Move up');u.onclick=function(){var a=pl.map(function(y){return y[0]});a.splice(i-1,0,a.splice(i,1)[0]);send({places:a})};r.appendChild(u)}
   var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+(x[1]||x[0]));b.onclick=function(){var a=pl.map(function(y){return y[0]});a.splice(i,1);send({places:a}).then(function(){msg('Removed '+(x[1]||x[0])+'.')})};r.appendChild(b);pb.appendChild(r)});
  $('padd').hidden=pl.length>=3;
- $('town').textContent=!pl.length?'No weather until you add a town. It saves when you tap Done.':pl.some(function(x){return !x[1]})?'Looking that up… give it a minute. If it stays blank, try the ZIP code.':pl.length>=3?'That is the most. Remove one to add another.':'';
+ $('town').textContent=!pl.length?'No weather until you add a town. It saves when you tap Done.':pl.some(NF)?'The ticker could not find one of these towns. Remove it (✕) and add the ZIP code, or the town with its state, like Lansing, MI.':pl.some(function(x){return !x[1]})?'Looking that up… give it a minute. If it stays blank, try the ZIP code.':pl.length>=3?'That is the most. Remove one to add another.':'';
  var sb=$('stocks');sb.innerHTML='';S.stocks.forEach(function(x,i){var q=S.quotes[x],bad=S.stocks_bad.indexOf(x)>=0,r=el('div','row'),n=el('b','',q?q[0]:S.stock_names[x]||x);
   n.appendChild(el('small','',bad?'No prices found for '+x+'. Check the symbol.':q?q[1]+'   '+q[2]:'Getting the price…'));r.appendChild(n);
   var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+x);b.onclick=function(){var a=S.stocks.slice();a.splice(i,1);send({stocks:a})};r.appendChild(b);sb.appendChild(r)});

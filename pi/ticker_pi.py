@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.7"
+VERSION = "3.8"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
@@ -36,6 +36,7 @@ LIVES = ("line", "full", "turns")        # while my team plays: their game + the
 MODES = ("mix", "sports", "weather", "trivia", "news", "stocks")
 BOTS = ("scores", "live", "weather", "stocks", "news", "clock", "off")
 LINE_PARTS = ("live", "scores", "weather", "news", "stocks", "clock")   # what the bottom line can carry, in this order
+MAPPINGS = ("auto", "adafruit-hat-pwm", "adafruit-hat", "regular")   # how the panel is connected ("auto": a bonnet, wire or not)
 LAYOUTS = ("line", "full")              # with a bottom line where a screen has room for it, or every screen full
 # The same settings as the small board (board/main.py), so a friend's settings carry straight over ...
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
@@ -51,14 +52,14 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            # ... and the new ones, for what only the Pi can do
            # (the extras start off: a friend's ticker is about their teams, last night's games, weather and trivia)
            "grid": False, "college_all": False, "detail": False, "cards": True, "standings": False, "rankings": False,
-           "news": False, "anim": True, "cfgv": 2,
+           "news": False, "anim": True, "cfgv": 3,
            # stocks and news headlines (3.3): both take a turn in Mix, and either can run along the bottom line
            "stocks_on": True, "stocks": ["^GSPC", "^DJI", "^IXIC"], "headlines": True, "topics": ["top"], "zone": "", "hw": "", "last_ip": "",
            "live": "line", "pick": None,
            # 3.4: the bottom line carries several things in turn (default: other scores, weather, news), and
            # "full" keeps it off every screen but my team's game
            "bots": ["scores", "weather", "news"], "layout": "line",
-           "mapping": "adafruit-hat-pwm", "slowdown": 2, "pwm_bits": 11, "pwm_lsb": 130}
+           "mapping": "auto", "slowdown": 2, "pwm_bits": 11, "pwm_lsb": 130}
 SWITCHES = ("stocks_on", "headlines", "logos", "alerts", "bot_all", "hold", "upsets", "close", "bigplays", "wxwarn", "auto_update", "setup_lock", "welcomed",
             "grid", "college_all", "detail", "cards", "standings", "rankings", "news", "anim")
 KEEP = ("order", "panel", "ap_key", "mapping", "slowdown", "pwm_bits", "pwm_lsb", "amps", "hw")   # belong to the parts, not the owner
@@ -100,7 +101,10 @@ def clean_cfg(d):
         if not isinstance(d.get("cfgv"), int) or d["cfgv"] < 2:      # before 3.2 the extras started on: start them off
             for k in ("grid", "college_all", "detail", "standings", "rankings", "news"):
                 c[k] = False
-            c["cfgv"] = 2
+        if not isinstance(d.get("cfgv"), int) or d["cfgv"] < 3:      # before 3.8 the bonnet's wire had to be picked by hand, and a
+            if c["mapping"] != "adafruit-hat":                       # ticker tried on loose jumper wires stayed set for them
+                c["mapping"] = "auto"
+        c["cfgv"] = 3
         if "live" not in d:                 # settings from before 3.1, or from a small board
             c["live"] = "full" if c["hold"] else "line"
             if c["pwm_bits"] == 9:
@@ -113,6 +117,8 @@ def clean_cfg(d):
     c["bots"] = clean_bots(c["bots"])
     if c["layout"] not in LAYOUTS:
         c["layout"] = "line"
+    if c["mapping"] not in MAPPINGS:
+        c["mapping"] = "auto"
     c["teams"] = clean_teams(c["teams"])
     c["places"] = [[str(p[0]), str(p[1]), p[2], p[3]] for p in c["places"] if isinstance(p, list) and len(p) == 4][:3]
     if not c["places"] and c["place"]:
@@ -215,6 +221,7 @@ class App:
         self.last, self.nexts, self.streaks, self.tstats = {}, {}, {}, {}
         self.details, self.tables, self.ranks, self.heads = {}, {}, {}, {}
         self.quotes, self.quotes_at, self.stocks_bad = {}, 0, []      # stock prices by symbol, when they came, symbols Yahoo does not know
+        self.no_place = set()                                         # towns typed in that the map service does not know
         self.stories = {}                                             # kind of news -> [(headline, whose)]
         self.stocki = 0
         self.wx, self.wxs, self.warns, self.warn_seen = None, {}, [], set()
@@ -291,14 +298,16 @@ class App:
                    quotes={q["sym"]: [q["name"], tp_data.price_text(q["price"]), tp_data.pct_text(q["pct"], True)] for q in self.stock_list()},
                    stock_picks=[list(x) for x in tp_data.STOCK_PICKS], max_stocks=tp_data.MAX_STOCKS, stock_names={x: tp_data.stock_name(x) for x in c["stocks"]}, topics=c["topics"],
                    all_topics=[[k, v[0]] for k, v in tp_data.NEWS.items()], pick_name=self.pick_name(), ip=self.ip, busy=list(self.lists),
-                   status=self.status(), wifi=c["ssid"], update="Version " + VERSION + (". " + self.upd_state if self.upd_state else ""))
+                   status=self.status(), wifi=c["ssid"], update="Version " + VERSION + (". " + self.upd_state if self.upd_state else ""),
+                   mapping_now=self.panel.mapping, places_bad=[p[0] for p in c["places"] if p[2] is None and p[0] in self.no_place])
         return out
 
     def status(self):
         s = "On for %s. " % (("%d days" % (self.up() // 86400)) if self.up() > 2 * 86400 else ("%d hours" % (self.up() // 3600)) if self.up() > 7200
                              else "%d minutes" % (self.up() // 60))
+        mine = {t[0] + t[1] for t in self.cfg["teams"]}
         s += "%d games held, %d live. %d of %d teams' records loaded. %s " % (
-            sum(len(v) for v in self.boards.values()), len(self.live()), len(self.tstats), len(self.cfg["teams"]), self.logo_words())
+            sum(len(v) for v in self.boards.values()), len(self.live()), sum(1 for k in self.tstats if k in mine), len(mine), self.logo_words())
         try:
             with open("/sys/class/thermal/thermal_zone0/temp") as f:
                 s += "Temperature %d°F. " % (int(f.read()) / 1000 * 9 / 5 + 32)
@@ -375,7 +384,7 @@ class App:
             self.replan = True
         elif k == "tone" and v in (0, 1, 2) or k == "amps" and v in (0, 2, 3, 4, 5, 10) or k == "bot" and v in BOTS or \
                 k == "night" and v in ("off", "dim") or k == "order" and v in self.d.ORDERS or \
-                k == "mapping" and v in ("adafruit-hat-pwm", "adafruit-hat", "regular") or k == "slowdown" and v in (0, 1, 2, 3, 4) or \
+                k == "mapping" and v in MAPPINGS or k == "slowdown" and v in (0, 1, 2, 3, 4) or \
                 k == "pwm_bits" and v in range(5, 12):
             c[k] = v
             if k == "bot":                                             # an older phone page, or a small board's settings
@@ -994,6 +1003,7 @@ class App:
                         self.sync_first()
                         self.dirty = time.monotonic()
                         self.replan = True
+                    (self.no_place.discard if r else self.no_place.add)(p[0])
                     return 120
                 out.append(("loc:" + p[0], tp_data.locate, (p[0],), found))
             else:

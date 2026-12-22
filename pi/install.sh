@@ -106,7 +106,7 @@ sys.path.insert(0, "/opt/scoreboxticker/pi")
 import ticker_pi
 c = ticker_pi.load_cfg()
 c["slowdown"] = max(c["slowdown"], int(os.environ["SLOW"]))
-c["mapping"] = "regular" if os.environ["WIRES"] == "1" else "adafruit-hat-pwm" if c["mapping"] == "regular" else c["mapping"]
+c["mapping"] = "regular" if os.environ["WIRES"] == "1" else "auto" if c["mapping"] == "regular" else c["mapping"]
 ticker_pi.save_cfg(c)
 PYEND
 

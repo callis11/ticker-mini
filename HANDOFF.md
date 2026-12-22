@@ -42,6 +42,32 @@ Dec 21, first real Pi 3B+ (`scoreboxpi`, 192.168.4.75, Trixie): pins all fine by
 a 3 A plug, cable suspected. install.sh adjusted for Trixie (netplan / cloud-init Wi-Fi) and stops when power is low; ran fine Dec 21. Andrew now plans ONE P2.5 128x64 panel (320 x 160 mm,
 AliExpress) per ticker: same dots, no software change; the seam bracket does not fit it, a new Pi holder is needed (wants a photo of the back). Bonnet due Dec 22.
 
+**3.8 (Dec 22, afternoon): new-user walk-through of both versions, then a read of the code. Andrew: "I am not going to be able to really test
+this out. I need you to run through them as a new user ... then go through the code".** Method: the real program from an empty card with a
+stand-in ESPN and a stand-in for nmcli, driven like a friend's phone (Playwright, 390 px): setup page -> wrong password -> right password ->
+PIN -> welcome -> teams, towns, message, every mode / layout / bottom-line / logo choice -> every Settings button -> plug pulled -> Move to a
+new Wi-Fi -> Erase everything. Found and fixed:
+- **Writing over the logos in live games** (the 3.6 complaint, still there for live states): every college basketball game ("4:31 2ND HALF"),
+  "1ST INTERMISSION", "SHOOTOUT", "DELAYED", "4TH & INCHES", "BOT 10TH", "POSTPONED". `tp_screens.shorter / fit / fitted`: the words are said
+  shorter a step at a time before they may run over anything ("2ND", "1ST INT", "SO", "DELAY", "4TH&IN", "BOT 10", "PPD"), then cut as the last
+  resort. Used by `sports`, `_wide`, `_cell`. New permanent test `pi/test/overlap.py` (run by run_tests section 1): ~100,000 game screens
+  (7 leagues x states x scores x lines x channels x every logo size x the 4-game grid), no lit dot may fall inside a logo's box or on the edge.
+- **WI-FI SETUP screen: "SCAN, OR JOIN" ran under the code to scan** (the first screen a friend sees). Now sized to the room; test `code_clear`.
+- **The bonnet works itself out: `mapping` "auto" (new default).** Before, "adafruit-hat-pwm" was the default and needs the GPIO4-GPIO18 wire:
+  an unsoldered bonnet stayed DARK. `tp_draw.bonnet_wire()` (pinctrl: GPIO18 read with pull-down then pull-up while GPIO4 is driven high / low;
+  both left as inputs so nothing fights the LED library) -> `pick_mapping`: wire found = adafruit-hat-pwm, not found or unsure = adafruit-hat
+  (lights on every bonnet). Settings > Advanced shows which it found (`mapping_now`). Hand-picked values still work. **cfgv 3 moves old
+  "adafruit-hat-pwm" and "regular" settings to "auto" once** (Pi 1 was installed with `--wires`; both gifts are on bonnets). Jumper wires again:
+  Settings > Advanced > "No bonnet", or install.sh `--wires`. `pi/check.py` now runs with the bonnet on (4 and 18 let go of each other) and
+  says whether the wire is soldered. NOT TESTED ON HARDWARE: no Pi with a bonnet was reachable from here; the logic is tested with a stand-in pinctrl.
+- **Phone page told lies when a change did not get through:** `send()` swallowed the failure, so "Added Lions." showed and "+ Add a team" stayed
+  hidden. `send()` now only resolves once the ticker saved it; a failure says so and redraws.
+- A town the map service does not know said "Looking that up..." for ever: now "Not found. Remove it and try the ZIP code." (`places_bad`).
+- Status said "7 of 6 teams' records loaded" after removing a team: counts only current teams.
+- Upset card: the red line sat against the red frame; moved a dot left. Unused imports / a dead variable removed (pyflakes clean).
+Walk notes that are NOT bugs: the to-do card is hidden from the start because a new ticker already has the five Michigan teams and the ZIP
+typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stand-in's team names read "The Lions".
+
 **3.7 (Dec 22): phone page recovers if it opened while the ticker was restarting** (Andrew: "+ Add a team" showed no leagues: the
 page had no settings yet, `S` null). `load()` retries every 4 s until it has them; "+ Add a team" fetches them first instead of failing.
 
@@ -116,6 +142,12 @@ control app: shows, alerts editor, karaoke, ParlayLabs, five looks; far too much
    alike, everything else passes. Probably that older MicroPython; not proven. Run it once with the build named in that file.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.15 (Dec 22, 2026): game states between the logos are whole words.** Found in the new-user walk-through (see Pi 3.8
+  above): the board cut words where the Pi wrote over logos: "2ND HAL" in every college basketball game, "HALFTI" at every
+  halftime with big logos, "1ST&GO", "4TH&INC", "INTERMI", "BOTTO", "POSTPO"; medium logos lost the inning ("BOTTOM ").
+  `tk_screens.tight(g, t, room)`: as it is when it fits, else shorter a step at a time (`SHORT`: HALF, 2ND, INT, SO, DELAY,
+  PPD, BOT, 1ST&G, 4TH&IN), cut only at the very end. "END OF 3RD" reads END / 3RD. Test: `test/t_tight.py` (run.sh 1e).
+  Nothing else in `board/` was touched (pyflakes: four unused imports, left alone on purpose the day the gifts go out).
 - **v2.14 (Dec 20, 2026): logos no longer flip to their badge; channel names shortened cleanly.** Andrew: a logo
   flipped back and forth with its stand-in badge. A logo load that hit MemoryError showed the badge for that frame
   and the logo the next (worse since 2.12's 34 KB reserve). `Gfx.logo` now reads into four fixed buffers made at
