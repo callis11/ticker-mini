@@ -153,6 +153,8 @@ def sports(app, g, size=None):
         return _names(im, app, g)
     size = 48 if lg == 48 else 38
     cy = 38 if lg == 48 else 31
+    if lg == 48 and g.state == "pre" and any(width(t, "b10") > W - 2 * size - 1 for t in (g.odds.upper(), "O/U " + g.ou if g.ou else "")):
+        size = 40                  # the line and over/under need more middle than big logos leave: a little smaller, never over them
     app.logos.draw(im, g.lg, g.a, 0, cy, size)
     app.logos.draw(im, g.lg, g.h, W - size, cy, size)
     x0, x1 = size, W - size
