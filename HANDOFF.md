@@ -73,7 +73,17 @@ Pi 2 (`scoreboxpi2`) still unknown ("not loading up"). The Interstate at 192.168
 Walk notes that are NOT bugs: the to-do card is hidden from the start because a new ticker already has the five Michigan teams and the ZIP
 typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stand-in's team names read "The Lions".
 
-**3.9 (Dec 22, about 3:20 PM): crisp letters, and "Which games". On main, NOT SIGNED YET** (this chat had no key: run `pi/release.py KEY` on it, or
+**3.10 (Dec 22, about 3:45 PM): 3.9 below plus a steadier picture, SIGNED AND RELEASED (`pi/release/`).** Two chats were working at once: this one
+(has the release key on Andrew's laptop, the test rigs) and the one that wrote 3.9 (no key). Andrew here: "the board is flickering some" and the text is
+"very hard to read". Read from the lit ticker (scoreboxpi2, 192.168.4.95) at 3:35 PM: **still 3.5**, `pwm_bits` 9, mapping adafruit-hat-pwm, brightness 55,
+no power dips logged: none of 3.6-3.9 had reached a panel yet. 3.9 passed every Pi check here, including the ~100,000-screen overlap test, as pushed.
+- `pwm_bits` default 11 -> **8**, what the bar ticker runs on the same panels (`SMOOTH["normal"]` in bar-ticker/ticker.py; dither 1 and 130 ns were
+  already the same). Rough sums for 128x64 on a Pi 3B+ at slowdown 2: 11 shades is ~75 pictures a second (visible flicker), 9 ~170, 8 ~235.
+  cfgv 4 brings 9 and 11 down to 8 once; Settings > Advanced > Picture: Steady (8, the usual) / Best shading (11, can flicker) / Steadiest (7).
+  NOT YET SEEN ON THE PANEL. If it still flickers: Advanced > Signal: fast (slowdown 1), then a photo / the Status line.
+- Version is 3.10, not 3.9, because 3.9 may have been put on a ticker by install.sh before it was signed (a signed 3.9 would then be skipped).
+
+**3.9 (Dec 22, about 3:20 PM): crisp letters, and "Which games". Never released under this number: it went out inside 3.10.** (this chat had no key: run `pi/release.py KEY` on it, or
 run install.sh on the ticker after `sudo sbt unlock`). Only run on a computer; all Pi checks pass.
 - Andrew's photo of the first bonnet + P2.5 panel (scoreboxpi2 / 192.168.4.95: picture complete, E bridged to 8): "The font is terrible". The half-lit edge
   dots of the smooth Barlow letters glow on the panel and fill small letters in. `tp_draw.CRISP` now draws every size up to b18 in the dot letters h8 / h10 /

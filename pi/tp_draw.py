@@ -472,7 +472,7 @@ class Panel:
         print("panel connection:", cfg.get("mapping"), "->", self.mapping, flush=True)
         put("hardware_mapping", self.mapping)
         put("gpio_slowdown", max(0, min(5, int(cfg.get("slowdown", 2)))))
-        put("pwm_bits", max(5, min(11, int(cfg.get("pwm_bits", 9)))))
+        put("pwm_bits", max(5, min(11, int(cfg.get("pwm_bits", 8)))))
         put("pwm_lsb_nanoseconds", max(50, min(300, int(cfg.get("pwm_lsb", 130)))))
         put("pwm_dither_bits", 1)
         put("brightness", max(5, min(100, int(cfg.get("bright", 75)))))

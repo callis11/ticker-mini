@@ -118,7 +118,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <button class="btn r" data-a="reset" style="width:100%">Erase everything</button>
 <p class="note">For giving the ticker to someone else. Forgets the Wi-Fi and puts every setting back the way it came. Team logos stay.</p>
 <details><summary>Advanced</summary>
-<h2>Picture</h2><p class="note">Best shading shows logos with the smoothest colours. If the picture seems to flicker, pick the next one. It needs a Restart.</p><select id="pwm_bits"><option value="11">Best shading</option><option value="9">Balanced</option><option value="7">Steadiest (for filming it)</option></select>
+<h2>Picture</h2><p class="note">Steady is the usual one, the same as the big bar ticker. Best shading gives logos more shades of colour, but the picture can flicker. It needs a Restart.</p><select id="pwm_bits"><option value="8">Steady (the usual)</option><option value="11">Best shading (can flicker)</option><option value="7">Steadiest (for filming it)</option></select>
 <h2>Colour</h2><p class="note">LED panels lean blue. Natural suits most rooms; pick the one that looks best to you.</p><select id="tone"><option value="0">Cool (the panel's own colours)</option><option value="1">Natural</option><option value="2">Warm</option></select>
 <h2>Power plug</h2><p class="note">The ticker keeps its light within what its plug can give, so it never flickers or restarts on bright screens. The plug it came with is 4 A. If it ever flickers, pick the next one down.</p><select id="amps"><option value="3">3 A</option><option value="4">4 A (the one it came with)</option><option value="5">5 A</option><option value="10">10 A</option><option value="0">No limit</option></select>
 <h2>Replacing an older ticker?</h2><p class="note">Copy your teams, towns and settings from it. Both have to be on and on this Wi-Fi. Its address shows on its screen when it is plugged in.</p>
@@ -157,7 +157,7 @@ function go(t,focus){tab=t;try{localStorage.tab=t}catch(e){}T.forEach(function(x
  var top=$('top');if(top.getBoundingClientRect().top<0)top.scrollIntoView();if(focus)setTimeout(function(){var f=$(focus);if(f){f.scrollIntoView();if(f.focus)f.focus()}},50)}
 function drawTabs(){var b=$('tabs');b.innerHTML='';T.forEach(function(x){var k=el('button',x[0]==tab?'on':'');k.appendChild(el('span','',x[1]));k.appendChild(document.createTextNode(x[2]));k.onclick=function(){go(x[0])};b.appendChild(k)})}
 function draw(){
- S.all_lg.forEach(function(x){LG[x[0]]=x[1]});SW.forEach(function(k){$(k).checked=!!S[k]});$('pwm_bits').value=S.pwm_bits>=10?11:S.pwm_bits>=8?9:7;
+ S.all_lg.forEach(function(x){LG[x[0]]=x[1]});SW.forEach(function(k){$(k).checked=!!S[k]});$('pwm_bits').value=S.pwm_bits>=10?11:S.pwm_bits>=8?8:7;
  $('pickrow').hidden=!S.pick;$('pickname').textContent=S.pick_name?'Showing '+S.pick_name:'Getting that game…';
  var lv=$('lives');lv.innerHTML='';LV.forEach(function(x){var b=el('button','chip'+(S.live==x[0]?' on':''),x[1]);b.onclick=function(){send({live:x[0]})};lv.appendChild(b);if(S.live==x[0])$('lhelp').textContent=x[2]});$('slowdown').value=S.slowdown;$('mapping').value=S.mapping;$('mapnow').textContent=S.mapping!='auto'?'':S.mapping_now=='adafruit-hat-pwm'?'Right now: wire found, smoothest signal.':S.mapping_now=='adafruit-hat'?'Right now: no wire found. The picture works; the wire only takes out a faint shimmer.':'';
  $('ver').textContent='v'+S.v;

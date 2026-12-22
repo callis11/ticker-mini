@@ -413,7 +413,10 @@ assert ticker_pi.clean_cfg(dict(c, grid=True))["grid"] is True, "after that, the
 assert c["stocks_on"] and c["stocks"] == ["^GSPC", "^DJI", "^IXIC"] and c["headlines"] and c["topics"] == ["top"], "older settings gain stocks and news"
 j = ticker_pi.clean_cfg(dict(c, stocks="x", topics=[5, "tech", "zzz"], stocks_on="yes"))
 assert j["stocks"] == c["stocks"] and j["topics"] == ["tech"] and j["stocks_on"] is True
-assert c["live"] == "full" and c["pwm_bits"] == 11 and ticker_pi.clean_cfg(dict(c, pwm_bits=9))["pwm_bits"] == 9
+assert c["live"] == "full" and c["pwm_bits"] == 8, "the steady picture (what the bar ticker runs) is the usual one"
+for was, v, now in ((11, 3, 8), (9, 3, 8), (9, None, 8), (7, 3, 7), (11, 4, 11), (9, 4, 9)):      # 3.10: flicker seen on the first real panel
+    got = ticker_pi.clean_cfg({k: x for k, x in dict(c, pwm_bits=was, cfgv=v).items() if x is not None})
+    assert got["pwm_bits"] == now and got["cfgv"] == 4, (was, v, got["pwm_bits"])
 assert ticker_pi.clean_cfg(dict(c, live="x", pick=[1]))["live"] == "line"
 assert ticker_pi.clean_cfg(dict(c, amps=3))["amps"] == 3, "but the owner's own choice on the Pi stays"
 d = os.environ["SBT_DATA"]
@@ -436,7 +439,7 @@ assert ticker_pi.MAPPINGS == tp_draw.MAPPINGS and ticker_pi.DEFAULT["mapping"] =
 for was, v, now in (("regular", 2, "auto"), ("adafruit-hat-pwm", 2, "auto"), ("adafruit-hat", 2, "adafruit-hat"), ("regular", 3, "regular"),
                     ("adafruit-hat-pwm", 3, "adafruit-hat-pwm"), ("rm -rf", 3, "auto"), ("auto", 3, "auto")):
     got = ticker_pi.clean_cfg(dict(c, mapping=was, cfgv=v))
-    assert got["mapping"] == now and got["cfgv"] == 3, (was, v, got["mapping"])
+    assert got["mapping"] == now and got["cfgv"] == 4, (was, v, got["mapping"])
 a2.apply({"mapping": "regular"})
 assert a2.cfg["mapping"] == "regular" and ticker_pi.clean_cfg(a2.cfg)["mapping"] == "regular", "jumper wires picked on the phone page stay"
 a2.apply({"mapping": "auto"})

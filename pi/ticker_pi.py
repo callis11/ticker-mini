@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.9"
+VERSION = "3.10"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
@@ -53,7 +53,7 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            # ... and the new ones, for what only the Pi can do
            # (the extras start off: a friend's ticker is about their teams, last night's games, weather and trivia)
            "grid": False, "college_all": False, "detail": False, "cards": True, "standings": False, "rankings": False,
-           "news": False, "anim": True, "cfgv": 3,
+           "news": False, "anim": True, "cfgv": 4,
            # stocks and news headlines (3.3): both take a turn in Mix, and either can run along the bottom line
            "stocks_on": True, "stocks": ["^GSPC", "^DJI", "^IXIC"], "headlines": True, "topics": ["top"], "zone": "", "hw": "", "last_ip": "",
            "live": "line", "pick": None,
@@ -62,7 +62,7 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            "bots": ["scores", "weather", "news"], "layout": "line",
            # 3.9: which games take turns: my teams', live, close, coming up, finished
            "show": ["mine", "live", "next", "done"],
-           "mapping": "auto", "slowdown": 2, "pwm_bits": 11, "pwm_lsb": 130}
+           "mapping": "auto", "slowdown": 2, "pwm_bits": 8, "pwm_lsb": 130}
 SWITCHES = ("stocks_on", "headlines", "logos", "alerts", "bot_all", "hold", "upsets", "close", "bigplays", "wxwarn", "auto_update", "setup_lock", "welcomed",
             "grid", "college_all", "detail", "cards", "standings", "rankings", "news", "anim")
 KEEP = ("order", "panel", "ap_key", "mapping", "slowdown", "pwm_bits", "pwm_lsb", "amps", "hw")   # belong to the parts, not the owner
@@ -107,11 +107,11 @@ def clean_cfg(d):
         if not isinstance(d.get("cfgv"), int) or d["cfgv"] < 3:      # before 3.8 the bonnet's wire had to be picked by hand, and a
             if c["mapping"] != "adafruit-hat":                       # ticker tried on loose jumper wires stayed set for them
                 c["mapping"] = "auto"
-        c["cfgv"] = 3
         if "live" not in d:                 # settings from before 3.1, or from a small board
             c["live"] = "full" if c["hold"] else "line"
-            if c["pwm_bits"] == 9:
-                c["pwm_bits"] = 11
+        if not isinstance(d.get("cfgv"), int) or d["cfgv"] < 4:      # 3.10: seen on the first real panel, 9 and 11 shades flicker
+            c["pwm_bits"] = min(c["pwm_bits"], 8)                    # on a Pi 3; 8 is what the bar ticker runs (steady)
+        c["cfgv"] = 4
     if c["live"] not in LIVES:
         c["live"] = "line"
     if isinstance(d, dict) and d and not isinstance(d.get("bots"), list):   # from before 3.4, or a small board: one thing
