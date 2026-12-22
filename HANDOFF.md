@@ -65,6 +65,11 @@ new Wi-Fi -> Erase everything. Found and fixed:
 - A town the map service does not know said "Looking that up..." for ever: now "Not found. Remove it and try the ZIP code." (`places_bad`).
 - Status said "7 of 6 teams' records loaded" after removing a team: counts only current teams.
 - Upset card: the red line sat against the red frame; moved a dot left. Unused imports / a dead variable removed (pyflakes clean).
+Released and checked from GitHub the way a ticker does it (Dec 22, ~4 PM): Pi 3.8 (`pi/release/`, 19 files) and board 2.15 (`release/`, 22 files),
+both at commit 4697ca0, signatures good, every file's size and fingerprint right. Both test suites pass.
+Andrew's Pi 1 read at that time (192.168.4.84, Wi-Fi SpartanHouse): **still 3.5** (never tapped the update since), `mapping` "regular", ZIP 48864 Okemos,
+no PIN, 105 games, 894 logos, 124 F, no download problems. It needs "Check for an update now" (3.5 -> 3.8 moves it to the bonnet setting).
+Pi 2 (`scoreboxpi2`) still unknown ("not loading up"). The Interstate at 192.168.4.65 did not answer (off, or a new address).
 Walk notes that are NOT bugs: the to-do card is hidden from the start because a new ticker already has the five Michigan teams and the ZIP
 typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stand-in's team names read "The Lions".
 
