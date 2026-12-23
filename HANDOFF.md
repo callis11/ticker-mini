@@ -90,6 +90,23 @@ typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stan
   a Pi 3B+ with Trixie, and not proven to be what the eye sees. Test first on any Pi 3B+ (no panel needed: compare the CPU3 column of
   `/proc/interrupts` before and after), keep wired Ethernet working if a cable is in, and add an automatic undo. Do not send it blind.
 
+**Dec 22, 11:20 PM: Andrew has his card reader and asked for the patched-kernel steps.** He has not said whether a ticker is back in his hands; the
+steps only work on one that is (at his house, on his Wi-Fi, SSH as `pi`). What he was given, and why each part is the way it is:
+- Order: (1) update to 3.14 and look; (2) Status lines; (3) the USB switch, watched, which is the real test of it; only then (4) copy the whole card
+  to a file with the reader (Win32 Disk Imager, Read), (5) the library guide's Option 2 kernel (6.18.24, two tarballs he downloads himself from the
+  guide's mega.nz links: we cannot fetch or vouch for them), (6) check, (7) lock again. Anything wrong: write the copy back.
+- **`cmdline.txt` is left alone.** The guide's patch keeps GPU interrupts on cores 0 and 1 (read it: `gpu_irq_cpus[] = { 0, 1 }`), so our `isolcpus=3`
+  is enough. Its longer line isolates cores 2 AND 3 (our program expects three free cores) and adds `idle=poll` (every core spinning: heat, in a wood box).
+- Extraction is not the guide's bare `tar -xzf ... -C /`: boot part with `--no-same-owner --exclude=cmdline.txt --exclude=config.txt` (a cmdline from
+  someone else's card names the wrong root and the Pi does not start); root part with `--keep-directory-symlink --no-overwrite-dir --no-same-owner`
+  (on Trixie `/lib` is a link to `/usr/lib`, and plain tar replaces such a link with a folder if the archive lists `lib/`, which kills the system).
+  `kernel8.img` is copied to `kernel8.stock` first.
+- **Not known, to watch for:** whether `sudo sbt lock` (overlayroot, built into the initramfs for the packaged kernel) still gives a read-only card
+  under a kernel that is not a package: check `findmnt -no FSTYPE /` says `overlay` after locking. Whether the Option 2 build includes the Pi 3 patch:
+  3.14's Status line ("The panel's core is interrupted ...") shows it, USB and mmc should vanish from it.
+- **Small bug to fix at the next release:** `core_free()` looks for the exact text `isolcpus=3`, so any longer form of that setting (the guide's, or the
+  one-line `sed` Andrew was given on Dec 22) makes Status say the fourth core is NOT set aside when it is.
+
 **3.14 (Dec 22, about 10:10 PM), by the chat with the key: what interrupts the LED core is counted, and a switch (OFF unless turned on) for a Pi 3's
 USB side.** Andrew, 9:47 PM: no spare Pi 3B+ to test on, and no Pi 4. So the idea above could only be tried on the gifts themselves, and it went out in a
 form that changes nothing on a panel by itself. **None of this has run on a real Pi 3B+.**
