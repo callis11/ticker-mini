@@ -536,7 +536,7 @@ def teams(app, page=0):
     names = [t[3] for t in app.cfg["teams"]]
     for t in app.cfg["teams"]:
         st = app.tstats.get(t[0] + t[1])
-        if st:
+        if st and app.in_season(t):                         # a team whose season is over is left off until it has a game
             nm = t[3].upper()
             if names.count(t[3]) > 1:
                 nm += {"CFB": " FB", "CBB": " BB"}.get(t[0], " " + t[0])
@@ -564,7 +564,7 @@ def teams(app, page=0):
 
 
 def teams_pages(app):
-    return max(1, (sum(1 for t in app.cfg["teams"] if app.tstats.get(t[0] + t[1])) + 3) // 4)
+    return max(1, (sum(1 for t in app.cfg["teams"] if app.tstats.get(t[0] + t[1]) and app.in_season(t)) + 3) // 4)
 
 
 def short_name(t):

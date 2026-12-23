@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.18"
+VERSION = "3.19"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
@@ -43,7 +43,7 @@ SPEEDS = {1: 25, 2: 33, 3: 50}           # how fast the bottom line goes by, in 
 LAYOUTS = ("line", "full")              # with a bottom line where a screen has room for it, or every screen full
 # The same settings as the small board (board/main.py), so a friend's settings carry straight over ...
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
-           "mode": "mix", "bright": 75, "amps": 4, "tone": 1, "logo": 48, "logos": True, "alerts": True,
+           "mode": "mix", "bright": 75, "amps": 4, "tone": 1, "logo": 40, "logos": True, "alerts": True,
            "teams": [["CFB", "127", "MSU", "Michigan St", "18453b", "ffffff"], ["CBB", "127", "MSU", "Michigan St", "18453b", "ffffff"],
                      ["NFL", "8", "DET", "Lions", "0076b6", "bbbbbb"], ["MLB", "6", "DET", "Tigers", "0c2340", "fa4616"],
                      ["NBA", "8", "DET", "Pistons", "c8102e", "1d42ba"]],
@@ -55,7 +55,7 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            # ... and the new ones, for what only the Pi can do
            # (the extras start off: a friend's ticker is about their teams, last night's games, weather and trivia)
            "grid": False, "college_all": False, "detail": False, "cards": True, "standings": False, "rankings": False,
-           "news": False, "anim": True, "cfgv": 6,
+           "news": False, "anim": True, "cfgv": 7,
            # stocks and news headlines (3.3): both take a turn in Mix, and either can run along the bottom line
            "stocks_on": True, "stocks": ["^GSPC", "^DJI", "^IXIC"], "headlines": True, "topics": ["top"], "outlets": ["fox"], "zone": "", "hw": "", "last_ip": "",
            "live": "line", "pick": None,
@@ -135,7 +135,11 @@ def clean_cfg(d):
                                                                      # so the picture stays as bright as it was
         if not isinstance(d.get("cfgv"), int) or d["cfgv"] < 6:      # 3.16: Dec 23, on a real Pi 3B+, switching the USB side off
             c["quiet"] = True                                        # took 2,036 interrupts a second off the LED core and the
-        c["cfgv"] = 6                                                # flicker went ("that did it"): on for everyone, once
+                                                                     # flicker went ("that did it"): on for everyone, once
+        if not isinstance(d.get("cfgv"), int) or d["cfgv"] < 7:      # 3.19: "With a bottom line" now puts it under the games too,
+            if c["layout"] == "line" and c["logo"] == 48:            # which big logos leave no room for (before, big logos
+                c["logo"] = 40                                       # quietly kept games full screen and the switch looked
+        c["cfgv"] = 7                                                # broken): the setting says what the panel shows
     if c["live"] not in LIVES:
         c["live"] = "line"
     if isinstance(d, dict) and d and not isinstance(d.get("bots"), list):   # from before 3.4, or a small board: one thing
@@ -448,6 +452,8 @@ class App:
         elif k == "logo" and v in (0, 40, 48):
             c[k] = v
             c["logos"] = v != 0
+            if v == 48:
+                c["layout"] = "full"                          # big logos fill the screen: no room under them for a bottom line
             self.replan = True
         elif k == "tone" and v in (0, 1, 2) or k == "amps" and v in (0, 2, 3, 4, 5, 10) or k == "bot" and v in BOTS or \
                 k == "night" and v in ("off", "dim") or k == "order" and v in self.d.ORDERS or \
@@ -473,6 +479,8 @@ class App:
             self.usb_wait, self.usb_note, self.hush_due = False, "", 0.0      # asked (again): look at it afresh, now
         elif k == "layout" and v in LAYOUTS:
             c[k] = v
+            if v == "line" and c["logo"] == 48:
+                c["logo"] = 40                                # the bottom line goes under the games too: the logos make room
             self.replan = True
         elif k == "delay":
             c[k] = max(0, min(120, int(v)))
@@ -744,6 +752,20 @@ class App:
             if g.when > now - 3 * 3600:
                 return g
         return None
+
+    def in_season(self, t, now=None):
+        """Is this team worth a screen of its own just now: playing, a game within five weeks, or one in the last four days.
+        A team whose season is over is not shown again until it has a game (Andrew, Dec 23, of Michigan State football with
+        no bowl: "we dont need to see it until august unless they are in a bowl").  Five weeks, not "any game": next season's
+        opener is on the schedule months ahead."""
+        key, now = t[0] + t[1], now or time.time()
+        g = self.my_game(t)
+        if g is not None and g.state != "post" and not g.off:
+            return True
+        if any(now - 3 * 3600 < g.when < now + 35 * 86400 for g in self.nexts.get(key) or ()):
+            return True
+        la = self.last.get(key)
+        return la is not None and 0 <= now - la.when < 4 * 86400
 
     def relevant(self, g, now, mine):
         if g.state == "in" or not g.when:
@@ -1554,13 +1576,13 @@ class App:
         c = self.cfg
         cards, tables, heads, fields = [], [], [], []
         if c["cards"] and "mine" in c["show"]:
-            for t in c["teams"]:
-                if t[0] + t[1] in self.tstats:
-                    one = [("card", t, 8)]
-                    if len([g for g in self.nexts.get(t[0] + t[1]) or () if g.when > time.time()]) >= 2:
-                        one.append(("sched", t, 6))
-                    cards.append(one)
-            if len(c["teams"]) > 1 and self.tstats:
+            on = [t for t in c["teams"] if t[0] + t[1] in self.tstats and self.in_season(t)]
+            for t in on:
+                one = [("card", t, 8)]
+                if len([g for g in self.nexts.get(t[0] + t[1]) or () if g.when > time.time()]) >= 2:
+                    one.append(("sched", t, 6))
+                cards.append(one)
+            if len(on) > 1:
                 cards.insert(0, [("teams", i, 7) for i in range(self.scr.teams_pages(self))])
         if c["rankings"]:
             tables += [[("rank", lg, 22)] for lg in ("CFB", "CBB") if lg in c["leagues"] and self.ranks.get(lg)]
@@ -1589,7 +1611,7 @@ class App:
     def draw(self, kind, data, el, dur, low):
         s = self.scr
         if kind in ("sports", "main"):
-            return s.sports(self, self.find(data), 40 if kind == "main" else None)
+            return s.sports(self, self.find(data), 40 if kind == "main" or low else None)
         if kind in ("play", "leaders", "stats", "scoring", "winprob"):
             g = self.find(data)
             d = self.details.get(g.id)
@@ -1668,7 +1690,7 @@ class App:
         kind, data, dur, t0 = self.cur
         el = now - t0
         low = kind == "main" or c["layout"] == "line" and bool(c["bots"]) and (
-            kind in ("weather", "clock", "trivia", "answer") or (kind == "sports" and c["logo"] != 48))
+            kind in ("weather", "clock", "trivia", "answer", "sports"))
         if kind in ("trivia", "answer"):
             low = low and s.trivia_fits(data)
         self.logos.on = c["logos"]

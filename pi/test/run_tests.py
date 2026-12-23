@@ -465,7 +465,7 @@ assert j["stocks"] == c["stocks"] and j["topics"] == ["tech"] and j["stocks_on"]
 assert c["live"] == "full" and c["pwm_bits"] == 8, "the steady picture (what the bar ticker runs) is the usual one"
 for was, v, now in ((11, 3, 8), (9, 3, 8), (9, None, 8), (7, 3, 7), (11, 4, 11), (9, 4, 9)):      # 3.10: flicker seen on the first real panel
     got = ticker_pi.clean_cfg({k: x for k, x in dict(c, pwm_bits=was, cfgv=v).items() if x is not None})
-    assert got["pwm_bits"] == now and got["cfgv"] == 6, (was, v, got["pwm_bits"])
+    assert got["pwm_bits"] == now and got["cfgv"] == ticker_pi.DEFAULT["cfgv"], (was, v, got["pwm_bits"])
 assert ticker_pi.clean_cfg(dict(c, live="x", pick=[1]))["live"] == "line"
 assert ticker_pi.clean_cfg(dict(c, amps=3))["amps"] == 3, "but the owner's own choice on the Pi stays"
 d = os.environ["SBT_DATA"]
@@ -488,7 +488,7 @@ assert ticker_pi.MAPPINGS == tp_draw.MAPPINGS and ticker_pi.DEFAULT["mapping"] =
 for was, v, now in (("regular", 2, "auto"), ("adafruit-hat-pwm", 2, "auto"), ("adafruit-hat", 2, "adafruit-hat"), ("regular", 3, "regular"),
                     ("adafruit-hat-pwm", 3, "adafruit-hat-pwm"), ("rm -rf", 3, "auto"), ("auto", 3, "auto")):
     got = ticker_pi.clean_cfg(dict(c, mapping=was, cfgv=v))
-    assert got["mapping"] == now and got["cfgv"] == 6, (was, v, got["mapping"])
+    assert got["mapping"] == now and got["cfgv"] == ticker_pi.DEFAULT["cfgv"], (was, v, got["mapping"])
 a2.apply({"mapping": "regular"})
 assert a2.cfg["mapping"] == "regular" and ticker_pi.clean_cfg(a2.cfg)["mapping"] == "regular", "jumper wires picked on the phone page stay"
 a2.apply({"mapping": "auto"})
@@ -588,7 +588,7 @@ assert pn.m.n == 1, "an older LED library still gets the picture"
 assert ticker_pi.DEFAULT["refresh"] == 100 and ticker_pi.DEFAULT["pwm_lsb"] == 260 and tp_draw.REFRESH == ticker_pi.REFRESH
 for was, lsb, v, now in ((0, 130, 4, (100, 260)), (200, 130, 4, (100, 260)), (120, 130, 4, (120, 130)), (0, 130, 5, (0, 130)), (0, 200, 4, (0, 200)), (77, 130, 5, (100, 130))):
     got = ticker_pi.clean_cfg(dict(c, refresh=was, pwm_lsb=lsb, cfgv=v))
-    assert (got["refresh"], got["pwm_lsb"]) == now and got["cfgv"] == 6, (was, lsb, v, got["refresh"], got["pwm_lsb"])
+    assert (got["refresh"], got["pwm_lsb"]) == now and got["cfgv"] == ticker_pi.DEFAULT["cfgv"], (was, lsb, v, got["refresh"], got["pwm_lsb"])
 a2.apply({"refresh": 150})
 assert a2.cfg["refresh"] == 150 and "refresh" in ticker_pi.KEEP and "pwm_lsb" in ticker_pi.KEEP
 a2.apply({"refresh": 33})
@@ -692,9 +692,9 @@ assert ticker_pi.clean_cfg(dict(c, cfgv=6, quiet="yes"))["quiet"] is True, "a da
 assert ticker_pi.clean_cfg(dict(c, cfgv=6, quiet=True))["quiet"] is True and ticker_pi.clean_cfg(dict(c, cfgv=6, quiet=0))["quiet"] is True
 # 3.16: ON, after the first real Pi 3B+ showed it was the cure.  Turned on once for every ticker (one that had it off under
 # 3.14 / 3.15, one from before there was such a thing); from then on it is theirs to turn off.
-assert ticker_pi.DEFAULT["quiet"] is True and ticker_pi.DEFAULT["cfgv"] == 6 and ticker_pi.fresh()["quiet"] is True
+assert ticker_pi.DEFAULT["quiet"] is True and ticker_pi.DEFAULT["cfgv"] >= 6 and ticker_pi.fresh()["quiet"] is True
 was = ticker_pi.clean_cfg(dict(c, cfgv=5, quiet=False))
-assert was["quiet"] is True and was["cfgv"] == 6
+assert was["quiet"] is True and was["cfgv"] == ticker_pi.DEFAULT["cfgv"]
 older = dict(c, cfgv=4)
 older.pop("quiet", None)
 assert ticker_pi.clean_cfg(older)["quiet"] is True
@@ -891,6 +891,92 @@ app.next_game = real_next
 lit = [x for x in range(128) if any(im.getpixel((x, y)) != (0, 0, 0) for y in range(47, 64))]
 assert lit and lit[0] >= 2 and lit[-1] <= 125, ("the card's last line runs off the panel", lit[0], lit[-1])
 print("a team's NEXT UP list never runs who into when; the team card's last line fits")
+# 3.19: a team whose season is over has no card, no NEXT UP and no row in MY TEAMS until it has a game again
+t9 = list(app.cfg["teams"][0])
+k9 = t9[0] + t9[1]
+kept9 = (app.nexts.get(k9), app.last.get(k9), app.my_game)
+now9 = time.time()
+
+
+def game9(days):
+    g = copy.copy(G2[0])
+    g.when, g.state, g.off = now9 + days * 86400, "pre" if days > 0 else "post", ""
+    return g
+
+
+def shown9():
+    seen = [x for group in app.extras() for x in group]
+    return any(x[0] in ("card", "sched") and list(x[1][:2]) == t9[:2] for x in seen), sum(1 for t in app.cfg["teams"] if app.tstats.get(t[0] + t[1]) and app.in_season(t))
+
+
+cards9, app.cfg["cards"] = app.cfg["cards"], True
+assert k9 in app.tstats and app.in_season(t9) and shown9()[0], "as the stand-in has it: in season, and shown"
+all9 = shown9()[1]
+pages9 = TS.teams_pages(app)
+app.my_game = lambda t, real=kept9[2]: None if t[:2] == t9[:2] else real(t)
+app.nexts[k9] = []
+app.last.pop(k9, None)
+assert not app.in_season(t9) and shown9() == (False, all9 - 1), "nothing played lately and nothing to come: not shown"
+assert TS.teams_pages(app) == max(1, (all9 - 1 + 3) // 4) <= pages9
+app.last[k9] = game9(-30)
+assert not app.in_season(t9), "its last game was a month ago"
+app.last[k9] = game9(-2)
+assert app.in_season(t9) and shown9()[0], "it played the day before yesterday: the result is still worth a card"
+app.last[k9] = game9(-30)
+app.nexts[k9] = [game9(60)]
+assert not app.in_season(t9), "next season's opener, two months off, does not bring it back yet"
+app.nexts[k9] = [game9(60), game9(20)]
+assert app.in_season(t9) and shown9()[0], "a game within five weeks (a bowl, the opener in August) does"
+app.nexts[k9] = [game9(-.05)]
+assert app.in_season(t9), "a game that started an hour ago still counts"
+app.nexts[k9], app.my_game = [], lambda t, real=kept9[2]: (G2[0] if t[:2] == t9[:2] else real(t))
+G2[0].state = "in"
+assert app.in_season(t9), "playing now"
+G2[0].state = "pre"
+app.my_game = kept9[2]
+app.nexts[k9] = kept9[0]
+if kept9[1] is not None:
+    app.last[k9] = kept9[1]
+else:
+    app.last.pop(k9, None)
+assert shown9() == (True, all9)
+app.cfg["cards"] = cards9
+print("a team with nothing left to play is left off the screens until it has a game")
+# 3.19: "With a bottom line" puts it under the games too, whatever the logos were set to (before, big logos quietly kept
+# games full screen, and the switch looked broken); the two settings keep each other honest
+assert ticker_pi.DEFAULT["logo"] == 40 and ticker_pi.DEFAULT["layout"] == "line" and ticker_pi.fresh()["logo"] == 40
+assert ticker_pi.clean_cfg(dict(c, cfgv=6, layout="line", logo=48))["logo"] == 40, "a ticker from before: the setting now says what the panel shows"
+assert ticker_pi.clean_cfg(dict(c, cfgv=6, layout="full", logo=48))["logo"] == 48 and ticker_pi.clean_cfg(dict(c, cfgv=6, layout="line", logo=0))["logo"] == 0
+assert ticker_pi.clean_cfg(dict(c, cfgv=7, layout="line", logo=48))["logo"] == 48, "only once"
+kept19 = {k: app.cfg[k] for k in ("layout", "logo", "logos", "bots", "mode", "live")}
+app.apply({"layout": "line", "logo": 40, "bots": ["scores"], "mode": "sports", "live": "turns"})
+app.apply({"logo": 48})
+assert app.cfg["layout"] == "full" and app.cfg["logo"] == 48, "big logos fill the screen: Screen goes to Full screen with them"
+app.apply({"layout": "line"})
+assert app.cfg["logo"] == 40 and app.cfg["layout"] == "line", "a bottom line: the logos make room"
+app.apply({"layout": "full"})
+assert app.cfg["logo"] == 40, "full screen with medium logos is theirs to choose"
+app.apply({"logo": 0, "layout": "line"})
+assert app.cfg["logo"] == 0 and app.cfg["layout"] == "line"
+drawn19 = []
+real_bottom, app.scr.bottom = app.scr.bottom, lambda *a: drawn19.append(1)
+real_sports, app.scr.sports = app.scr.sports, lambda ap, g, size=None: (drawn19.append(size), real_sports(ap, g, size))[1]
+game19 = next(g for v in app.boards.values() for g in v if hasattr(g, "a") and g.state == "in")
+for lay, logo, want in (("line", 40, [40, 1]), ("line", 0, [40, 1]), ("full", 48, [None]), ("full", 40, [None])):
+    app.cfg["layout"], app.cfg["logo"], app.cfg["logos"] = lay, logo, logo != 0
+    app.plan, app.cur, app.replan, app.msg, app.link_until, app.alerts, app.test_until, app.setup = [("sports", game19, 5)], None, False, None, 0, [], 0, False
+    del drawn19[:]
+    app.step(time.monotonic())
+    assert drawn19 == want, (lay, logo, drawn19)
+app.cfg["layout"], app.cfg["logo"] = "line", 48          # (cannot be set any more; if it were, the bottom line still wins)
+app.plan, app.cur, app.replan, app.msg, app.link_until, app.alerts, app.test_until, app.setup = [("sports", game19, 5)], None, False, None, 0, [], 0, False
+del drawn19[:]
+app.step(time.monotonic())
+assert drawn19 == [40, 1]
+app.scr.bottom, app.scr.sports = real_bottom, real_sports
+app.cur, app.plan = None, []
+app.apply(kept19)
+print("the bottom line runs under the games whenever it is asked for; logo size and screen layout keep each other honest")
 a2.apply({"speed": 2})
 print("bottom line: slow, normal and fast; always whole dots and the same step every picture, also on a Pi that cannot keep up")
 errs = []

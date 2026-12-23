@@ -90,6 +90,21 @@ typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stan
   a Pi 3B+ with Trixie, and not proven to be what the eye sees. Test first on any Pi 3B+ (no panel needed: compare the CPU3 column of
   `/proc/interrupts` before and after), keep wired Ethernet working if a cable is in, and add an automatic undo. Do not send it blind.
 
+**3.19 (Dec 23, about 1:25 AM), by the chat with the key: three things Andrew decided with the ticker in front of him.**
+- **A team with nothing left to play is left off** ("football for msu is done.. we dont need to see it until august unless they are in a
+  bowl"): `App.in_season(t)` = playing now, or a game within 35 days, or one in the last 4 days. Its card, its NEXT UP list and its row in MY
+  TEAMS are skipped otherwise. 35 days and not "any game" because next season's opener is on the schedule months ahead. A bowl, a play-off game
+  or the opener in August brings it back by itself.
+- **"With a bottom line" now really means it** ("Bottom line vs full doesnt work"): before, big logos (48) quietly kept every game full screen
+  in both layouts, so the switch only changed weather, trivia and clock screens. Now in layout `line` every game screen has the bottom line and
+  is drawn with medium logos (`sports(..., 40)`), whatever `logo` says. The two settings keep each other honest: choosing Big logos sets Screen
+  to Full screen; choosing "With a bottom line" turns Big into Medium. `cfgv` 7 turns `logo` 48 into 40 on tickers that have layout `line`, so
+  the phone page says what the panel shows.
+- **Medium logos are the default** ("defailt mediam"): `DEFAULT["logo"]` 40. A new ticker starts with the bottom line under medium logos.
+- Found while reading his ticker at 1:14 AM: it was still on 3.15 with nothing changed, although he had been "updating" and tapping
+  settings. His phone was almost certainly on the OLD card's address. The 8 GB card is at 192.168.4.103 (`scoreboxpi3.local`).
+- Not done, asked once: Slow as the usual speed of the bottom line (he was told to try it from the phone and say).
+
 **3.18 (Dec 23, about 1:10 AM), by the chat with the key: two screens Andrew photographed on the real panel.**
 - **A team's NEXT UP list** (`team_sched`): who ("VS PENN") and when ("TUE 8:00 PM") were each drawn with no thought for the other, so a
   game THIS WEEK (a day and a time, the widest kind of "when") ran into the team: his photo reads "VS PENNUE 8:00 PM". Same on the Lions'
