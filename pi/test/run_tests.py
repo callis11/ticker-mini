@@ -852,6 +852,45 @@ a2.leds = True
 assert "The Pi's kernel is %s. " % os.uname().release in a2.status()
 a2.leds = False
 print("the LED core is recognised in every spelling of the start-up line; Status names the kernel")
+# 3.18: seen on Andrew's panel: on a team's NEXT UP list a game this week ("TUE 8:00 PM") ran into the team beside it
+# ("VS PENNUE 8:00 PM"), and the team card's "NO GAME SCHEDULED YET" ran off both ends
+TS = a2.scr
+assert [TS.brief(x) for x in ("TUE 8:00 PM", "8:30 PM", "WED 10:00 PM", "12:05 AM", "JAN 2", "TBD", "SAT TBD", "POSTPONED")] == [
+    "TUE 8PM", "8:30PM", "WED 10PM", "12:05AM", "JAN 2", "TBD", "SAT TBD", "POSTPONED"]
+assert TS.brief("8:30 PM", True) == "8:30P" and TS.brief("TUE 8:00 PM", True) == "TUE 8PM" and TS.brief("JAN 2", True) == "JAN 2"
+assert TS.sched_fit([("VS PENN", "TUE 8:00 PM"), ("AT #20 NEB", "JAN 2"), ("VS WASH", "JAN 5")], 104) == (
+    "b13", [("VS PENN", "TUE 8PM"), ("AT #20 NEB", "JAN 2"), ("VS WASH", "JAN 5")]), "his list: the usual letters, the time said briefly"
+assert TS.sched_fit([("VS GB", "SUN 1:00 PM"), ("AT CHI", "JAN 4")], 104) == ("b13", [("VS GB", "SUN 1:00 PM"), ("AT CHI", "JAN 4")]), "room: nothing changes"
+whos = ["VS GB", "AT CHI", "VS PENN", "AT #20 NEB", "VS #3 MICH", "AT #25 WASH", "VS #12 SDSU", "AT #24 MISS ST", "VS MSU"]
+whens = ["7:15 PM", "TUE 8:00 PM", "WED 10:30 PM", "SAT 12:30 PM", "SUN 1:00 PM", "JAN 2", "DEC 31", "TBD", "SAT TBD", "POSTPONED", "CANCELED"]
+small = 0
+for who in whos:
+    for when in whens:
+        for other in (("VS GB", "JAN 4"), ("AT #25 WASH", "SAT 12:30 PM")):
+            f, out = TS.sched_fit([(who, when), other], 104)
+            assert all(TS.width(x, f) + 5 + TS.width(y, f) <= 104 for x, y in out), (who, when, f, out)      # never run together
+            assert out[0][0] == who or f == "s10", "nobody's name is cut while smaller letters would do"
+            small += f != "b13"
+assert small < len(whos) * len(whens) * 2 * .75
+G2 = [g for v in app.boards.values() for g in v if hasattr(g, "a") and g.state == "pre"][:3]
+assert len(G2) == 3
+G2 = [copy.copy(g) for g in G2]
+for i, g in enumerate(G2):
+    g.when, g.off, g.tbd = time.time() + 86400 * (i + 1) + 600, "", False          # this week: a day and a time, the widest kind
+t0 = [G2[0].lg, G2[0].h.id, G2[0].h.abbr, "Michigan St", "18453b", "ffffff"]
+for g in G2:
+    g.lg, g.h = t0[0], G2[0].h
+im = TS.team_sched(app, t0, G2)
+for y0 in (13, 30, 47):
+    cols = [x for x in range(23, 128) if any(im.getpixel((x, y)) != (0, 0, 0) for y in range(y0 + 2, y0 + 15))]
+    gap = max(b - c for c, b in zip(cols, cols[1:]))
+    assert cols and gap >= 4, ("who and when have run together", y0, gap)
+real_next, app.next_game = app.next_game, lambda t: None
+im = TS.team_card(app, ["CFB", "127", "MSU", "Michigan St", "18453b", "ffffff"])
+app.next_game = real_next
+lit = [x for x in range(128) if any(im.getpixel((x, y)) != (0, 0, 0) for y in range(47, 64))]
+assert lit and lit[0] >= 2 and lit[-1] <= 125, ("the card's last line runs off the panel", lit[0], lit[-1])
+print("a team's NEXT UP list never runs who into when; the team card's last line fits")
 a2.apply({"speed": 2})
 print("bottom line: slow, normal and fast; always whole dots and the same step every picture, also on a Pi that cannot keep up")
 errs = []

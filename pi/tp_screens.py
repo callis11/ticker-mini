@@ -618,8 +618,32 @@ def team_card(app, t):
         cd = countdown(app, g)
         right(im, W - 1, 50, cd, biggest(cd, W - 25 - w, ("b16", "b14", "b13", "b12", "b11", "b10", "s10")), GOLD)
     else:
-        center(im, 51, "NO GAME SCHEDULED YET", "b12", GREY)
+        fitted(im, 51, "NO GAME SCHEDULED", W - 4, ("b12", "b11", "b10", "s10"), GREY, 0, W)   # (with "YET" it ran off both ends)
     return im
+
+
+def brief(w, more=False):
+    """A time in less room: 'TUE 8:00 PM' -> 'TUE 8PM', '8:30 PM' -> '8:30PM' (and, with more, '8:30P').  Anything
+    else as it is."""
+    return re.sub(r"(\d{1,2})(:00)? ([AP])M$", lambda m: m.group(1) + m.group(3) + ("" if more and not m.group(2) else "M"), w)
+
+
+def sched_fit(rows, room, fonts=("b13", "b11", "s10")):
+    """[(who, when)] -> (letters, [(who, when)]) for a list with who on the left and when on the right: the biggest
+    letters in which EVERY row has room (one size for the whole list), the time said more briefly on a row that needs
+    it; in the smallest letters, who is cut short if nothing else helps.  (Until 3.18 the two were simply both drawn,
+    and a game this week, 'TUE 8:00 PM', ran into the team: Andrew's 'VS PENNUE 8:00 PM'.)"""
+    for f in fonts:
+        out = []
+        for who, when in rows:
+            w = next((x for x in (when, brief(when), brief(when, True)) if width(who, f) + 5 + width(x, f) <= room), None)
+            if w is None:
+                break
+            out.append((who, w))
+        else:
+            return f, out
+    f = fonts[-1]
+    return f, [(cut(who, room - 5 - width(brief(when, True), f), f), brief(when, True)) for who, when in rows]
 
 
 def team_sched(app, t, games):
@@ -628,14 +652,17 @@ def team_sched(app, t, games):
     c = team_rgb(t[4], t[5])
     nm = short_name(t) + {"CFB": " FB", "CBB": " BB"}.get(t[0], "")
     header(im, app, nm + " NEXT UP", c, clock=False)
-    y = 13
+    rows = []
     for g in games[:3]:
         s = g.side(t[1])
         o = g.other(s)
+        rows.append((g, o, ("VS " if s.home else "AT ") + ("#%d " % o.rank if o.rank <= 25 else "") + o.abbr, when_text(app, g)))
+    f, words = sched_fit([r[2:] for r in rows], W - 1 - 23)
+    y = 13
+    for (g, o, _, _), (who, when) in zip(rows, words):
         app.logos.draw(im, g.lg, o, 0, y + 8, 20, 16)
-        ink(im, 23, y + 4, ("VS " if s.home else "AT ") + ("#%d " % o.rank if o.rank <= 25 else "") + o.abbr, "b13", WHITE)
-        w = when_text(app, g)
-        right(im, W - 1, y + 4, w, "b13", GREY)
+        ink(im, 23, y + (4 if f == "b13" else 5), who, f, WHITE)
+        right(im, W - 1, y + (4 if f == "b13" else 5), when, f, GREY)
         y += 17
     return im
 

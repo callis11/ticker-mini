@@ -90,6 +90,19 @@ typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stan
   a Pi 3B+ with Trixie, and not proven to be what the eye sees. Test first on any Pi 3B+ (no panel needed: compare the CPU3 column of
   `/proc/interrupts` before and after), keep wired Ethernet working if a cable is in, and add an automatic undo. Do not send it blind.
 
+**3.18 (Dec 23, about 1:10 AM), by the chat with the key: two screens Andrew photographed on the real panel.**
+- **A team's NEXT UP list** (`team_sched`): who ("VS PENN") and when ("TUE 8:00 PM") were each drawn with no thought for the other, so a
+  game THIS WEEK (a day and a time, the widest kind of "when") ran into the team: his photo reads "VS PENNUE 8:00 PM". Same on the Lions'
+  list. Now `sched_fit()` picks one letter size for the whole list in which every row has room, saying the time more briefly on a row that
+  needs it (`brief()`: "TUE 8PM", then "8:30P"); only in the smallest letters is a team ever cut. The rig never showed it because its
+  stand-in games are all weeks away ("JAN 2").
+- **Team card with no game coming** (MSU football, season over): "NO GAME SCHEDULED YET" was 139 dots wide on a 128-dot panel and lost both
+  ends. Now "NO GAME SCHEDULED", through `fitted()`.
+- In his first photo the record row ("4-8") looks half missing: that is the phone camera catching the panel between redraws (the same dark
+  band crosses the logo), not the ticker. He was told.
+- New checks in `run_tests.py`: 198 who/when pairs never run together and no name is cut while smaller letters would do; a drawn list with
+  three games this week keeps a gap between who and when on every row; the card's last line stays inside the panel.
+
 **3.17 (Dec 23, about 1:00 AM), by the chat with the key: whose news, and who won.** Both asked for by Andrew with the cured ticker in front of him.
 - **News outlets** ("only have fox news but options for more"): `tp_data.OUTLETS` = Fox News (its own feeds on `moxie.foxnews.com/google-publisher/`:
   `latest.xml`, `sports.xml`, `tech.xml`, and `moxie.foxbusiness.com/.../latest.xml`), ESPN (sports only), NPR, BBC, Google News. Setting
