@@ -90,6 +90,38 @@ typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stan
   a Pi 3B+ with Trixie, and not proven to be what the eye sees. Test first on any Pi 3B+ (no panel needed: compare the CPU3 column of
   `/proc/interrupts` before and after), keep wired Ethernet working if a cable is in, and add an automatic undo. Do not send it blind.
 
+**3.16 (Dec 23, about 12:45 AM), by the chat with the key: THE FLICKER IS CURED ON A REAL Pi 3B+, AND THE CURE IS NOW ON BY ITSELF.**
+Andrew built the spare 8 GB card in his one remaining ticker (fresh Trixie Lite 64-bit, installer, came up on 3.15) and this chat read its page.
+- **First numbers ever from a real Pi 3B+** (`scoreboxpi3`, 192.168.4.103, kernel `6.18.65+rpt-rpi-v8`, bonnet found as `adafruit-hat-pwm`):
+  the LED core was interrupted 8,091 times a second: **timer 5,843, USB 2,036, mmc1 166** (logos downloading). The timer ones are the LED
+  library's own sleeps (about 2 per row pair per redraw), not disturbance. USB at 2,036 is a quarter of the chip's 8,000 a second: the
+  rotation over all four cores, exactly as read from the kernel source.
+- Andrew switched on 3.14's switch from the phone. Three minutes later Status read: "interrupted 6195 times a second (timer 6168, mmc1 22,
+  Function 5) ... USB and network-cable sockets are off (8232 a second before)". **USB gone completely.** Andrew: "that did it", "this is the
+  best its ever looked", "logo look great no flicker". So unbinding hub `1-1` is the whole cure; nothing hung, downloads carried on.
+- **3.16 makes it the default:** `quiet` True (`cfgv` 6 turns it on once for every existing ticker; after that it is theirs to turn off). Same
+  care as before (a Pi 3 only, on Wi-Fi, no cable with a link, the two-minute note on the card that turns it off for good if the ticker stops
+  just after). New: a version that has run before (`App.proven`, from the updater's `current` file) switches them off 25 s after the program
+  starts instead of 150 s, so a ticker that is plugged in is steady in about half a minute; a NEW version still waits for its two-minute
+  confirmation. When the Wi-Fi goes the sockets come back (for a cable) and go off again by themselves two minutes after it returns (3.14 left
+  them on until the next start, which would have brought the flicker back after any router restart). Not a Pi 3: nothing done, nothing said.
+  Advanced now reads "Keep the Pi's USB and network-cable sockets off".
+- **NO KERNEL CHANGE IS NEEDED and none was made.** The guide's ready-made kernel was never installed (it is 6.18.24, older than the 6.18.65
+  a fresh card runs, and `CONFIG_OVERLAY_FS=m` means the read-only lock would have stopped working under it). A drop-in build was prepared here
+  and then dropped: raspberrypi/linux tag `stable_20261127` IS 6.18.65, the guide's function patched into `irq-bcm2836.c`, gcc-14 cross, about 25
+  minutes for `Image.gz` on 2 cores. If it is ever wanted: same release string (`6.18.65+rpt-rpi-v8`), the card's own `/boot/config-*`, compare
+  CRCs against `modprobe --dump-modversions` of `brcmfmac` before trusting it. It would also move mmc1 (Wi-Fi/card) off the LED core.
+- **Plan now:** no card swap for the friend (his ticker takes 3.16 by itself between 3 and 5 AM and is steady about 3 minutes after that
+  restart); the ticker's own 64 GB card goes back in and updates from the phone; the 8 GB card (`scoreboxpi3`, NOT locked, ZIP 48864, default
+  teams) is a finished spare for the next gift: `sudo sbt lock` it before it leaves.
+- Still to read on a settled ticker: "Panel redrawn 92 times a second (slowest 57)" was measured 20 s after start with 450 logos coming in,
+  so it says nothing yet about whether 100 a second is held. "a picture takes 32 ms to draw" was with the phone page open (it streams the picture).
+- **Andrew's password for the Pi login was typed into the chat (4 digits). Not recorded here.** SSH with a password is on, on every gift.
+  He was told a line to switch remote login off would come before cards leave; it has not been given yet.
+- **Asked for at 12:25 AM, not started:** a choice of news outlet (Top stories is Google News, then NPR, BBC; Sports is ESPN); the MSU football
+  card (season over, no bowl) gets cut off somewhere, photo asked for; on a final the winning SCORE is highlighted but not the team, which he
+  finds unclear; a review of the fonts for one P2.5 panel.
+
 **3.15 (Dec 22, about 11:45 PM), by the chat with the key: two small things found on the way to the kernel fix.**
 - `set_aside()`: the core kept for the LEDs is recognised however the kernel's start-up line spells it (`isolcpus=3`, `isolcpus=domain,managed_irq,3`,
   `...,2,3`, `2-3`). Before, anything but the exact text `isolcpus=3` made Status say the fourth core was NOT set aside.

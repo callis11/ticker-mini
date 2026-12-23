@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.15"
+VERSION = "3.16"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
@@ -55,7 +55,7 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            # ... and the new ones, for what only the Pi can do
            # (the extras start off: a friend's ticker is about their teams, last night's games, weather and trivia)
            "grid": False, "college_all": False, "detail": False, "cards": True, "standings": False, "rankings": False,
-           "news": False, "anim": True, "cfgv": 5,
+           "news": False, "anim": True, "cfgv": 6,
            # stocks and news headlines (3.3): both take a turn in Mix, and either can run along the bottom line
            "stocks_on": True, "stocks": ["^GSPC", "^DJI", "^IXIC"], "headlines": True, "topics": ["top"], "zone": "", "hw": "", "last_ip": "",
            "live": "line", "pick": None,
@@ -65,7 +65,8 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            # 3.9: which games take turns: my teams', live, close, coming up, finished
            "show": ["mine", "live", "next", "done"],
            "speed": 2,                  # 3.12: the bottom line's speed (SPEEDS)
-           "quiet": False,              # 3.14: a Pi 3's USB and network-cable sockets switched off while it runs (see hush)
+           "quiet": True,               # a Pi 3's USB and network-cable sockets switched off while it runs (see hush).
+                                        # 3.14 had it off; on from 3.16: on the first real Pi 3B+ it was the whole cure
            "mapping": "auto", "slowdown": 2, "pwm_bits": 8, "pwm_lsb": 260, "refresh": 100}
 SWITCHES = ("stocks_on", "headlines", "logos", "alerts", "bot_all", "hold", "upsets", "close", "bigplays", "wxwarn", "auto_update", "setup_lock", "welcomed",
             "grid", "college_all", "detail", "cards", "standings", "rankings", "news", "anim")
@@ -131,7 +132,10 @@ def clean_cfg(d):
         if not isinstance(d.get("cfgv"), int) or d["cfgv"] < 5:      # 3.13: a Pi 3 cannot keep its interrupts off the core that
             if c["refresh"] in (0, 200) and c["pwm_lsb"] == 130:     # drives the LEDs, and each one showed as a flicker: the panel
                 c["refresh"], c["pwm_lsb"] = 100, 260                # is held at 100 redraws a second, with pulses twice as long
-        c["cfgv"] = 5                                                # so the picture stays as bright as it was
+                                                                     # so the picture stays as bright as it was
+        if not isinstance(d.get("cfgv"), int) or d["cfgv"] < 6:      # 3.16: Dec 23, on a real Pi 3B+, switching the USB side off
+            c["quiet"] = True                                        # took 2,036 interrupts a second off the LED core and the
+        c["cfgv"] = 6                                                # flicker went ("that did it"): on for everyone, once
     if c["live"] not in LIVES:
         c["live"] = "line"
     if isinstance(d, dict) and d and not isinstance(d.get("bots"), list):   # from before 3.4, or a small board: one thing
@@ -288,7 +292,9 @@ class App:
         self.leds = self.panel.m is not None and panel != "emulator"
         self.irq = self.irq_seen = self.irq_was = None                # (a second, the busiest); the reading before; a second before the sockets went off
         self.usb_off, self.usb_t, self.usb_note, self.usb_wait, self.usb_marked = False, 0.0, "", False, False
-        self.hush_due = self.irq_due = 0.0
+        self.hush_due = self.irq_due = self.usb_hold = 0.0
+        now_runs = self.updater_says()
+        self.proven = not now_runs or now_runs.get("trial", -1) < 0      # not a new version still on trial (boot.py counts its starts)
         if os.path.exists(self.usb_mark()):
             # the sockets were switched off and the ticker did not get through the two minutes after it (it hung, or
             # the plug was pulled just then): leave them alone from now on, until someone asks again
@@ -1671,6 +1677,14 @@ class App:
         self.scroll_t = now
         return im, wait
 
+    def updater_says(self):
+        """What boot.py and the updater keep about the version that is running (None: the installer's own copy)."""
+        try:
+            import tp_update
+            return tp_update.current(DATA)
+        except Exception:
+            return None
+
     def usb_mark(self):
         return os.path.join(DATA, "usb-off.trying")
 
@@ -1726,26 +1740,36 @@ class App:
             d.usb(True, self.sysroot)
             self.mark(False)
             self.usb_off, self.irq, self.irq_was, self.irq_seen, self.irq_due = False, None, None, None, now
-            if lost:
-                self.usb_wait = True                          # they stay on until the next start, or until asked again
-                self.usb_note = "The Pi's USB sockets are back on: the Wi-Fi was lost. "
+            if lost:                                          # for a cable, if someone has one; off again when the Wi-Fi is back
+                self.usb_hold = now + 120                     # (not straight away: a Wi-Fi that comes and goes)
+                self.usb_note = "The Pi's USB sockets are back on while the Wi-Fi is away. "
             print("USB sockets: back on" + (" (the Wi-Fi was lost)" if lost else ""), flush=True)
         elif off and want and not self.usb_off:
             self.usb_off, self.usb_note = True, ""            # off since before this start: nothing more to do
         elif self.usb_off and self.usb_marked and now - self.usb_t > 120:
             self.mark(False)                                  # two minutes on, still running and still on Wi-Fi: a keeper
         elif want and off is not True:
-            if self.up() < 150 or not self.confirmed or self.irq is None:
-                return                                        # not until this start has proved itself, and there is a number from before
-            why = d.usb_why(self.sysroot) or ("" if self.on_wifi(now) else "the ticker is not on Wi-Fi")
+            if now < self.usb_hold:
+                return
+            if self.proven:                                   # a version that has run before: as soon as the Wi-Fi is there,
+                if self.up() < 25:                            # so a ticker that is plugged in does not flicker for long
+                    return
+            elif self.up() < 150 or not self.confirmed or self.irq is None:
+                return                                        # a new version: not until this start has proved itself (boot.py
+            #                                                   goes back a version after three bad starts; this must not count)
+            why = d.usb_why(self.sysroot)
+            if why and "cable" not in why:
+                self.usb_wait = True                          # not a Pi 3, or no such switch: nothing to do, nothing to say
+                return
+            why = why or ("" if self.on_wifi(now) else "the ticker is not on Wi-Fi")
             if why:
                 self.usb_note = "The Pi's USB sockets were left on: %s. " % why
             elif not self.mark(True):
                 self.usb_wait, self.usb_note = True, "The Pi's USB sockets were left on: nothing can be saved on the card. "
             elif d.usb(False, self.sysroot):
-                self.usb_off, self.usb_t, self.irq_was, self.usb_note = True, now, self.irq[0], ""
+                self.usb_off, self.usb_t, self.irq_was, self.usb_note = True, now, self.irq[0] if self.irq else None, ""
                 self.irq, self.irq_seen, self.irq_due = None, None, now       # count afresh, to see what it did
-                print("USB sockets: off (the panel's core was interrupted %d times a second)" % self.irq_was, flush=True)
+                print("USB sockets: off" + (" (the panel's core was interrupted %d times a second)" % self.irq_was if self.irq_was is not None else ""), flush=True)
             else:
                 self.mark(False)
                 d.usb(True, self.sysroot)

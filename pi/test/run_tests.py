@@ -436,7 +436,7 @@ assert j["stocks"] == c["stocks"] and j["topics"] == ["tech"] and j["stocks_on"]
 assert c["live"] == "full" and c["pwm_bits"] == 8, "the steady picture (what the bar ticker runs) is the usual one"
 for was, v, now in ((11, 3, 8), (9, 3, 8), (9, None, 8), (7, 3, 7), (11, 4, 11), (9, 4, 9)):      # 3.10: flicker seen on the first real panel
     got = ticker_pi.clean_cfg({k: x for k, x in dict(c, pwm_bits=was, cfgv=v).items() if x is not None})
-    assert got["pwm_bits"] == now and got["cfgv"] == 5, (was, v, got["pwm_bits"])
+    assert got["pwm_bits"] == now and got["cfgv"] == 6, (was, v, got["pwm_bits"])
 assert ticker_pi.clean_cfg(dict(c, live="x", pick=[1]))["live"] == "line"
 assert ticker_pi.clean_cfg(dict(c, amps=3))["amps"] == 3, "but the owner's own choice on the Pi stays"
 d = os.environ["SBT_DATA"]
@@ -459,7 +459,7 @@ assert ticker_pi.MAPPINGS == tp_draw.MAPPINGS and ticker_pi.DEFAULT["mapping"] =
 for was, v, now in (("regular", 2, "auto"), ("adafruit-hat-pwm", 2, "auto"), ("adafruit-hat", 2, "adafruit-hat"), ("regular", 3, "regular"),
                     ("adafruit-hat-pwm", 3, "adafruit-hat-pwm"), ("rm -rf", 3, "auto"), ("auto", 3, "auto")):
     got = ticker_pi.clean_cfg(dict(c, mapping=was, cfgv=v))
-    assert got["mapping"] == now and got["cfgv"] == 5, (was, v, got["mapping"])
+    assert got["mapping"] == now and got["cfgv"] == 6, (was, v, got["mapping"])
 a2.apply({"mapping": "regular"})
 assert a2.cfg["mapping"] == "regular" and ticker_pi.clean_cfg(a2.cfg)["mapping"] == "regular", "jumper wires picked on the phone page stay"
 a2.apply({"mapping": "auto"})
@@ -559,7 +559,7 @@ assert pn.m.n == 1, "an older LED library still gets the picture"
 assert ticker_pi.DEFAULT["refresh"] == 100 and ticker_pi.DEFAULT["pwm_lsb"] == 260 and tp_draw.REFRESH == ticker_pi.REFRESH
 for was, lsb, v, now in ((0, 130, 4, (100, 260)), (200, 130, 4, (100, 260)), (120, 130, 4, (120, 130)), (0, 130, 5, (0, 130)), (0, 200, 4, (0, 200)), (77, 130, 5, (100, 130))):
     got = ticker_pi.clean_cfg(dict(c, refresh=was, pwm_lsb=lsb, cfgv=v))
-    assert (got["refresh"], got["pwm_lsb"]) == now and got["cfgv"] == 5, (was, lsb, v, got["refresh"], got["pwm_lsb"])
+    assert (got["refresh"], got["pwm_lsb"]) == now and got["cfgv"] == 6, (was, lsb, v, got["refresh"], got["pwm_lsb"])
 a2.apply({"refresh": 150})
 assert a2.cfg["refresh"] == 150 and "refresh" in ticker_pi.KEEP and "pwm_lsb" in ticker_pi.KEEP
 a2.apply({"refresh": 33})
@@ -657,9 +657,20 @@ def fake_usb(on, r="/"):
 tp_draw.usb = fake_usb
 MARK = a2.usb_mark()
 up, a2.up = a2.up, lambda: 999
-a2.leds, a2.sysroot, a2.ip, a2.setup, a2.confirmed = True, root, "192.168.1.5", False, True
-assert ticker_pi.DEFAULT["quiet"] is False and "quiet" not in ticker_pi.KEEP and a2.state()["quiet"] is False
-assert ticker_pi.clean_cfg(dict(c, quiet="yes"))["quiet"] is False and ticker_pi.clean_cfg(dict(c, quiet=True))["quiet"] is True
+a2.leds, a2.sysroot, a2.ip, a2.setup, a2.confirmed, a2.proven = True, root, "192.168.1.5", False, True, False
+assert "quiet" not in ticker_pi.KEEP
+assert ticker_pi.clean_cfg(dict(c, cfgv=6, quiet="yes"))["quiet"] is True, "a damaged setting goes back to the usual"
+assert ticker_pi.clean_cfg(dict(c, cfgv=6, quiet=True))["quiet"] is True and ticker_pi.clean_cfg(dict(c, cfgv=6, quiet=0))["quiet"] is True
+# 3.16: ON, after the first real Pi 3B+ showed it was the cure.  Turned on once for every ticker (one that had it off under
+# 3.14 / 3.15, one from before there was such a thing); from then on it is theirs to turn off.
+assert ticker_pi.DEFAULT["quiet"] is True and ticker_pi.DEFAULT["cfgv"] == 6 and ticker_pi.fresh()["quiet"] is True
+was = ticker_pi.clean_cfg(dict(c, cfgv=5, quiet=False))
+assert was["quiet"] is True and was["cfgv"] == 6
+older = dict(c, cfgv=4)
+older.pop("quiet", None)
+assert ticker_pi.clean_cfg(older)["quiet"] is True
+assert ticker_pi.clean_cfg(dict(c, cfgv=6, quiet=False))["quiet"] is False, "someone who turned it off keeps it off"
+a2.apply({"quiet": False})                                   # start from off, to walk through all of it
 seen = {"t": 1000.0, "n": [3000, 60000, 300, 30]}
 
 
@@ -675,15 +686,15 @@ def at(t):
 
 at(1000.0)
 assert a2.irq is None and not calls and not os.path.exists(MARK)
-at(1003.0)                                              # too soon: it looks every 5 seconds
+at(1003.0)                                                   # too soon: it looks every 5 seconds
 at(1030.0)
 assert a2.irq == (2221, [("USB", 2000), ("mmc1", 120), ("timer", 100)]) and not calls, a2.irq
 assert "interrupted 2221 times a second (USB 2000, mmc1 120, timer 100)" in a2.status() and "sockets" not in a2.status()
 assert a2.state()["irq"][0] == 2221 and a2.state()["usb_off"] is False
 a2.apply({"quiet": True})
-a2.up = lambda: 100                                          # a start that has not proved itself yet: wait
-at(1032.0)
-a2.up, a2.confirmed = (lambda: 999), False                   # nor has a new version
+a2.up = lambda: 100                                          # a NEW version, still on trial: not until this start has proved
+at(1032.0)                                                   # itself, so a ticker that stops over it is not taken for a bad update
+a2.up, a2.confirmed = (lambda: 999), False
 at(1040.0)
 assert not calls and not os.path.exists(MARK) and a2.cfg["quiet"] is True
 a2.confirmed = True
@@ -704,58 +715,78 @@ assert a2.irq == (221, [("mmc1", 120), ("timer", 100), ("Rescheduling", 1)]) and
 assert os.path.exists(MARK), "not a keeper until two minutes have gone by"
 at(1195.0)
 assert not os.path.exists(MARK) and a2.usb_off and calls == [False]
-a2.net_ok = 1200.0 - 200                                     # the Wi-Fi goes: the sockets come back, for a cable
+a2.net_ok = 1200.0 - 200                                     # the Wi-Fi goes: the sockets come back, for a cable ...
 at(1200.0)
-assert calls == [False, True] and not a2.usb_off and not tp_draw.usb_off(root) and a2.usb_wait and a2.cfg["quiet"] is True
-assert "back on: the Wi-Fi was lost" in a2.status()
-a2.net_ok = 1210.0
-at(1210.0), at(1300.0), at(1400.0)
-assert calls == [False, True], "and they stay on until the next start, or until someone asks again"
-a2.apply({"quiet": True})                                    # asked again
-a2.net_ok = 1500.0
-at(1500.0)
-assert calls == [False, True, False] and a2.usb_off and os.path.exists(MARK) and a2.usb_note == ""
-a2.apply({"quiet": False})                                   # and switched off again from the phone
-at(1501.0)
+assert calls == [False, True] and not a2.usb_off and not tp_draw.usb_off(root) and not a2.usb_wait and a2.cfg["quiet"] is True
+assert "back on while the Wi-Fi is away" in a2.status()
+at(1210.0)
+a2.net_ok = 1250.0                                           # ... it is back, but may be coming and going: not yet ...
+at(1250.0)
+assert calls == [False, True]
+a2.net_ok = 1330.0                                           # ... and two minutes on they go off again, by themselves
+at(1330.0)
+assert calls == [False, True, False] and a2.usb_off and os.path.exists(MARK) and a2.usb_note == "" and "sockets are off" in a2.status()
+a2.apply({"quiet": False})                                   # switched off from the phone
+at(1331.0)
 assert calls == [False, True, False, True] and not a2.usb_off and not tp_draw.usb_off(root) and not os.path.exists(MARK)
-at(1600.0)
+at(1400.0)
 assert len(calls) == 4 and a2.cfg["quiet"] is False
 os.rmdir(os.path.join(HUB, "1-1"))                           # the program starts again with the sockets already off:
 a2.apply({"quiet": True})                                    # nothing to do, and nothing to prove
-a2.net_ok = 1700.0
-at(1700.0)
+a2.net_ok = 1500.0
+at(1500.0)
 assert len(calls) == 4 and a2.usb_off and a2.irq_was is None and not os.path.exists(MARK)
 a2.up = lambda: 60                                           # ... and it is given time to find its Wi-Fi first
 a2.usb_off, a2.ip = False, None
-at(1710.0)
+at(1510.0)
 assert len(calls) == 4 and a2.usb_off
 a2.up, a2.ip = (lambda: 999), "192.168.1.5"
 a2.apply({"quiet": False})
-at(1720.0)
+at(1520.0)
 assert calls[-1] is True and len(calls) == 5 and not tp_draw.usb_off(root)
+a2.proven = True                                             # a version that has run before (every start but the first after
+a2.apply({"quiet": True})                                    # an update): no waiting, so a ticker that is plugged in is steady
+a2.net_ok = 1600.0                                           # within half a minute
+a2.up = lambda: 10
+at(1600.0)
+assert len(calls) == 5
+a2.up, a2.net_ok = (lambda: 30), 1606.0
+at(1606.0)
+assert calls[5:] == [False] and a2.usb_off and a2.irq_was is None and os.path.exists(MARK)
+assert "sockets are off. " in a2.status() and "before" not in a2.status()
+a2.up = lambda: 999
+a2.apply({"quiet": False})
+at(1610.0)
+assert calls[6:] == [True] and not os.path.exists(MARK)
+a2.proven = False
 stuck.append(1)                                              # the kernel will not do it: said so, not tried over and over
 a2.apply({"quiet": True})
+a2.net_ok = 1700.0
+at(1700.0)
 a2.net_ok = 1800.0
 at(1800.0)
 a2.net_ok = 1900.0
 at(1900.0)
-assert calls[5:] == [False, True] and not a2.usb_off and a2.usb_wait and not os.path.exists(MARK) and "could not be switched off" in a2.status()
+assert calls[7:] == [False, True] and not a2.usb_off and a2.usb_wait and not os.path.exists(MARK) and "could not be switched off" in a2.status()
 stuck.clear()
 sysfile("proc/device-tree/model", "Raspberry Pi 4 Model B Rev 1.4\x00")
-a2.apply({"quiet": True})
+a2.apply({"quiet": True})                                    # not a Pi 3 (it is on for everyone now): nothing to do, nothing said
+a2.net_ok = 2000.0
 at(2000.0)
-assert len(calls) == 7 and "left on: this is not a Raspberry Pi 3" in a2.status()
+at(2040.0)
+assert len(calls) == 9 and a2.usb_wait and "sockets" not in a2.status()
+sysfile("proc/device-tree/model", "Raspberry Pi 3 Model B Plus Rev 1.3\x00")
 real_irqs, tp_draw.irqs = tp_draw.irqs, lambda r="/": 1 / 0      # whatever goes wrong in there, the ticker carries on without it
 a2.irq_due = 0.0
 at(2050.0)
-assert a2.leds is False and len(calls) == 7
+assert a2.leds is False and len(calls) == 9
 tp_draw.irqs = real_irqs
 a2.leds = True
 at(2060.0)
 a2.leds = False                                              # no real panel (a desk, the emulator): none of it
 a2.apply({"quiet": True})
 at(2100.0)
-assert len(calls) == 7
+assert len(calls) == 9
 a2.apply({"quiet": False})
 a2.up = up
 tp_draw.usb = real_usb
