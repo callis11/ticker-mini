@@ -90,6 +90,27 @@ typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stan
   a Pi 3B+ with Trixie, and not proven to be what the eye sees. Test first on any Pi 3B+ (no panel needed: compare the CPU3 column of
   `/proc/interrupts` before and after), keep wired Ethernet working if a cable is in, and add an automatic undo. Do not send it blind.
 
+**3.17 (Dec 23, about 1:00 AM), by the chat with the key: whose news, and who won.** Both asked for by Andrew with the cured ticker in front of him.
+- **News outlets** ("only have fox news but options for more"): `tp_data.OUTLETS` = Fox News (its own feeds on `moxie.foxnews.com/google-publisher/`:
+  `latest.xml`, `sports.xml`, `tech.xml`, and `moxie.foxbusiness.com/.../latest.xml`), ESPN (sports only), NPR, BBC, Google News. Setting
+  `outlets`, **default `["fox"]`, which every existing ticker takes too** (they had no such setting). `fetch_headlines(topic, leagues, outlets)`:
+  the chosen outlets and only those, a turn each, the same headline shown once; a chosen outlet that is down is NOT replaced by another; if no
+  chosen outlet has that kind of news (ESPN and "Top stories") the old chain stands in. Changing outlets clears the old headlines and fetches at
+  once. Phone page: under "Which news", a row "From" of chips, never none. **The real Fox feed has not been read by this code yet** (the rig
+  uses a stand-in): check a real ticker's Status for "download hl:top:fox" problems after it updates.
+- **Who won** (he chose "C" from a sheet of three): with Big logos the two scores are one above the other; each now has a small arrow in its
+  team's colour pointing at its team and sits a little toward it (`arrow()`), live or final. Once a game is over the LOSER'S LOGO IS DIMMED
+  (`fade()`, 32%), Big and Medium logos alike. Nothing else on those screens moved; the overlap run still passes.
+- Real steady numbers from the cured ticker, 23 minutes up, for whoever tunes the rate next: "Panel redrawn 93 times a second (slowest 89)" with
+  `refresh` 100 and `pwm_lsb` 260. So the 100-a-second cap is NOT reached: a redraw takes about 10.7 ms, not the 6 ms 3.13 assumed. The timer
+  count (about 6,170 a second = 2 per row pair per redraw) says the LED library SLEEPS for the two longest pulses at 260 ns, which it did not at
+  130 ns (202 redraws a second then). It looks right to Andrew as it is; do not touch it blind.
+- Still open from his list: the MSU football card (and, he says, the MSU schedule screen) "gets cut off": no photo yet, not reproduced; a font
+  review for one P2.5 panel.
+- **Cards tonight:** he still wants the 8 GB card to go to the other friend (and that friend's 64 GB card back for another gift), and the 64 GB
+  card that belongs to the ticker on his bench put back and checked. The 8 GB card was installed with `--no-lock`: it needs `sudo sbt lock`
+  (and, if he says yes, `sudo systemctl disable ssh` first) and then Settings > Move to a new Wi-Fi before it leaves.
+
 **3.16 (Dec 23, about 12:45 AM), by the chat with the key: THE FLICKER IS CURED ON A REAL Pi 3B+, AND THE CURE IS NOW ON BY ITSELF.**
 Andrew built the spare 8 GB card in his one remaining ticker (fresh Trixie Lite 64-bit, installer, came up on 3.15) and this chat read its page.
 - **First numbers ever from a real Pi 3B+** (`scoreboxpi3`, 192.168.4.103, kernel `6.18.65+rpt-rpi-v8`, bonnet found as `adafruit-hat-pwm`):

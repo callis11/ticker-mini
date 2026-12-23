@@ -304,7 +304,7 @@ assert screens.settle(a, 90) and not a.errors, a.errors
 kinds = {x[0] for _ in range(12) for x in a.build_plan()}
 assert {"sports", "weather", "stocks", "headline", "trivia", "answer", "card"} <= kinds, kinds
 assert not kinds & {"grid", "play", "leaders", "stats", "scoring", "winprob", "rank", "table", "news", "field"}, kinds
-assert [q["name"] for q in a.stock_list()] == ["S&P 500", "DOW", "NASDAQ"] and a.news_items()[0][1] == "The Daily Example"
+assert [q["name"] for q in a.stock_list()] == ["S&P 500", "DOW", "NASDAQ"] and a.news_items()[0][1] == "Fox News"
 jobs = lambda: [k.split(":")[0] for k, *_ in a.jobs(time.time()) if k.startswith(("stk", "hl:"))]
 assert jobs() == ["stk", "hl"]
 a.apply({"stocks_on": False, "headlines": False})
@@ -332,7 +332,36 @@ assert a.cfg["topics"] == ["top", "sports", "business"]
 assert screens.settle(a)
 p = a.build_plan()
 assert {x[0] for x in p} == {"headline"} and {x[1][2] for x in p} == {"top", "sports", "business"} and p[0][1][2] != p[1][1][2], "the kinds of news take turns"
-assert any(x[1] == "ESPN" for x in a.stories["sports"])
+# 3.17: whose news.  Fox News to start with, and only the outlets that are switched on
+assert a.cfg["outlets"] == ["fox"] and ticker_pi.fresh()["outlets"] == ["fox"] and a.state()["outlets"] == ["fox"]
+assert [x[0] for x in a.state()["all_outlets"]] == ["fox", "espn", "npr", "bbc", "google"]
+assert {x[1] for x in a.stories["top"]} == {"Fox News"} and {x[1] for x in a.stories["sports"]} == {"Fox News"} and {x[1] for x in a.stories["business"]} == {"Fox Business"}
+assert a.stories["top"][0][0] == "City council approves new riverfront park after two-year debate"
+a.apply({"outlets": ["google", "nonsense", "fox"]})
+assert a.cfg["outlets"] == ["fox", "google"] and a.stories == {}, "the old outlets' headlines go at once"
+assert screens.settle(a)
+top = a.stories["top"]
+assert [x[1] for x in top] == ["Fox News"] * 4 and len({x[0].lower() for x in top}) == 4, "the same headline from two outlets is shown once"
+a.apply({"outlets": ["npr", "fox"]})
+assert screens.settle(a)
+assert [x[1] for x in a.stories["top"]] == ["Fox News", "NPR", "Fox News", "NPR", "Fox News", "Fox News"], "a turn each"
+a.apply({"outlets": ["espn", "fox"]})
+assert screens.settle(a)
+assert {x[1] for x in a.stories["sports"]} == {"ESPN", "Fox News"} and {x[1] for x in a.stories["top"]} == {"Fox News"}
+a.apply({"outlets": []})
+assert a.cfg["outlets"] == ["fox"], "never none"
+assert screens.settle(a) and {x[1] for x in a.stories["top"]} == {"Fox News"}
+assert ticker_pi.clean_cfg(dict(a.cfg, outlets="x"))["outlets"] == ["fox"] and ticker_pi.clean_cfg(dict(a.cfg, outlets=["bbc", "zz"]))["outlets"] == ["bbc"]
+W.fox_down = True                                            # the one outlet chosen is away: its last headlines stay, nobody else's come in
+a.due.clear()
+a.errors.clear()
+kept = dict(a.stories)
+assert screens.settle(a) and a.errors and a.stories == kept and {x[1] for x in a.stories["top"]} == {"Fox News"}
+W.fox_down = False
+a.errors.clear()
+a.apply({"outlets": ["espn"]})                               # an outlet with only sports: for the other kinds the usual feeds stand in
+assert screens.settle(a)
+assert {x[1] for x in a.stories["sports"]} == {"ESPN"} and a.stories["top"][0][1] == "The Daily Example"
 S = a.scr
 long = "Senate passes sweeping transportation bill after marathon overnight session, sending it to the president's desk before the holiday recess begins on Friday"
 assert S.headline_fits("Automaker announces a new battery plant in the Midwest") and not S.headline_fits(long)

@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.16"
+VERSION = "3.17"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
@@ -57,7 +57,7 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            "grid": False, "college_all": False, "detail": False, "cards": True, "standings": False, "rankings": False,
            "news": False, "anim": True, "cfgv": 6,
            # stocks and news headlines (3.3): both take a turn in Mix, and either can run along the bottom line
-           "stocks_on": True, "stocks": ["^GSPC", "^DJI", "^IXIC"], "headlines": True, "topics": ["top"], "zone": "", "hw": "", "last_ip": "",
+           "stocks_on": True, "stocks": ["^GSPC", "^DJI", "^IXIC"], "headlines": True, "topics": ["top"], "outlets": ["fox"], "zone": "", "hw": "", "last_ip": "",
            "live": "line", "pick": None,
            # 3.4: the bottom line carries several things in turn (default: other scores, weather, news), and
            # "full" keeps it off every screen but my team's game
@@ -159,6 +159,7 @@ def clean_cfg(d):
     c["leagues"] = [x for x in LEAGUE_ORDER if x in c["leagues"]]
     c["stocks"] = tp_data.clean_symbols(c["stocks"])
     c["topics"] = [x for x in tp_data.NEWS if x in c["topics"]]
+    c["outlets"] = [x for x in tp_data.OUTLETS if x in c["outlets"]] or list(DEFAULT["outlets"])
     if c["hw"] != "pi":                     # settings that came from a small board: its power plug was a different one
         c["hw"], c["amps"] = "pi", 4
     return c
@@ -349,7 +350,7 @@ class App:
                    all_lg=[[k, tp_data.LEAGUES[k][2]] for k in LEAGUE_ORDER], cats=self.trivia.cats, stocks=c["stocks"], stocks_bad=[x for x in self.stocks_bad if x in c["stocks"]],
                    quotes={q["sym"]: [q["name"], tp_data.price_text(q["price"]), tp_data.pct_text(q["pct"], True)] for q in self.stock_list()},
                    stock_picks=[list(x) for x in tp_data.STOCK_PICKS], max_stocks=tp_data.MAX_STOCKS, stock_names={x: tp_data.stock_name(x) for x in c["stocks"]}, topics=c["topics"],
-                   all_topics=[[k, v[0]] for k, v in tp_data.NEWS.items()], pick_name=self.pick_name(), ip=self.ip, busy=list(self.lists),
+                   all_topics=[[k, v[0]] for k, v in tp_data.NEWS.items()], outlets=c["outlets"], all_outlets=[[k, v[0]] for k, v in tp_data.OUTLETS.items()], pick_name=self.pick_name(), ip=self.ip, busy=list(self.lists),
                    status=self.status(), wifi=c["ssid"], update="Version " + VERSION + (". " + self.upd_state if self.upd_state else ""),
                    quiet=c["quiet"], usb_off=self.usb_off, usb_note=self.usb_note.strip(), irq=self.irq, irq_was=self.irq_was,
                    mapping_now=self.panel.mapping, hz=self.panel.hz, draw_ms=round(self.draw_t * 1000), places_bad=[p[0] for p in c["places"] if p[2] is None and p[0] in self.no_place])
@@ -503,6 +504,14 @@ class App:
         elif k == "topics" and isinstance(v, list):
             c["topics"] = [x for x in tp_data.NEWS if x in v]
             self.replan = True
+        elif k == "outlets" and isinstance(v, list):
+            new = [x for x in tp_data.OUTLETS if x in v] or list(DEFAULT["outlets"])
+            if new != c["outlets"]:                           # the old outlets' headlines go at once; the new ones are fetched now
+                c["outlets"] = new
+                self.stories.clear()
+                for x in [x for x in self.due if x.startswith("hl:")]:
+                    self.due.pop(x, None)                     # (also when going back to outlets asked a few minutes ago)
+                self.strip_dirty = self.replan = True
         elif k == "leagues" and isinstance(v, list):
             c["leagues"] = [x for x in LEAGUE_ORDER if x in v]
             self.replan = True
@@ -1125,7 +1134,8 @@ class App:
                     if not self.plan:
                         self.replan = True
                     return 1200                                                  # every 20 minutes is plenty, and polite
-                out.append(("hl:" + tp, tp_data.fetch_headlines, (tp, [lg for lg in c["leagues"] if lg not in FIELD]), stories))
+                out.append(("hl:%s:%s" % (tp, ",".join(c["outlets"])), tp_data.fetch_headlines,
+                            (tp, [lg for lg in c["leagues"] if lg not in FIELD], tuple(c["outlets"])), stories))
         if c["wxwarn"] and c["places"] and c["places"][0][2] is not None:
             out.append(("nws", tp_data.fetch_warnings, (c["places"][0][2], c["places"][0][3]), self.got_warnings))
         for t in c["teams"]:

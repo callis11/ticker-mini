@@ -54,6 +54,7 @@ class World:
         self.release = None           # {path: bytes} for the update test
         self.yahoo_down = 0           # 1 = Yahoo's first address is not answering, 2 = neither is
         self.google_down = False      # Google News turning us away
+        self.fox_down = False         # one outlet's own feeds turning us away
         self.market_open = True
         self.old = None               # a small board's /s page
 
@@ -272,7 +273,10 @@ def _rss(titles, cdata=False):
 FEEDS = {"news.google.com": lambda p: _rss(STORIES[p.rsplit("/", 1)[-1]] if p.rsplit("/", 1)[-1] in STORIES else STORIES["top"]),
          "feeds.npr.org": lambda p: _rss(["Stand-in headline number one for the fallback test", "Stand-in headline number two &amp; a little more"]),
          "feeds.bbci.co.uk": lambda p: _rss(["Stand-in headline from the third feed in line", "Another stand-in headline from the third feed"], True),
-         "www.espn.com": lambda p: _rss(["Stand-in sports headline from the sports feed"], True)}
+         "www.espn.com": lambda p: _rss(["Stand-in sports headline from the sports feed"], True),
+         # one outlet's own feeds: its headlines carry no paper's name, and come wrapped the way that outlet wraps them
+         "moxie.foxnews.com": lambda p: _rss([t.rsplit(" - ", 1)[0] for t in STORIES[{"sports.xml": "SPORTS", "tech.xml": "TECHNOLOGY"}.get(p.rsplit("/", 1)[-1], "top")]], True),
+         "moxie.foxbusiness.com": lambda p: _rss([t.rsplit(" - ", 1)[0] for t in STORIES["BUSINESS"]], True)}
 
 
 def answer(host, path):
@@ -330,6 +334,8 @@ def answer(host, path):
                                         "timestamp": [int(now)], "indicators": {"quote": [{"close": [price]}]}}], "error": None}})
     if host in FEEDS:
         if host == "news.google.com" and W.google_down:
+            return 503, b"", "text/plain"
+        if host.startswith("moxie.fox") and W.fox_down:
             return 503, b"", "text/plain"
         return 200, FEEDS[host](p).encode(), "text/xml"
     if host == "api.weather.gov":

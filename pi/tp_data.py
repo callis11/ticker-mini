@@ -862,6 +862,23 @@ NEWS = {
     "tech": ("Technology", "TECH NEWS", (("news.google.com", "/rss/headlines/section/topic/TECHNOLOGY" + GOOGLE, ""),
                                          ("feeds.npr.org", "/1019/rss.xml", "NPR"), ("feeds.bbci.co.uk", "/news/technology/rss.xml", "BBC"))),
 }
+# Whose news (3.17; Andrew: "only have fox news but options for more").  Each outlet's own free feed for each kind of news
+# it has; not every outlet has every kind.  A name of "" means each headline says whose it is.
+OUTLETS = {
+    "fox": ("Fox News", {"top": ("moxie.foxnews.com", "/google-publisher/latest.xml", "Fox News"),
+                         "sports": ("moxie.foxnews.com", "/google-publisher/sports.xml", "Fox News"),
+                         "business": ("moxie.foxbusiness.com", "/google-publisher/latest.xml", "Fox Business"),
+                         "tech": ("moxie.foxnews.com", "/google-publisher/tech.xml", "Fox News")}),
+    "espn": ("ESPN (sports)", {"sports": ("espn", "", "ESPN")}),
+    "npr": ("NPR", {"top": ("feeds.npr.org", "/1001/rss.xml", "NPR"), "business": ("feeds.npr.org", "/1006/rss.xml", "NPR"),
+                    "tech": ("feeds.npr.org", "/1019/rss.xml", "NPR")}),
+    "bbc": ("BBC", {"top": ("feeds.bbci.co.uk", "/news/rss.xml", "BBC"), "business": ("feeds.bbci.co.uk", "/news/business/rss.xml", "BBC"),
+                    "tech": ("feeds.bbci.co.uk", "/news/technology/rss.xml", "BBC")}),
+    "google": ("Google News (many papers)", {"top": ("news.google.com", "/rss" + GOOGLE, ""),
+                                             "sports": ("news.google.com", "/rss/headlines/section/topic/SPORTS" + GOOGLE, ""),
+                                             "business": ("news.google.com", "/rss/headlines/section/topic/BUSINESS" + GOOGLE, ""),
+                                             "tech": ("news.google.com", "/rss/headlines/section/topic/TECHNOLOGY" + GOOGLE, "")}),
+}
 _KEEP = set("\u2018\u2019\u201c\u201d\u2013\u2014\u2026")          # curly quotes, long dashes, "..." (the drawing turns them plain)
 
 
@@ -913,9 +930,25 @@ def fetch_feed(host, path, source, leagues=()):
     return parse_feed(get(host, path, timeout=12, headers=BROWSER, cap=3_000_000).decode("utf-8", "replace"), source)
 
 
-def fetch_headlines(topic, leagues=()):
-    """[(headline, whose)] for one kind of news, from the first of its feeds that answers."""
+def fetch_headlines(topic, leagues=(), outlets=None):
+    """[(headline, whose)] for one kind of news.  With outlets chosen: theirs and only theirs, a turn each (one that is
+    down is left out; one with no news of this kind too).  If none of the chosen ones has this kind of news, or none was
+    chosen, the usual feeds stand in: the first of them that answers."""
     err = None
+    feeds = [OUTLETS[o][1][topic] for o in (outlets or ()) if o in OUTLETS and topic in OUTLETS[o][1]]
+    if feeds:
+        lists = []
+        for host, path, source in feeds:
+            try:
+                rows = fetch_feed(host, path, source, leagues)
+                if rows:
+                    lists.append(rows)
+            except NetError as e:
+                err = e
+        if not lists:
+            raise err or NetError("no headlines for " + topic)
+        mixed = [r[i] for i in range(12) for r in lists if i < len(r)]
+        return list({h.lower(): (h, who) for h, who in reversed(mixed)}.values())[::-1][:12]
     for host, path, source in NEWS[topic][2]:
         try:
             rows = fetch_feed(host, path, source, leagues)

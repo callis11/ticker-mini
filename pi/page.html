@@ -92,6 +92,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <h2>News</h2>
 <label class="row"><b>Show news headlines<small>They take a turn in Mix.</small></b><input class="sw" type="checkbox" id="headlines"></label>
 <p class="note">Which news:</p><div id="topics"></div>
+<p class="note">From (green ones are on):</p><div id="outlets"></div>
 <input class="sw" type="checkbox" id="bot_all" hidden>
 <h2>Trivia topics</h2><p class="note">Green ones are on. Tap to turn a topic on or off.</p><div id="cats"></div>
 <h2>Night</h2><div style="display:flex;gap:8px;align-items:center"><select id="s0"></select><span>to</span><select id="s1"></select></div>
@@ -192,6 +193,7 @@ function draw(){
   var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+x);b.onclick=function(){var a=S.stocks.slice();a.splice(i,1);send({stocks:a})};r.appendChild(b);sb.appendChild(r)});
  var sp=$('spicks');sp.innerHTML='';S.stock_picks.forEach(function(x){var on=S.stocks.indexOf(x[0])>=0,b=el('button','chip'+(on?' on':''),x[1]);b.onclick=function(){var a=S.stocks.slice(),i=a.indexOf(x[0]);if(i>=0)a.splice(i,1);else a.push(x[0]);send({stocks:a}).then(later)};sp.appendChild(b)});
  $('sadd').hidden=S.stocks.length>=S.max_stocks;$('smsg').textContent=S.stocks.length>=S.max_stocks?'That is the most. Remove one to add another.':'';
+ var ob=$('outlets');ob.innerHTML='';(S.all_outlets||[]).forEach(function(x){var on=S.outlets.indexOf(x[0])>=0,b=el('button','chip'+(on?' on':''),x[1]);b.onclick=function(){var a=S.outlets.slice(),i=a.indexOf(x[0]);if(i>=0)a.splice(i,1);else a.push(x[0]);if(!a.length){msg('Keep at least one on.');return}send({outlets:a})};ob.appendChild(b)});
  var tb=$('topics');tb.innerHTML='';S.all_topics.forEach(function(x){var on=S.topics.indexOf(x[0])>=0,b=el('button','chip'+(on?' on':''),x[1]);b.onclick=function(){var a=S.topics.slice(),i=a.indexOf(x[0]);if(i>=0)a.splice(i,1);else a.push(x[0]);send({topics:a})};tb.appendChild(b)});
  var c=$('cats');c.innerHTML='';S.cats.forEach(function(g){var on=S.cats_off.indexOf(g)<0;var b=el('button','chip'+(on?' on':''),g);b.onclick=function(){var a=S.cats_off.slice(),i=a.indexOf(g);if(i>=0)a.splice(i,1);else a.push(g);send({cats_off:a})};c.appendChild(b)});
  var sl=S.sleep||[0,0];['s0','s1'].forEach(function(id,k){var s=$(id);if(!s.options.length)for(var h=0;h<24;h++){var o=el('option','',hr(h));o.value=h;s.appendChild(o)}s.value=sl[k]});

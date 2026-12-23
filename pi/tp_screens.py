@@ -167,6 +167,18 @@ def lost(g):
     return g.a.n < g.h.n, g.h.n < g.a.n
 
 
+def arrow(im, x, y, left, c):
+    """A small arrowhead, 4 dots wide and 7 tall, pointing left or right."""
+    for i in range(4):
+        rect(im, x + (3 - i if left else i), y + i, 1, 7 - 2 * i, c)
+
+
+def fade(im, box, k=.32):
+    """That part of the picture, dimmed."""
+    box = (max(0, int(box[0])), max(0, int(box[1])), min(W, int(box[2])), min(H, int(box[3])))
+    im.paste(im.crop(box).point(lambda v: int(v * k)), box)
+
+
 def dot(im, x, y, r=1):
     """The blinking "live" dot."""
     if int(time.time() * 1.6) & 1:
@@ -215,6 +227,9 @@ def sports(app, g, size=None):
                                    # so that every game's line is in the same letters (not small ones for the long lines)
     app.logos.draw(im, g.lg, g.a, 0, cy, size)
     app.logos.draw(im, g.lg, g.h, W - size, cy, size)
+    la, lh = lost(g)                                           # 3.17: once it is over the loser's logo goes dim, so who won shows
+    if la or lh:                                               # at a glance (Andrew: the winning score was lit "but not the team")
+        fade(im, (0 if la else W - size, cy - size / 2, size if la else W, cy + size / 2 + 1))
     x0, x1 = size, W - size
     room = x1 - x0 - 1
     if lg != 48:
@@ -226,16 +241,19 @@ def sports(app, g, size=None):
             center(im, y, t, "b12", c, x0, x1)
             y += 12
         return im
-    la, lh = lost(g)
-    f = biggest(max(g.a.score, g.h.score, key=lambda s: width(s, "o20")), room - 1, SCORES[6:])
+    # big logos leave room for the scores only one above the other, and nothing said which was whose ("you stack scores and
+    # hard to know who won"): each has a small arrow in its team's colour pointing at its team, and sits a little that way
+    f = biggest(max(g.a.score, g.h.score, key=lambda s: width(s, "o20")), room - 6, SCORES[6:])
     y1, y2 = (11, 29) if cap(f) >= 13 else (13, 30)
-    center(im, y1, g.a.score, f, GREY if la else WHITE, x0, x1)
-    center(im, y2, g.h.score, f, GREY if lh else WHITE, x0, x1)
     k = cap(f)
+    center(im, y1, g.a.score, f, GREY if la else WHITE, x0 + 5, x1)
+    center(im, y2, g.h.score, f, GREY if lh else WHITE, x0, x1 - 5)
+    arrow(im, x0 + 1, y1 + k // 2 - 3, True, team_rgb(g.a.color, g.a.alt))
+    arrow(im, x1 - 5, y2 + k // 2 - 3, False, team_rgb(g.h.color, g.h.alt))
     if g.state == "in":
-        for s, y in ((g.a, y1 + k + 1), (g.h, y2 + k + 1)):
+        for s, y, cx in ((g.a, y1 + k + 1, (x0 + 5 + x1) // 2), (g.h, y2 + k + 1, (x0 + x1 - 5) // 2)):
             if g.poss and g.poss == s.id:
-                rect(im, W // 2 - 5, y, 11, 1, GOLD)
+                rect(im, cx - 5, y, 11, 1, GOLD)
         a, b = status(g)
         if g.bases:
             fitted(im, 49, (a + " " + b).strip(), room, ("b11", "b10", "s10"), GREEN, x0, x1)
