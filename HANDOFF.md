@@ -105,6 +105,7 @@ tonight, to test on and give away tomorrow. The other is at a friend's with a 64
   old versions are cleared by `tp_update`, the log is in RAM).
 - Before any card work he was asked to do the ten-minute software test on that ticker: update, look, the 3.14 USB switch on, look, Status screenshot.
   **If that cures it no card needs changing** and the switch should become the default by update.
+- 11:32 PM, Andrew: "it was flickering before i left so lets move past it". He is skipping the software test and going to the cards and the kernel.
 - Kernel files: he was told twice that the guide's ready-made ones are on mega.nz, not ours and not checkable, and that this chat can build the
   same from raspberrypi/linux instead (checked: `gcc-aarch64-linux-gnu` installs here, 2 cores, about 3 hours). Suggested: guide's files tonight
   to learn whether the kernel cures it; ours before anything leaves the house if he says so. **No answer yet.**
