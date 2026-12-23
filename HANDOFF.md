@@ -105,6 +105,8 @@ typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stan
   `refresh` 100 and `pwm_lsb` 260. So the 100-a-second cap is NOT reached: a redraw takes about 10.7 ms, not the 6 ms 3.13 assumed. The timer
   count (about 6,170 a second = 2 per row pair per redraw) says the LED library SLEEPS for the two longest pulses at 260 ns, which it did not at
   130 ns (202 redraws a second then). It looks right to Andrew as it is; do not touch it blind.
+- Release gate for 3.17: installed with the 3.12, 3.13, 3.14, 3.15 and 3.16 updaters; 66 screens from each installed copy; each run by `boot.py`.
+- 12:49 AM, Andrew: "slow on the scroll as a base line". Read as: make Slow the usual speed of the bottom line. Not done; he was asked to confirm.
 - Still open from his list: the MSU football card (and, he says, the MSU schedule screen) "gets cut off": no photo yet, not reproduced; a font
   review for one P2.5 panel.
 - **Cards tonight:** he still wants the 8 GB card to go to the other friend (and that friend's 64 GB card back for another gift), and the 64 GB
