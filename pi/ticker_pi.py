@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.13"
+VERSION = "3.14"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
@@ -65,6 +65,7 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            # 3.9: which games take turns: my teams', live, close, coming up, finished
            "show": ["mine", "live", "next", "done"],
            "speed": 2,                  # 3.12: the bottom line's speed (SPEEDS)
+           "quiet": False,              # 3.14: a Pi 3's USB and network-cable sockets switched off while it runs (see hush)
            "mapping": "auto", "slowdown": 2, "pwm_bits": 8, "pwm_lsb": 260, "refresh": 100}
 SWITCHES = ("stocks_on", "headlines", "logos", "alerts", "bot_all", "hold", "upsets", "close", "bigplays", "wxwarn", "auto_update", "setup_lock", "welcomed",
             "grid", "college_all", "detail", "cards", "standings", "rankings", "news", "anim")
@@ -129,6 +130,7 @@ def clean_cfg(d):
         c["speed"] = 2
     if c["refresh"] not in REFRESH:
         c["refresh"] = 100
+    c["quiet"] = c["quiet"] is True
     if c["layout"] not in LAYOUTS:
         c["layout"] = "line"
     if c["mapping"] not in MAPPINGS:
@@ -268,6 +270,20 @@ class App:
         self.confirmed = False
         self.upd_now, self.upd_day, self.upd_state = False, None, ""
         self.quit = False
+        # 3.14: what interrupts the LED core, and the switch for a Pi 3's USB side (see hush)
+        self.sysroot = "/"
+        self.leds = self.panel.m is not None and panel != "emulator"
+        self.irq = self.irq_seen = self.irq_was = None                # (a second, the busiest); the reading before; a second before the sockets went off
+        self.usb_off, self.usb_t, self.usb_note, self.usb_wait, self.usb_marked = False, 0.0, "", False, False
+        self.hush_due = self.irq_due = 0.0
+        if os.path.exists(self.usb_mark()):
+            # the sockets were switched off and the ticker did not get through the two minutes after it (it hung, or
+            # the plug was pulled just then): leave them alone from now on, until someone asks again
+            self.cfg["quiet"] = False
+            save_cfg(self.cfg)
+            self.mark(False)
+            self.usb_note = "The switch for the Pi's USB sockets turned itself off: the ticker stopped just after using it. "
+            print("USB sockets: left on, the ticker stopped just after switching them off last time", flush=True)
         self.synced = False
         self.test_until = 0
         self.jobs_t = 0
@@ -316,6 +332,7 @@ class App:
                    stock_picks=[list(x) for x in tp_data.STOCK_PICKS], max_stocks=tp_data.MAX_STOCKS, stock_names={x: tp_data.stock_name(x) for x in c["stocks"]}, topics=c["topics"],
                    all_topics=[[k, v[0]] for k, v in tp_data.NEWS.items()], pick_name=self.pick_name(), ip=self.ip, busy=list(self.lists),
                    status=self.status(), wifi=c["ssid"], update="Version " + VERSION + (". " + self.upd_state if self.upd_state else ""),
+                   quiet=c["quiet"], usb_off=self.usb_off, usb_note=self.usb_note.strip(), irq=self.irq, irq_was=self.irq_was,
                    mapping_now=self.panel.mapping, hz=self.panel.hz, draw_ms=round(self.draw_t * 1000), places_bad=[p[0] for p in c["places"] if p[2] is None and p[0] in self.no_place])
         return out
 
@@ -337,6 +354,13 @@ class App:
             s += "Panel redrawn %d times a second (slowest %d); a picture takes %d ms to draw. " % (self.panel.hz + (round(self.draw_t * 1000),))
             if not self.core_free():
                 s += "The Pi's fourth core is NOT set aside for the panel (run the installer again). "
+        if self.irq:                                          # what still reaches the core that drives the panel
+            s += "The panel's core is interrupted %d times a second%s. " % (
+                self.irq[0], " (%s)" % ", ".join("%s %d" % x for x in self.irq[1]) if self.irq[1] else "")
+        if self.usb_off:
+            s += "The Pi's USB and network-cable sockets are off%s. " % (" (%d a second before)" % self.irq_was if self.irq_was is not None else "")
+        elif self.usb_note:
+            s += self.usb_note
         return s + ("Recent download problems: " + "; ".join(self.errors[-3:]) if self.errors else "No download problems.")
 
     def logo_words(self):
@@ -422,6 +446,9 @@ class App:
                 self.replan = True
         elif k == "speed" and v in SPEEDS or k == "refresh" and v in REFRESH:
             c[k] = v
+        elif k == "quiet":
+            c[k] = v is True
+            self.usb_wait, self.usb_note, self.hush_due = False, "", 0.0      # asked (again): look at it afresh, now
         elif k == "layout" and v in LAYOUTS:
             c[k] = v
             self.replan = True
@@ -1285,6 +1312,7 @@ class App:
                 if self.strip_dirty:
                     self.make_strip()
                 self.look_after()
+                self.hush(time.monotonic())
             except Exception as e:
                 import traceback
                 traceback.print_exc()
@@ -1628,6 +1656,87 @@ class App:
         self.scroll_t = now
         return im, wait
 
+    def usb_mark(self):
+        return os.path.join(DATA, "usb-off.trying")
+
+    def mark(self, on):
+        """A note on the card, written before the USB sockets go off and taken away two minutes later.  Found at the
+        next start, it means the ticker did not get through those two minutes.  True when the note is as asked."""
+        p = self.usb_mark()
+        try:
+            if on:
+                with open(p, "w") as f:
+                    f.write(VERSION)
+                    f.flush()
+                    os.fsync(f.fileno())
+            elif os.path.exists(p):
+                os.remove(p)
+        except OSError:
+            return False
+        self.usb_marked = on
+        return True
+
+    def on_wifi(self, now):
+        return bool(self.ip) and not self.setup and now - getattr(self, "net_ok", now) < 90
+
+    def hush(self, now):
+        """Nothing in here may ever stop the ticker: at the first thing that goes wrong it is left alone until the next start."""
+        try:
+            self._hush(now)
+        except Exception as e:
+            self.leds = False
+            print("LED core counting stopped:", repr(e), flush=True)
+
+    def _hush(self, now):
+        """Every few seconds, off to the side of the drawing.  Counts what interrupts the core that drives the panel
+        (a Pi 3 hands every interrupt from its USB, Wi-Fi and card chips to each core in turn, that one included, and
+        only a rebuilt kernel stops it).  And when asked to (Advanced; off unless someone turns it on) switches off
+        the Pi 3's USB sockets and network-cable socket: their chip interrupts thousands of times a second with
+        nothing plugged in, and the ticker does not use it.  NOT YET SEEN ON A REAL PI 3B+, so it is careful: only on
+        Wi-Fi with no cable in, only once this start has proved itself, back on if the Wi-Fi goes, gone at the next
+        restart of the Pi, and if the ticker stops within two minutes of doing it the switch turns itself off."""
+        if now < self.hush_due or not self.leds:
+            return
+        self.hush_due = now + 5
+        d = self.d
+        if now >= self.irq_due:
+            got = d.irqs(self.sysroot)
+            if self.irq_seen and got:
+                self.irq = d.irq_rate(self.irq_seen[1], got, now - self.irq_seen[0]) or self.irq
+            self.irq_seen, self.irq_due = (now, got), now + 30
+        off = d.usb_off(self.sysroot)
+        want = self.cfg["quiet"] and not self.usb_wait
+        lost = self.cfg["quiet"] and self.up() > 120 and not self.on_wifi(now)   # (a start is given time to find its Wi-Fi)
+        if off and (not self.cfg["quiet"] or lost):
+            d.usb(True, self.sysroot)
+            self.mark(False)
+            self.usb_off, self.irq, self.irq_was, self.irq_seen, self.irq_due = False, None, None, None, now
+            if lost:
+                self.usb_wait = True                          # they stay on until the next start, or until asked again
+                self.usb_note = "The Pi's USB sockets are back on: the Wi-Fi was lost. "
+            print("USB sockets: back on" + (" (the Wi-Fi was lost)" if lost else ""), flush=True)
+        elif off and want and not self.usb_off:
+            self.usb_off, self.usb_note = True, ""            # off since before this start: nothing more to do
+        elif self.usb_off and self.usb_marked and now - self.usb_t > 120:
+            self.mark(False)                                  # two minutes on, still running and still on Wi-Fi: a keeper
+        elif want and off is not True:
+            if self.up() < 150 or not self.confirmed or self.irq is None:
+                return                                        # not until this start has proved itself, and there is a number from before
+            why = d.usb_why(self.sysroot) or ("" if self.on_wifi(now) else "the ticker is not on Wi-Fi")
+            if why:
+                self.usb_note = "The Pi's USB sockets were left on: %s. " % why
+            elif not self.mark(True):
+                self.usb_wait, self.usb_note = True, "The Pi's USB sockets were left on: nothing can be saved on the card. "
+            elif d.usb(False, self.sysroot):
+                self.usb_off, self.usb_t, self.irq_was, self.usb_note = True, now, self.irq[0], ""
+                self.irq, self.irq_seen, self.irq_due = None, None, now       # count afresh, to see what it did
+                print("USB sockets: off (the panel's core was interrupted %d times a second)" % self.irq_was, flush=True)
+            else:
+                self.mark(False)
+                d.usb(True, self.sysroot)
+                self.usb_wait, self.usb_note = True, "The Pi's USB sockets could not be switched off. "
+                print("USB sockets: could not be switched off", flush=True)
+
     def core_free(self):
         """install.sh sets one of the Pi's four cores aside for the LED library (isolcpus=3); without it the panel flickers."""
         if not hasattr(self, "_core"):
@@ -1784,6 +1893,7 @@ class App:
         try:
             self.render_loop()
         finally:
+            self.mark(False)                     # an ordinary stop is not the ticker failing with its USB sockets off
             if self.dirty:
                 save_cfg(self.cfg)
             if self.pool:

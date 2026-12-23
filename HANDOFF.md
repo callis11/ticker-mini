@@ -84,11 +84,31 @@ typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stan
   comes through the GPU (USB, Wi-Fi, SD card) moves the routing to the next ACTIVE core (`armctrl_ack_irq` -> `bcm2836_arm_irqchip_spin_gpu_irq`, test is
   `cpu_active`). isolcpus, irqaffinity and `calm()` do not affect it and there is no runtime switch; the library's patched kernel is the only real cure.
 - `install.sh` already turns off audio, Bluetooth, hciuart, ModemManager, triggerhappy, swap, the apt timers, and keeps the journal in RAM. Nothing left there.
-- **One untested idea that stays inside the running program:** the 3B+'s USB hub + Ethernet chip (not used; the tickers are on Wi-Fi) keeps the USB
+- **One untested idea that stays inside the running program (now in 3.14 as a switch that is OFF unless someone turns it on, see below):** the 3B+'s USB hub + Ethernet chip (not used; the tickers are on Wi-Fi) keeps the USB
   controller interrupting, reported at 1,000 to 8,000 a second on these boards, a quarter of which land on the LED core. Unbinding it while the program
   runs (`echo 1-1 > /sys/bus/usb/drivers/usb/unbind`, back with `bind`, gone after a restart) should remove most of what reaches that core. NOT tried on
   a Pi 3B+ with Trixie, and not proven to be what the eye sees. Test first on any Pi 3B+ (no panel needed: compare the CPU3 column of
   `/proc/interrupts` before and after), keep wired Ethernet working if a cable is in, and add an automatic undo. Do not send it blind.
+
+**3.14 (Dec 22, about 10:30 PM), by the chat with the key: what interrupts the LED core is counted, and a switch (OFF unless turned on) for a Pi 3's
+USB side.** Andrew, 9:47 PM: no spare Pi 3B+ to test on, and no Pi 4. So the idea above could only be tried on the gifts themselves, and it went out in a
+form that changes nothing on a panel by itself. **None of this has run on a real Pi 3B+.**
+- **Status has a new line:** "The panel's core is interrupted N times a second (USB n, mmc1 n, timer n)." The last column of `/proc/interrupts`, over
+  30 seconds, busiest three (`tp_draw.irqs`, `irq_rate`). The names are whatever that Pi calls them ("dwc..." is shown as USB, `arch_timer` as timer);
+  which `mmc` is the Wi-Fi and which the card is not known yet. Counted off to the side of the drawing (`App.hush`, in the data loop), real LEDs only.
+  **This is the evidence to ask a friend for: one screenshot of Settings > Status** gives the redraw line (3.13) and this one.
+- **Advanced > Picture has a new switch: "Turn off the Pi's USB and network-cable sockets"** (`quiet`, False, not in KEEP so Erase clears it). On:
+  `hush` waits until this start is 150 s old AND its version is confirmed AND there is a before-number; does nothing unless it is a Raspberry Pi 3,
+  no cable has a link, and the ticker is on Wi-Fi (the reason shows in Status); writes `DATA/usb-off.trying`, then `echo 1-1 > /sys/bus/usb/drivers/usb/unbind`
+  and checks that the hub's entry went. Two minutes later the note is removed. Status then says "sockets are off (N a second before)" next to the new count.
+- **How it undoes itself:** a restart of the Pi puts the sockets back (the program switches them off again 150 s in). Wi-Fi gone for 90 s: bound again,
+  left on until the next start or until someone taps the switch again. The note still there at a start (the ticker hung, or lost power, inside the two
+  minutes): `quiet` is saved False and Status says the switch turned itself off. An ordinary stop removes the note. Any exception in `hush` stops
+  `hush` for that run and nothing else. A program restart with the sockets already off just carries on.
+- Checked: new section in `run_tests.py` (a made-up `/proc`, `/sys` and kernel) and the phone page tapped in a browser (saves, says so, no page
+  errors). ALL PI CHECKS PASSED; the new-user walk passes.
+- **What to do with a friend's Status line:** USB in the hundreds or thousands -> ask them to turn the switch on and send Status again a few minutes
+  later. USB small or missing -> the switch will not help; the next lever is the rate and slack (`refresh`, `pwm_lsb`), which need their redraw line.
 
 **3.13 (Dec 22, about 8:50 PM), by the chat with the key: THE FLICKER, with its cause.** Andrew, 8:20 PM, both tickers on 3.12: "still flickering".
 - **Measured** on 192.168.4.84 (3.12, wire found, 8 shades, 130 ns): panel redrawn 202 times a second, one redraw in 30 took twice as long;

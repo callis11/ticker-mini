@@ -429,6 +429,94 @@ def calm(root="/"):
     return done
 
 
+USB_HUB = "1-1"          # a Pi 3's own hub: its USB sockets and its network-cable socket both hang off it
+
+
+def irqs(root="/"):
+    """How many times each thing has interrupted the LAST core since the Pi started: {name: count}.  That core is the
+    one set aside for the LED library, and every interruption there is a moment the panel waits.  ({} if the Pi
+    cannot say.)"""
+    try:
+        with open(os.path.join(root, "proc/interrupts")) as f:
+            rows = f.read().splitlines()
+    except OSError:
+        return {}
+    n = len(rows[0].split()) if rows else 0
+    out = {}
+    for r in rows[1:]:
+        key, _, rest = r.partition(":")
+        key, p = key.strip(), rest.split()
+        if n < 1 or len(p) < n or not all(x.isdigit() for x in p[:n]):
+            continue
+        words = p[n:]
+        if key.isdigit():                 # "ARMCTRL-level  56 Edge  dwc_otg, dwc_otg_pcd, ...": the end says whose it is
+            name = " ".join(words[3:] if len(words) > 3 else words[-1:]).split(",")[0].strip()
+        else:                             # "IPI0: ... Rescheduling interrupts": one core asking another
+            name = words[0] if words else key
+        name = "USB" if "dwc" in name or "usb" in name.lower() else "timer" if name == "arch_timer" else name[:14] or key
+        out[name] = out.get(name, 0) + int(p[n - 1])
+    return out
+
+
+def irq_rate(a, b, dt):
+    """From two readings of irqs(), dt seconds apart: (all of them a second, [(name, a second), ...] the busiest three).
+    None when there is nothing to go on."""
+    if not a or not b or dt <= 0:
+        return None
+    per = sorted(((round((b[k] - a.get(k, 0)) / dt), k) for k in b if b[k] >= a.get(k, 0)), reverse=True)
+    return sum(n for n, _ in per), [(k, n) for n, k in per[:3] if n > 0]
+
+
+def usb_off(root="/"):
+    """Are a Pi 3's USB sockets and network-cable socket switched off right now?  None when this system has no such
+    switch."""
+    d = os.path.join(root, "sys/bus/usb/drivers/usb")
+    if not os.path.exists(os.path.join(d, "unbind")):
+        return None
+    return not os.path.exists(os.path.join(d, USB_HUB))
+
+
+def usb_why(root="/"):
+    """Why the USB side has to stay on ("" when it can go off): only a Pi 3 has the hub this is about, and never
+    while a network cable is doing the work."""
+    try:
+        with open(os.path.join(root, "proc/device-tree/model")) as f:
+            model = f.read()
+    except OSError:
+        model = ""
+    if "Raspberry Pi 3" not in model:
+        return "this is not a Raspberry Pi 3"
+    if usb_off(root) is None:
+        return "this system has no switch for them"
+    for p in glob.glob(os.path.join(root, "sys/class/net/e*/carrier")):
+        try:
+            with open(p) as f:
+                if f.read().strip() == "1":
+                    return "a network cable is plugged in"
+        except OSError:                   # a socket that is not in use cannot be read: no cable
+            pass
+    return ""
+
+
+def usb(on, root="/"):
+    """Switches a Pi 3's USB sockets and network-cable socket off, or back on.  Off lasts until the Pi restarts, when
+    they are on again.  True when they are now the way that was asked."""
+    want_off = not on
+    if usb_off(root) is None:
+        return False
+    if usb_off(root) != want_off:
+        try:
+            with open(os.path.join(root, "sys/bus/usb/drivers/usb", "unbind" if want_off else "bind"), "w") as f:
+                f.write(USB_HUB)
+        except OSError:
+            return False
+        for _ in range(20):               # the kernel takes a moment over it
+            if usb_off(root) == want_off:
+                break
+            time.sleep(.1)
+    return usb_off(root) == want_off
+
+
 def _pinctrl(*a):
     return subprocess.run(("pinctrl",) + a, capture_output=True, text=True, timeout=5).stdout
 

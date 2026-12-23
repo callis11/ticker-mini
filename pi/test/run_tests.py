@@ -592,6 +592,193 @@ if (os.cpu_count() or 1) >= 4:
     assert len(done) == 3 and "2 interrupts" in done[2], done
 assert tp_draw.calm(os.path.join(root, "nothing-here") + "/") == [], "a system without those files is left alone, quietly"
 print("the panel is held at a steady rate (as bright as before), a moving line keeps step with it, the LED core is kept quiet; all measured")
+# 3.14: what interrupts the LED core is counted, and a Pi 3's USB side can be switched off (off unless someone asks)
+root = tempfile.mkdtemp(prefix="sbt-usb-") + "/"
+PI3 = """           CPU0       CPU1       CPU2       CPU3
+ 13:     100000     100000     100000     %d  bcm2836-timer   1 Level     arch_timer
+ 35:     900000     900000     900000     %d  ARMCTRL-level  56 Edge      dwc_otg, dwc_otg_pcd, dwc_otg_hcd:usb1
+ 39:       5000       5000       5000     %d  ARMCTRL-level  88 Edge      mmc1
+ 41:          0          0          0          0  ARMCTRL-level  86 Edge      3f204000.spi
+IPI0:      1000       1000       1000     %d       Rescheduling interrupts
+Err:          0
+"""
+
+
+def sysfile(rel, text):
+    os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+    open(os.path.join(root, rel), "w").write(text)
+
+
+def counts(timer, usbn, mmc, ipi):
+    sysfile("proc/interrupts", PI3 % (timer, usbn, mmc, ipi))
+
+
+assert tp_draw.irqs(root) == {} and tp_draw.irq_rate({}, {}, 30) is None, "a system that cannot say is left alone"
+counts(3000, 60000, 300, 30)
+one = tp_draw.irqs(root)
+assert one == {"timer": 3000, "USB": 60000, "mmc1": 300, "3f204000.spi": 0, "Rescheduling": 30}, one
+counts(6000, 120000, 3900, 60)
+assert tp_draw.irq_rate(one, tp_draw.irqs(root), 30) == (2221, [("USB", 2000), ("mmc1", 120), ("timer", 100)])
+assert tp_draw.irq_rate(one, {"USB": 5}, 30) == (0, []), "counts that start again (a restart) are not taken for a rate"
+assert tp_draw.usb_off(root) is None and tp_draw.usb_why(root) == "this is not a Raspberry Pi 3" and not tp_draw.usb(False, root)
+sysfile("proc/device-tree/model", "Raspberry Pi 4 Model B Rev 1.4\x00")
+assert tp_draw.usb_why(root) == "this is not a Raspberry Pi 3"
+sysfile("proc/device-tree/model", "Raspberry Pi 3 Model B Plus Rev 1.3\x00")
+assert tp_draw.usb_why(root) == "this system has no switch for them"
+HUB = os.path.join(root, "sys/bus/usb/drivers/usb")
+for f in ("bind", "unbind"):
+    sysfile("sys/bus/usb/drivers/usb/" + f, "")
+os.mkdir(os.path.join(HUB, "1-1"))
+sysfile("sys/class/net/eth0/carrier", "1\n")
+os.makedirs(os.path.join(root, "sys/class/net/end0/carrier"))          # a socket that cannot be read: no cable there
+assert tp_draw.usb_off(root) is False and tp_draw.usb_why(root) == "a network cable is plugged in"
+sysfile("sys/class/net/eth0/carrier", "0\n")
+assert tp_draw.usb_why(root) == ""
+real_usb, real_sleep = tp_draw.usb, tp_draw.time.sleep
+tp_draw.time.sleep = lambda s: None
+assert not tp_draw.usb(False, root) and open(os.path.join(HUB, "unbind")).read() == "1-1", "asked, and the kernel did not do it: that is a no"
+assert tp_draw.usb(True, root), "already on"
+tp_draw.time.sleep = real_sleep
+calls, stuck = [], []
+
+
+def fake_usb(on, r="/"):
+    """The kernel's side of it: the hub's entry goes when it is switched off and comes back when it is switched on."""
+    calls.append(on)
+    here = os.path.join(r, "sys/bus/usb/drivers/usb/1-1")
+    if not stuck:
+        if on and not os.path.exists(here):
+            os.mkdir(here)
+        elif not on and os.path.exists(here):
+            os.rmdir(here)
+    return tp_draw.usb_off(r) == (not on)
+
+
+tp_draw.usb = fake_usb
+MARK = a2.usb_mark()
+up, a2.up = a2.up, lambda: 999
+a2.leds, a2.sysroot, a2.ip, a2.setup, a2.confirmed = True, root, "192.168.1.5", False, True
+assert ticker_pi.DEFAULT["quiet"] is False and "quiet" not in ticker_pi.KEEP and a2.state()["quiet"] is False
+assert ticker_pi.clean_cfg(dict(c, quiet="yes"))["quiet"] is False and ticker_pi.clean_cfg(dict(c, quiet=True))["quiet"] is True
+seen = {"t": 1000.0, "n": [3000, 60000, 300, 30]}
+
+
+def at(t):
+    """The Pi at time t: the clock, the Wi-Fi chip and the cores go on interrupting; the USB chip only while it is on."""
+    dt = int(t - seen["t"])
+    for i, rate in enumerate((100, 0 if tp_draw.usb_off(root) else 2000, 120, 1)):
+        seen["n"][i] += rate * dt
+    seen["t"] = t
+    counts(*seen["n"])
+    a2.hush(t)
+
+
+at(1000.0)
+assert a2.irq is None and not calls and not os.path.exists(MARK)
+at(1003.0)                                              # too soon: it looks every 5 seconds
+at(1030.0)
+assert a2.irq == (2221, [("USB", 2000), ("mmc1", 120), ("timer", 100)]) and not calls, a2.irq
+assert "interrupted 2221 times a second (USB 2000, mmc1 120, timer 100)" in a2.status() and "sockets" not in a2.status()
+assert a2.state()["irq"][0] == 2221 and a2.state()["usb_off"] is False
+a2.apply({"quiet": True})
+a2.up = lambda: 100                                          # a start that has not proved itself yet: wait
+at(1032.0)
+a2.up, a2.confirmed = (lambda: 999), False                   # nor has a new version
+at(1040.0)
+assert not calls and not os.path.exists(MARK) and a2.cfg["quiet"] is True
+a2.confirmed = True
+sysfile("sys/class/net/eth0/carrier", "1\n")                 # a cable doing the work: never
+at(1050.0)
+assert not calls and "left on: a network cable is plugged in" in a2.status() and a2.state()["usb_note"].endswith("plugged in.")
+sysfile("sys/class/net/eth0/carrier", "0\n")
+a2.ip = None                                                 # no Wi-Fi: never
+at(1060.0)
+assert not calls and "left on: the ticker is not on Wi-Fi" in a2.status()
+a2.ip = "192.168.1.5"
+at(1070.0)
+assert calls == [False] and a2.usb_off and tp_draw.usb_off(root) and os.path.exists(MARK) and a2.irq_was == 2221 and a2.irq is None
+assert "sockets are off (2221 a second before)" in a2.status() and "left on" not in a2.status()
+at(1075.0)
+at(1105.0)
+assert a2.irq == (221, [("mmc1", 120), ("timer", 100), ("Rescheduling", 1)]) and a2.state()["irq_was"] == 2221, a2.irq
+assert os.path.exists(MARK), "not a keeper until two minutes have gone by"
+at(1195.0)
+assert not os.path.exists(MARK) and a2.usb_off and calls == [False]
+a2.net_ok = 1200.0 - 200                                     # the Wi-Fi goes: the sockets come back, for a cable
+at(1200.0)
+assert calls == [False, True] and not a2.usb_off and not tp_draw.usb_off(root) and a2.usb_wait and a2.cfg["quiet"] is True
+assert "back on: the Wi-Fi was lost" in a2.status()
+a2.net_ok = 1210.0
+at(1210.0), at(1300.0), at(1400.0)
+assert calls == [False, True], "and they stay on until the next start, or until someone asks again"
+a2.apply({"quiet": True})                                    # asked again
+a2.net_ok = 1500.0
+at(1500.0)
+assert calls == [False, True, False] and a2.usb_off and os.path.exists(MARK) and a2.usb_note == ""
+a2.apply({"quiet": False})                                   # and switched off again from the phone
+at(1501.0)
+assert calls == [False, True, False, True] and not a2.usb_off and not tp_draw.usb_off(root) and not os.path.exists(MARK)
+at(1600.0)
+assert len(calls) == 4 and a2.cfg["quiet"] is False
+os.rmdir(os.path.join(HUB, "1-1"))                           # the program starts again with the sockets already off:
+a2.apply({"quiet": True})                                    # nothing to do, and nothing to prove
+a2.net_ok = 1700.0
+at(1700.0)
+assert len(calls) == 4 and a2.usb_off and a2.irq_was is None and not os.path.exists(MARK)
+a2.up = lambda: 60                                           # ... and it is given time to find its Wi-Fi first
+a2.usb_off, a2.ip = False, None
+at(1710.0)
+assert len(calls) == 4 and a2.usb_off
+a2.up, a2.ip = (lambda: 999), "192.168.1.5"
+a2.apply({"quiet": False})
+at(1720.0)
+assert calls[-1] is True and len(calls) == 5 and not tp_draw.usb_off(root)
+stuck.append(1)                                              # the kernel will not do it: said so, not tried over and over
+a2.apply({"quiet": True})
+a2.net_ok = 1800.0
+at(1800.0)
+a2.net_ok = 1900.0
+at(1900.0)
+assert calls[5:] == [False, True] and not a2.usb_off and a2.usb_wait and not os.path.exists(MARK) and "could not be switched off" in a2.status()
+stuck.clear()
+sysfile("proc/device-tree/model", "Raspberry Pi 4 Model B Rev 1.4\x00")
+a2.apply({"quiet": True})
+at(2000.0)
+assert len(calls) == 7 and "left on: this is not a Raspberry Pi 3" in a2.status()
+real_irqs, tp_draw.irqs = tp_draw.irqs, lambda r="/": 1 / 0      # whatever goes wrong in there, the ticker carries on without it
+a2.irq_due = 0.0
+at(2050.0)
+assert a2.leds is False and len(calls) == 7
+tp_draw.irqs = real_irqs
+a2.leds = True
+at(2060.0)
+a2.leds = False                                              # no real panel (a desk, the emulator): none of it
+a2.apply({"quiet": True})
+at(2100.0)
+assert len(calls) == 7
+a2.apply({"quiet": False})
+a2.up = up
+tp_draw.usb = real_usb
+# the ticker stopped within two minutes of switching them off (it hung, or the plug was pulled): the switch is off again
+keep = dict(a2.cfg)
+a2.cfg["quiet"] = True
+ticker_pi.save_cfg(a2.cfg)
+open(MARK, "w").write("3.14")
+a3 = ticker_pi.App("none", 0, processes=False, wifi=False)
+assert a3.cfg["quiet"] is False and ticker_pi.load_cfg()["quiet"] is False and not os.path.exists(MARK)
+assert "turned itself off" in a3.status() and a3.leds is False
+a3.cfg["quiet"] = True                                       # an ordinary stop is not that
+ticker_pi.save_cfg(a3.cfg)
+a3.mark(True)
+a3.quit = True
+a3.go_online = lambda: None
+a3.run()
+assert not os.path.exists(MARK)
+a4 = ticker_pi.App("none", 0, processes=False, wifi=False)
+assert a4.cfg["quiet"] is True and "turned itself off" not in a4.status()
+a2.cfg.update(keep)
+ticker_pi.save_cfg(a2.cfg)
+print("what interrupts the LED core is counted; a Pi 3's USB side goes off only when asked, on Wi-Fi, once proven, and undoes itself")
 a2.apply({"speed": 2})
 print("bottom line: slow, normal and fast; always whole dots and the same step every picture, also on a Pi that cannot keep up")
 errs = []
