@@ -118,6 +118,9 @@ Andrew built the spare 8 GB card in his one remaining ticker (fresh Trixie Lite 
   so it says nothing yet about whether 100 a second is held. "a picture takes 32 ms to draw" was with the phone page open (it streams the picture).
 - **Andrew's password for the Pi login was typed into the chat (4 digits). Not recorded here.** SSH with a password is on, on every gift.
   He was told a line to switch remote login off would come before cards leave; it has not been given yet.
+- Release gate for 3.16: installed with the 3.12, 3.13, 3.14 and 3.15 updaters; 66 screens from each installed copy; each run by `boot.py`
+  as 3.16 with the switch ON after the update (it was off or absent before) and the sockets untouched on a desk.
+- News, 12:33 AM, Andrew: "only have fox news but options for more": Fox News as the one outlet to start with, others selectable.
 - **Asked for at 12:25 AM, not started:** a choice of news outlet (Top stories is Google News, then NPR, BBC; Sports is ESPN); the MSU football
   card (season over, no bowl) gets cut off somewhere, photo asked for; on a final the winning SCORE is highlighted but not the team, which he
   finds unclear; a review of the fonts for one P2.5 panel.
