@@ -95,6 +95,10 @@ pin in, not mandate a pin". `save_wifi` takes an empty PIN (and then CLEARS any 
 house does not lock its new owner out); `setup.html` says "(you can skip this)", checks four digits only if something was typed, and the
 "Saved" words no longer assume a PIN. Checked in a browser against the stand-in Wi-Fi: saved with no PIN, joined, the phone page opened with no
 PIN box.
+- **Released:** code `d40b70f`, signed manifest `470a523`; GitHub served 3.20 with a matching signature at 2:00:57 AM. Gate passed from
+  3.12, 3.13, 3.14, 3.15, 3.16, 3.17, 3.18 and 3.19 (installed by each old updater, 66 screens from the installed copy, run through boot.py).
+  NOT yet seen on a real ticker. Andrew was told: on the 64 GB card (in the ticker, still flickering on its old version) tap Check for an
+  update now, wait for "Version 3.20" and about 3 minutes for the flicker to stop, then Move to a new Wi-Fi and unplug.
 - **Also in 3.20, asked while it was being made:**
   - "news default Fox and ESPN": `DEFAULT["outlets"] = ["fox", "espn"]`, `cfgv` 8. A ticker that was on Fox alone (the 3.17 to 3.19 starting
     value) gets ESPN once; any other choice, and ESPN turned off afterwards, stays. ESPN only has sports, so top/business/tech stay Fox.
