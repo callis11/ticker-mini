@@ -779,6 +779,19 @@ assert a4.cfg["quiet"] is True and "turned itself off" not in a4.status()
 a2.cfg.update(keep)
 ticker_pi.save_cfg(a2.cfg)
 print("what interrupts the LED core is counted; a Pi 3's USB side goes off only when asked, on Wi-Fi, once proven, and undoes itself")
+# 3.15: the core set aside for the LEDs is recognised however the start-up line spells it, and Status names the kernel
+SA = ticker_pi.set_aside
+assert SA("console=tty1 root=PARTUUID=1-02 rootwait isolcpus=3") and SA("overlayroot=tmpfs isolcpus=3 quiet")
+assert SA("root=x isolcpus=domain,managed_irq,3 nohz_full=3 rcu_nocbs=3 irqaffinity=0,1,2"), "the line Andrew was given on Dec 22"
+assert SA("root=x isolcpus=domain,managed_irq,2,3 nohz_full=2,3 rcu_nocbs=2,3 irqaffinity=0,1 idle=poll"), "the LED library guide's line"
+assert SA("isolcpus=2-3") and SA("isolcpus=1,3") and SA("isolcpus=managed_irq,0-3")
+assert not SA("root=x rootwait") and not SA("isolcpus=2") and not SA("isolcpus=0-2") and not SA("isolcpus=domain,managed_irq,1,2 nohz_full=3")
+assert not SA("isolcpus=") and not SA("isolcpus=domain") and not SA("xisolcpus=3") and not SA("isolcpus=13") and not SA("isolcpus=30-31")
+assert "The Pi's kernel is" not in a2.status(), "only where there are real LEDs"
+a2.leds = True
+assert "The Pi's kernel is %s. " % os.uname().release in a2.status()
+a2.leds = False
+print("the LED core is recognised in every spelling of the start-up line; Status names the kernel")
 a2.apply({"speed": 2})
 print("bottom line: slow, normal and fast; always whole dots and the same step every picture, also on a Pi that cannot keep up")
 errs = []

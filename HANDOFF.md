@@ -90,6 +90,30 @@ typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stan
   a Pi 3B+ with Trixie, and not proven to be what the eye sees. Test first on any Pi 3B+ (no panel needed: compare the CPU3 column of
   `/proc/interrupts` before and after), keep wired Ethernet working if a cable is in, and add an automatic undo. Do not send it blind.
 
+**3.15 (Dec 22, about 11:45 PM), by the chat with the key: two small things found on the way to the kernel fix.**
+- `set_aside()`: the core kept for the LEDs is recognised however the kernel's start-up line spells it (`isolcpus=3`, `isolcpus=domain,managed_irq,3`,
+  `...,2,3`, `2-3`). Before, anything but the exact text `isolcpus=3` made Status say the fourth core was NOT set aside.
+- Status (real LEDs only) ends its panel part with "The Pi's kernel is <uname -r>." so the kernel swap can be checked from a phone screenshot.
+- ALL PI CHECKS PASSED; gate: installed with the 3.12, 3.13 and 3.14 updaters, 66 screens from each installed copy, each run by `boot.py`.
+
+**Dec 22, 11:30 PM: THE PLAN ANDREW IS WORKING TO (it replaces "nobody can re-flash" above for the cards he can reach).** He has ONE Pi ticker at home
+tonight, to test on and give away tomorrow. The other is at a friend's with a 64 GB card. He has a spare 8 GB card and his reader.
+- The one ticker builds and proves both cards: **8 GB card first** (flash Lite 64-bit, hostname `scoreboxpi3`, installer with `--no-lock`, kernel
+  step, look at the panel, `sudo sbt lock`, check, Settings > Move to a new Wi-Fi, card out) and it goes to the friend to swap in; **then the
+  ticker's own card** gets the same kernel step. The friend sets up Wi-Fi and teams again from the phone (new card, empty settings) and keeps the
+  64 GB card a few days as the way back; Andrew then reuses it for another gift. 8 GB is enough for good (system about 2.8 GB, ours under 1 GB,
+  old versions are cleared by `tp_update`, the log is in RAM).
+- Before any card work he was asked to do the ten-minute software test on that ticker: update, look, the 3.14 USB switch on, look, Status screenshot.
+  **If that cures it no card needs changing** and the switch should become the default by update.
+- Kernel files: he was told twice that the guide's ready-made ones are on mega.nz, not ours and not checkable, and that this chat can build the
+  same from raspberrypi/linux instead (checked: `gcc-aarch64-linux-gnu` installs here, 2 cores, about 3 hours). Suggested: guide's files tonight
+  to learn whether the kernel cures it; ours before anything leaves the house if he says so. **No answer yet.**
+- **The lock under a kernel that is not a package** (read from raspi-config, Trixie): `enable_overlayfs` only installs `overlayroot` and puts
+  `overlayroot=tmpfs` on the start-up line. The overlay itself is set up by the initramfs (`initramfs8`, built for the PACKAGED kernel). A different
+  kernel finds no `overlay` module of its own in there, so the card may quietly stay writable. Check after locking: `findmnt -no FSTYPE /` must say
+  `overlay`. If it says `ext4`, the likely cure (NOT tried) is `sudo update-initramfs -c -k $(uname -r)` and copying `/boot/initrd.img-$(uname -r)`
+  over `/boot/firmware/initramfs8` (keep the old one as `initramfs8.stock`), then locking again.
+
 **Dec 22, 11:20 PM: Andrew has his card reader and asked for the patched-kernel steps.** He has not said whether a ticker is back in his hands; the
 steps only work on one that is (at his house, on his Wi-Fi, SSH as `pi`). What he was given, and why each part is the way it is:
 - Order: (1) update to 3.14 and look; (2) Status lines; (3) the USB switch, watched, which is the real test of it; only then (4) copy the whole card

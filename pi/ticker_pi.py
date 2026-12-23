@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.14"
+VERSION = "3.15"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
@@ -81,6 +81,19 @@ def clean_bots(v):
 
 def fresh():
     return json.loads(json.dumps(DEFAULT))
+
+
+def set_aside(cmdline, core=3):
+    """Does the kernel's start-up line keep this core for the LED library?  install.sh writes isolcpus=3; the LED
+    library's own guides write longer forms of the same thing (isolcpus=domain,managed_irq,3 or ...,2,3 or 2-3), and
+    until 3.15 those made Status say the core was NOT set aside."""
+    for w in cmdline.split():
+        if w.startswith("isolcpus="):
+            for part in w[9:].split(","):
+                a, _, b = part.partition("-")
+                if a.isdigit() and (int(a) <= core <= int(b) if b.isdigit() else int(a) == core):
+                    return True
+    return False
 
 
 def clean_cfg(d):
@@ -357,6 +370,8 @@ class App:
         if self.irq:                                          # what still reaches the core that drives the panel
             s += "The panel's core is interrupted %d times a second%s. " % (
                 self.irq[0], " (%s)" % ", ".join("%s %d" % x for x in self.irq[1]) if self.irq[1] else "")
+        if self.leds:                                         # which kernel: the LED library's patched one cures a Pi 3's flicker
+            s += "The Pi's kernel is %s. " % os.uname().release
         if self.usb_off:
             s += "The Pi's USB and network-cable sockets are off%s. " % (" (%d a second before)" % self.irq_was if self.irq_was is not None else "")
         elif self.usb_note:
@@ -1742,7 +1757,7 @@ class App:
         if not hasattr(self, "_core"):
             try:
                 with open("/proc/cmdline") as f:
-                    self._core = "isolcpus=3" in f.read()
+                    self._core = set_aside(f.read())
             except OSError:
                 self._core = True
         return self._core
