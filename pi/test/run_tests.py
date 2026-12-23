@@ -332,10 +332,11 @@ assert a.cfg["topics"] == ["top", "sports", "business"]
 assert screens.settle(a)
 p = a.build_plan()
 assert {x[0] for x in p} == {"headline"} and {x[1][2] for x in p} == {"top", "sports", "business"} and p[0][1][2] != p[1][1][2], "the kinds of news take turns"
-# 3.17: whose news.  Fox News to start with, and only the outlets that are switched on
-assert a.cfg["outlets"] == ["fox"] and ticker_pi.fresh()["outlets"] == ["fox"] and a.state()["outlets"] == ["fox"]
+# 3.17: whose news, and only the outlets that are switched on.  3.20: "news default Fox and ESPN"
+assert a.cfg["outlets"] == ["fox", "espn"] and ticker_pi.fresh()["outlets"] == ["fox", "espn"] and a.state()["outlets"] == ["fox", "espn"]
 assert [x[0] for x in a.state()["all_outlets"]] == ["fox", "espn", "npr", "bbc", "google"]
-assert {x[1] for x in a.stories["top"]} == {"Fox News"} and {x[1] for x in a.stories["sports"]} == {"Fox News"} and {x[1] for x in a.stories["business"]} == {"Fox Business"}
+assert {x[1] for x in a.stories["top"]} == {"Fox News"} and {x[1] for x in a.stories["sports"]} == {"Fox News", "ESPN"} and {x[1] for x in a.stories["business"]} == {"Fox Business"}
+assert [x[1] for x in a.stories["sports"]][:2] == ["Fox News", "ESPN"], "a turn each, Fox first"
 assert a.stories["top"][0][0] == "City council approves new riverfront park after two-year debate"
 a.apply({"outlets": ["google", "nonsense", "fox"]})
 assert a.cfg["outlets"] == ["fox", "google"] and a.stories == {}, "the old outlets' headlines go at once"
@@ -349,9 +350,19 @@ a.apply({"outlets": ["espn", "fox"]})
 assert screens.settle(a)
 assert {x[1] for x in a.stories["sports"]} == {"ESPN", "Fox News"} and {x[1] for x in a.stories["top"]} == {"Fox News"}
 a.apply({"outlets": []})
-assert a.cfg["outlets"] == ["fox"], "never none"
+assert a.cfg["outlets"] == ["fox", "espn"], "never none: the usual two come back"
 assert screens.settle(a) and {x[1] for x in a.stories["top"]} == {"Fox News"}
-assert ticker_pi.clean_cfg(dict(a.cfg, outlets="x"))["outlets"] == ["fox"] and ticker_pi.clean_cfg(dict(a.cfg, outlets=["bbc", "zz"]))["outlets"] == ["bbc"]
+assert ticker_pi.clean_cfg(dict(a.cfg, outlets="x"))["outlets"] == ["fox", "espn"] and ticker_pi.clean_cfg(dict(a.cfg, outlets=["bbc", "zz"]))["outlets"] == ["bbc"]
+# a ticker from 3.17 to 3.19 started on Fox alone: it gets ESPN once; any other choice, and ESPN turned off afterwards, stays
+now = ticker_pi.DEFAULT["cfgv"]
+assert now >= 8 and ticker_pi.clean_cfg(dict(a.cfg, cfgv=7, outlets=["fox"]))["outlets"] == ["fox", "espn"]
+assert ticker_pi.clean_cfg(dict(a.cfg, cfgv=7, outlets=["fox"]))["cfgv"] == now
+assert ticker_pi.clean_cfg(dict(a.cfg, cfgv=now, outlets=["fox"]))["outlets"] == ["fox"], "only once"
+assert ticker_pi.clean_cfg(dict(a.cfg, cfgv=7, outlets=["fox", "npr"]))["outlets"] == ["fox", "npr"]
+assert ticker_pi.clean_cfg(dict(a.cfg, cfgv=7, outlets=["bbc"]))["outlets"] == ["bbc"]
+assert ticker_pi.clean_cfg({k: v for k, v in dict(a.cfg, cfgv=5).items() if k != "outlets"})["outlets"] == ["fox", "espn"], "a ticker from before there was a choice"
+a.apply({"outlets": ["fox"]})
+assert a.cfg["outlets"] == ["fox"] and screens.settle(a)
 W.fox_down = True                                            # the one outlet chosen is away: its last headlines stay, nobody else's come in
 a.due.clear()
 a.errors.clear()
@@ -1029,6 +1040,85 @@ assert a2.save_wifi({"ssid": "Typed Name", "pw": ""}) and a2.cfg["pin"] == "", "
 for bad in ("12", "12345", "abcd", "12 4", "1234 5"):
     assert not a2.save_wifi({"ssid": "Typed Name", "pw": "", "pin": bad}) and a2.cfg["pin"] == "", bad
 assert a2.save_wifi({"ssid": "Typed Name", "pw": "", "pin": " 4821 "}) and a2.cfg["pin"] == "4821"
+# 3.20: "after new wifi, update as well".  A Wi-Fi typed into the setup page leaves a mark; the first time the ticker is online on
+# it, it looks for an update there and then, once
+assert ticker_pi.DEFAULT["wifi_new"] is False and ticker_pi.fresh()["wifi_new"] is False and a2.cfg["wifi_new"] is True
+assert ticker_pi.clean_cfg(dict(a2.cfg, wifi_new="yes"))["wifi_new"] is False and ticker_pi.clean_cfg(dict(a2.cfg))["wifi_new"] is True
+looks = []
+def fake_check(data, version, say, _l=looks):
+    _l.append(version)
+    return _l.plan.pop(0) if _l.plan else ("up to date", False)
+class Looks(list):
+    plan = []
+looks = Looks()
+fake_check.__defaults__ = (looks,)
+real_check, tu.check = tu.check, fake_check
+def looked(n, secs=3):
+    end = time.monotonic() + secs
+    while time.monotonic() < end and (len(looks) < n or a2.upd_lock.locked()):
+        time.sleep(.02)
+    return len(looks)
+a2.quit, a2.msg, a2.upd_now, a2.upd_day = False, None, False, a2.local()[:3]
+a2.last_ok = time.monotonic()
+a2.t0 = time.monotonic() - 30
+a2.got_any, a2.proven, a2.confirmed = False, True, False
+a2.look_after()
+assert a2.cfg["wifi_new"] is True and looked(1, .3) == 0, "nothing downloaded yet: the internet is not known to work, so it waits"
+a2.got_any, a2.proven = True, False
+a2.look_after()
+assert a2.cfg["wifi_new"] is True and looked(1, .3) == 0, "a new version still on trial: not yet (the night's rule)"
+a2.confirmed = True
+a2.look_after()
+assert looked(1) == 1 and a2.cfg["wifi_new"] is False, "online on the new Wi-Fi: one look, and the mark is gone before it"
+assert ticker_pi.load_cfg()["wifi_new"] is False, "the mark is gone on the card too: a version that will not start cannot make this loop"
+assert a2.upd_state.startswith("Up to date (checked") and not a2.quit and a2.msg is None
+a2.look_after(); a2.look_after()
+assert looked(2, .4) == 1, "once"
+# a newer version is there: installed, and the ticker starts over into it
+assert a2.save_wifi({"ssid": "Typed Name", "pw": "", "pin": ""}) and a2.cfg["wifi_new"] is True
+a2.proven, a2.confirmed = True, False                        # a version that has run before does not wait its two minutes again
+looks.plan = [("installed 9.9, restarting", True)]
+real_sleep = time.sleep
+a2.look_after()
+assert looked(2) == 2
+end = time.monotonic() + 4
+while not a2.quit and time.monotonic() < end:
+    time.sleep(.05)
+assert a2.quit and a2.upd_state.startswith("Installed 9.9, restarting") and a2.cfg["wifi_new"] is False
+a2.quit = False
+# the router's internet is not quite there on the first look: twice more, a minute apart (quicker here), then the night has it
+real_update = a2.update
+a2.update = lambda asked, tries=1, gap=60: real_update(asked, tries, .05)
+assert a2.save_wifi({"ssid": "Typed Name", "pw": "", "pin": ""})
+looks.plan = [("could not reach GitHub (timed out)", False), ("download stopped, will try again (x)", False), ("up to date", False)]
+a2.look_after()
+assert looked(5) == 5 and a2.upd_state.startswith("Up to date") and not a2.quit
+assert a2.save_wifi({"ssid": "Typed Name", "pw": "", "pin": ""})
+looks.plan = [("could not reach GitHub (timed out)", False)] * 5
+a2.look_after()
+assert looked(8) == 8 and looked(9, .5) == 8 and a2.upd_state.startswith("Could not reach GitHub") and looks.plan, "three tries, no more"
+looks.plan = []
+# "REFUSED" and "up to date" are answers, not failures: no second try
+assert a2.save_wifi({"ssid": "Typed Name", "pw": "", "pin": ""})
+looks.plan = [("REFUSED: the update is not signed by your key", False)]
+a2.look_after()
+assert looked(9) == 9 and looked(10, .4) == 9 and a2.upd_state.startswith("REFUSED")
+# updates switched off by the owner: the mark goes, nothing is fetched
+assert a2.save_wifi({"ssid": "Typed Name", "pw": "", "pin": ""})
+a2.cfg["auto_update"] = False
+a2.look_after()
+assert a2.cfg["wifi_new"] is False and looked(10, .4) == 9, "automatic updates off: it does not look"
+a2.cfg["auto_update"] = True
+# two looks never run at once (a tap on "Check for an update now" during one)
+a2.upd_lock.acquire()
+a2.update(True)
+assert len(looks) == 9
+a2.upd_lock.release()
+a2.update(True)
+assert len(looks) == 10
+a2.update = real_update
+tu.check = real_check
+print("after a new Wi-Fi it looks for an update once, tries again if the internet is not there yet, never loops: ok")
 print("old settings, half-written files, junk, 30 teams, saves at once, a stuck restart, no internet, version proven: ok")
 
 # ---------------------------------------------------------------- 6

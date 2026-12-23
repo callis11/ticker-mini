@@ -90,11 +90,23 @@ typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stan
   a Pi 3B+ with Trixie, and not proven to be what the eye sees. Test first on any Pi 3B+ (no panel needed: compare the CPU3 column of
   `/proc/interrupts` before and after), keep wired Ethernet working if a cable is in, and add an automatic undo. Do not send it blind.
 
-**3.20 (Dec 23, about 1:50 AM), by the chat with the key: the PIN on the Wi-Fi setup page is optional.** Andrew: "give the option to put a
+**3.20 (Dec 23, about 2:05 AM), by the chat with the key: the PIN on the Wi-Fi setup page is optional; news starts on Fox and ESPN; a ticker looks for an update right after joining a new Wi-Fi.** Andrew: "give the option to put a
 pin in, not mandate a pin". `save_wifi` takes an empty PIN (and then CLEARS any PIN already on the card, so a card that came from another
 house does not lock its new owner out); `setup.html` says "(you can skip this)", checks four digits only if something was typed, and the
 "Saved" words no longer assume a PIN. Checked in a browser against the stand-in Wi-Fi: saved with no PIN, joined, the phone page opened with no
 PIN box.
+- **Also in 3.20, asked while it was being made:**
+  - "news default Fox and ESPN": `DEFAULT["outlets"] = ["fox", "espn"]`, `cfgv` 8. A ticker that was on Fox alone (the 3.17 to 3.19 starting
+    value) gets ESPN once; any other choice, and ESPN turned off afterwards, stays. ESPN only has sports, so top/business/tech stay Fox.
+  - "after new wifi, update as well": `save_wifi` sets `wifi_new` in the settings; the first time `look_after` sees the ticker online on that
+    Wi-Fi (something downloaded, clock right, version not on trial) it clears the mark, THEN looks for an update at once (`update(True, 3)`:
+    up to three tries a minute apart when GitHub cannot be reached; "up to date" and "REFUSED" are answers, not failures). Off when
+    automatic updates are off. Mark cleared first so a version that will not start can never make it loop. `upd_lock`: one look at a time.
+    The setup page's "Saved" words say a newer version is installed first. Seen in the running program against the stand-in Wi-Fi:
+    "joined a Wi-Fi from the setup page: looking for an update".
+  - A card with a PIN keeps it through the update (checked from 3.12, 3.14, 3.15, 3.17: PIN still asked for, still on the card).
+- About 1:54 AM Andrew: on the 8 GB card he tapped update and then reset, so it has forgotten its Wi-Fi and is on 3.18 or 3.19 (not known
+  which). Both have the flicker cure and it updates itself the first night; only the setup page there still insists on a PIN.
 - **Read from the real ticker at 1:32 AM (8 GB card, by then on 3.18):** Fox News as the outlet with "No download problems": the real Fox
   feed parses. Sockets off straight after the update's restart (carried over, as designed). "Panel redrawn 93 times a second (slowest 89)".
 - 1:40 AM: he put the ticker's own 64 GB card back in ("blinking or flickering": it is still on an old version, told to update from the phone).

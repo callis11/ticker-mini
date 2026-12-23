@@ -51,13 +51,13 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
            "order": "RGB", "panel": "generic", "pin": "", "ap_key": "", "places": [], "welcomed": False,
            "setup_lock": False, "night": "off", "note": "", "note_until": 0, "upsets": True, "wxwarn": True, "close": True, "bigplays": True,
-           "auto_update": True,
+           "auto_update": True, "wifi_new": False,
            # ... and the new ones, for what only the Pi can do
            # (the extras start off: a friend's ticker is about their teams, last night's games, weather and trivia)
            "grid": False, "college_all": False, "detail": False, "cards": True, "standings": False, "rankings": False,
-           "news": False, "anim": True, "cfgv": 7,
+           "news": False, "anim": True, "cfgv": 8,
            # stocks and news headlines (3.3): both take a turn in Mix, and either can run along the bottom line
-           "stocks_on": True, "stocks": ["^GSPC", "^DJI", "^IXIC"], "headlines": True, "topics": ["top"], "outlets": ["fox"], "zone": "", "hw": "", "last_ip": "",
+           "stocks_on": True, "stocks": ["^GSPC", "^DJI", "^IXIC"], "headlines": True, "topics": ["top"], "outlets": ["fox", "espn"], "zone": "", "hw": "", "last_ip": "",
            "live": "line", "pick": None,
            # 3.4: the bottom line carries several things in turn (default: other scores, weather, news), and
            # "full" keeps it off every screen but my team's game
@@ -139,7 +139,11 @@ def clean_cfg(d):
         if not isinstance(d.get("cfgv"), int) or d["cfgv"] < 7:      # 3.19: "With a bottom line" now puts it under the games too,
             if c["layout"] == "line" and c["logo"] == 48:            # which big logos leave no room for (before, big logos
                 c["logo"] = 40                                       # quietly kept games full screen and the switch looked
-        c["cfgv"] = 7                                                # broken): the setting says what the panel shows
+                                                                     # broken): the setting says what the panel shows
+        if not isinstance(d.get("cfgv"), int) or d["cfgv"] < 8:      # 3.20: "news default Fox and ESPN".  Choosing outlets is hours
+            if c.get("outlets") == ["fox"]:                          # old (3.17) and Fox alone was only its starting value: those
+                c["outlets"] = ["fox", "espn"]                       # move on, once.  Any other choice, and ESPN turned off after
+        c["cfgv"] = 8                                                # this, is theirs and stays
     if c["live"] not in LIVES:
         c["live"] = "line"
     if isinstance(d, dict) and d and not isinstance(d.get("bots"), list):   # from before 3.4, or a small board: one thing
@@ -291,6 +295,7 @@ class App:
         self.t0 = time.monotonic()
         self.confirmed = False
         self.upd_now, self.upd_day, self.upd_state = False, None, ""
+        self.upd_lock = threading.Lock()                     # one look for an update at a time
         self.quit = False
         # 3.14: what interrupts the LED core, and the switch for a Pi 3's USB side (see hush)
         self.sysroot = "/"
@@ -654,7 +659,7 @@ class App:
         if not ssid or not re.fullmatch(r"([0-9]{4})?", pin) or (pw and len(pw) < 8):
             return False                 # (3.20: a PIN is theirs to choose.  None given: no PIN, and an earlier owner's PIN goes)
         with self.lock:
-            self.cfg.update(ssid=ssid, pw=pw, pin=pin)
+            self.cfg.update(ssid=ssid, pw=pw, pin=pin, wifi_new=True)      # (wifi_new: look for an update once it has joined)
             if str(d.get("place", "")).strip():
                 self.apply({"place": d["place"]})
             self.apply({k: d[k] for k in ("tz", "zone") if k in d})
@@ -1399,29 +1404,56 @@ class App:
             print("nothing downloaded for 45 minutes: starting over")
             self.quit = True
         t = self.local()
+        if self.cfg["wifi_new"] and self.got_any and (self.proven or self.confirmed) and time.time() > 1.7e9:
+            # 3.20: "after new wifi, update as well".  The first time it is online on a Wi-Fi typed into the setup page (out of
+            # the box at a friend's house, or moved to another one), it looks for an update now and not at 3 in the morning: a
+            # card that sat in a drawer is current within minutes.  ONCE: the mark goes before the look, so a version that will
+            # not start can never make this go round; a look that cannot get through tries twice more, then the night has it.
+            # Not while a new version is still on trial (the night's rule), and only with something already downloaded, which
+            # says the internet and the clock are right
+            with self.lock:
+                self.cfg["wifi_new"] = False
+                save_cfg(self.cfg)
+            if self.cfg["auto_update"]:
+                print("joined a Wi-Fi from the setup page: looking for an update")
+                threading.Thread(target=self.update, args=(True, 3), daemon=True).start()
         if self.upd_now or (self.cfg["auto_update"] and self.confirmed and 3 <= t[3] < 5 and self.upd_day != t[:3] and time.time() > 1.7e9):
             asked, self.upd_now, self.upd_day = self.upd_now, False, t[:3]
             threading.Thread(target=self.update, args=(asked,), daemon=True).start()
 
-    def update(self, asked):
+    def update(self, asked, tries=1, gap=60):
         import tp_update
         if not asked:
             time.sleep(random.random() * 1800)              # not every ticker at the same minute
+        if not self.upd_lock.acquire(False):
+            return                                           # a look is under way: it says how it went
 
         def say(s):
             self.upd_state = s
             self.msg = [("UPDATING TO", self.d.GOLD), (s.replace("installing v", "V").upper(), self.d.WHITE)]
         try:
-            note_, new = tp_update.check(DATA, VERSION, say)
-        except Exception as e:
-            note_, new = "check failed: " + repr(e)[:60], False
-        self.upd_state = "%s (checked %s)" % (note_[:1].upper() + note_[1:], self.scr.clock_text(self.local()))
-        print("update:", note_)
-        if new:
-            time.sleep(2)
-            self.quit = True
-        else:
-            self.msg = None
+            for n in range(tries):
+                try:
+                    note_, new = tp_update.check(DATA, VERSION, say)
+                except Exception as e:
+                    note_, new = "check failed: " + repr(e)[:60], False
+                if new or n + 1 >= tries or not note_.startswith(("could not reach", "check failed", "download stopped")):
+                    break
+                print("update:", note_, "(trying again)")
+                end = time.monotonic() + gap
+                while time.monotonic() < end and not self.quit:
+                    time.sleep(.2)
+                if self.quit:
+                    return
+            self.upd_state = "%s (checked %s)" % (note_[:1].upper() + note_[1:], self.scr.clock_text(self.local()))
+            print("update:", note_)
+            if new:
+                time.sleep(2)
+                self.quit = True
+            else:
+                self.msg = None
+        finally:
+            self.upd_lock.release()
 
     def check_clock(self):
         """The Pi has no clock battery.  It sets itself over the internet; if a network blocks that, ESPN's own
