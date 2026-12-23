@@ -73,6 +73,26 @@ Pi 2 (`scoreboxpi2`) still unknown ("not loading up"). The Interstate at 192.168
 Walk notes that are NOT bugs: the to-do card is hidden from the start because a new ticker already has the five Michigan teams and the ZIP
 typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stand-in's team names read "The Lions".
 
+**3.13 (Dec 22, about 8:50 PM), by the chat with the key: THE FLICKER, with its cause.** Andrew, 8:20 PM, both tickers on 3.12: "still flickering".
+- **Measured** on 192.168.4.84 (3.12, wire found, 8 shades, 130 ns): panel redrawn 202 times a second, one redraw in 30 took twice as long;
+  a picture takes 12 ms to draw. So not a slow Pi and not the settings.
+- **Cause, from the LED library's own guide** (hzeller/rpi-rgb-led-matrix `optimized-kernel/README.md`, read from a clone Dec 22): on a Pi 3 /
+  Zero 2W the kernel hands GPU-routed interrupts (Wi-Fi, SD, USB) round to every core, the LED core included (`bcm2836_arm_irqchip_spin_gpu_irq`);
+  `isolcpus` / `irqaffinity` do not stop that, only their patched kernel does. A Pi 4 (the bar ticker) does not have it. Every interrupt on core 3
+  stalls the refresh thread and shows as flicker. The guide's cure: their prebuilt "optimized kernel" (6.18.24, files on mega.nz) or their
+  ready-made Pi 3 image, plus `isolcpus=domain,managed_irq,2,3 nohz_full=2,3 rcu_nocbs=2,3 irqaffinity=0,1 idle=poll`, governor performance,
+  `echo 3 > /sys/devices/virtual/workqueue/cpumask`, `force_turbo=1`, and `--led-limit-refresh`. NOT DONE: a third-party kernel on gift night.
+- **What 3.13 does instead (the library's other remedy):** the panel is HELD at 100 redraws a second (`refresh` 100 = limit_refresh_rate_hz) with
+  pulses twice as long (`pwm_lsb` 130 -> 260), so every redraw has about 4 ms of slack and a stall no longer changes the brightness; by the
+  measured timings (3.9 ms of clocking + 32 x 255 x lsb) the picture is as bright as before (21%). cfgv 5 moves untouched settings (0 / 130) over.
+  The bar ticker, five panels wide, works out to about 100-120 redraws a second too. Advanced: Steady 100 (usual) / 120 / 150 / as fast as it can.
+- The bottom line keeps step with the held rate: `SwapOnVSync(canvas, beat)` puts it up on every 4th / 3rd / 2nd redraw = 25 / 33 / 50 dots a
+  second (`SPEEDS`, Slow / Normal / Fast), each step exactly as long as the last.
+- `tp_draw.calm()` at start (what a running system allows from that guide): governor performance, work queues and movable interrupts on cores 0-2.
+- The redraw rate is now timed 15 swaps at 20 s and every 10 min (30 swaps every 2 min paused the bottom line).
+- NOT SEEN ON A PANEL. If it still flickers: the remaining steps are the guide's kernel line (one `sed` on /boot/firmware/cmdline.txt, then a
+  reboot), then its patched kernel / image, or a Pi 4.
+
 **3.12 (Dec 22, about 4:20 PM), by the chat with the key. 3.11 was signed and released at 3:49 PM (checked first by installing it with the 3.8
 updater into a scratch DATA and drawing all 66 screens from the installed copy; both tickers took it).** Andrew on 3.11, scoreboxpi2 (192.168.4.95: wire
 FOUND by the bonnet check, `mapping_now` adafruit-hat-pwm, 8 shades, no power dips): "flickering still there, but it seems better"; "the NFL font looks

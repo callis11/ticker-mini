@@ -6,6 +6,7 @@ is written in the hand-drawn dot letters (board/h8, h10, h12, h14.fnt), where ev
 the first real panel (Dec 22), the half-lit edge dots of smooth letters glow and fill the small letters in.
 """
 import functools
+import glob
 import math
 import os
 import re
@@ -396,7 +397,36 @@ def _light(v):
 
 
 MAPPINGS = ("auto", "adafruit-hat-pwm", "adafruit-hat", "regular")
-REFRESH = (0, 100, 120, 150, 200)                 # 0: as fast as the Pi can redraw the panel; or held at so many times a second
+REFRESH = (100, 120, 150, 0)                      # the panel held at so many redraws a second; 0: as fast as the Pi can
+
+
+def calm(root="/"):
+    """Keeps the Pi's other work off the core that drives the LEDs, as far as a running system lets it (from the LED
+    library's own guide against flicker): the processor at one steady speed, and the kernel's work queues and every
+    interrupt that can be moved kept to the first three cores.  A Pi 3 still sends some interrupts to the LED core
+    (only a rebuilt kernel stops that), which is why the panel is also held at a steady rate.  Each step is tried on
+    its own and none can stop the ticker.  Gives back what was done, for the log."""
+    if (os.cpu_count() or 1) < 4:
+        return []
+    done = []
+
+    def put(path, text):
+        try:
+            with open(path, "w") as f:
+                f.write(text)
+            return True
+        except OSError:
+            return False
+    for p in glob.glob(os.path.join(root, "sys/devices/system/cpu/cpufreq/policy*/scaling_governor")):
+        if put(p, "performance"):
+            done.append("steady processor speed")
+    if put(os.path.join(root, "sys/devices/virtual/workqueue/cpumask"), "7"):
+        done.append("work queues on cores 0-2")
+    put(os.path.join(root, "proc/irq/default_smp_affinity"), "7")
+    n = sum(put(p, "7") for p in glob.glob(os.path.join(root, "proc/irq/[0-9]*/smp_affinity")))
+    if n:
+        done.append("%d interrupts moved to cores 0-2" % n)
+    return done
 
 
 def _pinctrl(*a):
@@ -483,10 +513,12 @@ class Panel:
         put("hardware_mapping", self.mapping)
         put("gpio_slowdown", max(0, min(5, int(cfg.get("slowdown", 2)))))
         put("pwm_bits", max(5, min(11, int(cfg.get("pwm_bits", 8)))))
-        put("pwm_lsb_nanoseconds", max(50, min(300, int(cfg.get("pwm_lsb", 130)))))
+        put("pwm_lsb_nanoseconds", max(50, min(300, int(cfg.get("pwm_lsb", 260)))))
         put("pwm_dither_bits", 1)
-        if cfg.get("refresh") in REFRESH[1:]:        # held at one steady rate: a rate that wanders shows as flicker
-            put("limit_refresh_rate_hz", cfg["refresh"])
+        if cfg.get("refresh") in REFRESH[:-1]:       # held at one steady rate, with slack in every redraw: a stall
+            put("limit_refresh_rate_hz", cfg["refresh"])              # by an interrupt then no longer changes the brightness
+        if kind != "emulator":
+            print("LED core:", ", ".join(calm()) or "left as it is", flush=True)
         put("brightness", max(5, min(100, int(cfg.get("bright", 75)))))
         put("led_rgb_sequence", cfg.get("order") if cfg.get("order") in ORDERS else "RGB")
         put("panel_type", "FM6126A" if cfg.get("panel") == "fm6126a" else "")
@@ -495,8 +527,9 @@ class Panel:
         self.canvas = self.m.CreateFrameCanvas()
         self.kind = kind if kind != "auto" else "led"
 
-    def show(self, im, bright, tone=1, amps=4):
-        """bright 1-100.  The power limiter turns a very bright picture down just enough for the plug."""
+    def show(self, im, bright, tone=1, amps=4, every=1):
+        """bright 1-100.  The power limiter turns a very bright picture down just enough for the plug.
+        every: put the picture up on every so-many-th redraw of the panel (moving lines keep an exact, even beat)."""
         self.last = im
         b = max(1, min(100, bright)) / 100
         if amps:
@@ -529,7 +562,10 @@ class Panel:
                 self.fast = False
         if not self.fast:
             self.canvas.SetImage(im, 0, 0, False)
-        self.canvas = self.m.SwapOnVSync(self.canvas)
+        try:
+            self.canvas = self.m.SwapOnVSync(self.canvas, every) if every > 1 else self.m.SwapOnVSync(self.canvas)
+        except TypeError:                                  # an older LED library: no beat to keep, every redraw will do
+            self.canvas = self.m.SwapOnVSync(self.canvas)
         self.sent = im
 
     def measure(self, n=30):

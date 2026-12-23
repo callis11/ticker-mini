@@ -243,7 +243,7 @@ p = app.build_plan()
 assert p[0][0] == "main" and {x[0] for x in p} <= {"main", "play", "leaders", "stats", "scoring", "winprob"} and all(x[1].side(t) for x, t in [(p[0], "8")])
 app.cur, app.plan, app.msg, app.ip, app.link_until, app.alerts = None, [], None, "1.2.3.4", 0, []
 im, w = app.step(time.monotonic())
-assert w < .03 and app.strip is not None, "the other scores move under my team's game"
+assert w < .05 and app.strip is not None, "the other scores move under my team's game"
 app.apply({"bot": "off"})
 assert app.scr.build_strip(app) is not None
 app.apply({"bot": "scores"})
@@ -436,7 +436,7 @@ assert j["stocks"] == c["stocks"] and j["topics"] == ["tech"] and j["stocks_on"]
 assert c["live"] == "full" and c["pwm_bits"] == 8, "the steady picture (what the bar ticker runs) is the usual one"
 for was, v, now in ((11, 3, 8), (9, 3, 8), (9, None, 8), (7, 3, 7), (11, 4, 11), (9, 4, 9)):      # 3.10: flicker seen on the first real panel
     got = ticker_pi.clean_cfg({k: x for k, x in dict(c, pwm_bits=was, cfgv=v).items() if x is not None})
-    assert got["pwm_bits"] == now and got["cfgv"] == 4, (was, v, got["pwm_bits"])
+    assert got["pwm_bits"] == now and got["cfgv"] == 5, (was, v, got["pwm_bits"])
 assert ticker_pi.clean_cfg(dict(c, live="x", pick=[1]))["live"] == "line"
 assert ticker_pi.clean_cfg(dict(c, amps=3))["amps"] == 3, "but the owner's own choice on the Pi stays"
 d = os.environ["SBT_DATA"]
@@ -459,7 +459,7 @@ assert ticker_pi.MAPPINGS == tp_draw.MAPPINGS and ticker_pi.DEFAULT["mapping"] =
 for was, v, now in (("regular", 2, "auto"), ("adafruit-hat-pwm", 2, "auto"), ("adafruit-hat", 2, "adafruit-hat"), ("regular", 3, "regular"),
                     ("adafruit-hat-pwm", 3, "adafruit-hat-pwm"), ("rm -rf", 3, "auto"), ("auto", 3, "auto")):
     got = ticker_pi.clean_cfg(dict(c, mapping=was, cfgv=v))
-    assert got["mapping"] == now and got["cfgv"] == 4, (was, v, got["mapping"])
+    assert got["mapping"] == now and got["cfgv"] == 5, (was, v, got["mapping"])
 a2.apply({"mapping": "regular"})
 assert a2.cfg["mapping"] == "regular" and ticker_pi.clean_cfg(a2.cfg)["mapping"] == "regular", "jumper wires picked on the phone page stay"
 a2.apply({"mapping": "auto"})
@@ -531,10 +531,17 @@ class FakeMatrix:
     def SetImage(self, im, *a):
         self.last = im
 
-    def SwapOnVSync(self, c):
+    def SwapOnVSync(self, c, every=1):
         self.n += 1
+        self.every = every
         time.sleep(.008 if self.n % 7 == 0 else .005)
         return c
+
+
+class OldMatrix(FakeMatrix):
+    """An older LED library: a swap cannot be told to wait for every so-many-th redraw."""
+    def SwapOnVSync(self, c):
+        return FakeMatrix.SwapOnVSync(self, c)
 
 
 pn = tp_draw.Panel({}, "none")
@@ -543,13 +550,48 @@ pn.m = pn.canvas = FakeMatrix()
 pn.show(tp_draw.blank(), 60)
 usual, slowest = pn.measure()
 assert 150 <= usual <= 205 and 90 <= slowest <= 130 and slowest < usual, (usual, slowest)
-assert ticker_pi.clean_cfg(dict(c, refresh=77))["refresh"] == 0 and ticker_pi.clean_cfg(dict(c, refresh=120))["refresh"] == 120
+pn.show(tp_draw.blank(), 60, every=3)
+assert pn.m.every == 3, "a moving line goes up on every third redraw"
+pn.m = pn.canvas = OldMatrix()
+pn.show(tp_draw.blank(), 60, every=3)
+assert pn.m.n == 1, "an older LED library still gets the picture"
+# 3.13: a Pi 3 cannot keep interrupts off the LED core, so the panel is held at a steady rate, as bright as before
+assert ticker_pi.DEFAULT["refresh"] == 100 and ticker_pi.DEFAULT["pwm_lsb"] == 260 and tp_draw.REFRESH == ticker_pi.REFRESH
+for was, lsb, v, now in ((0, 130, 4, (100, 260)), (200, 130, 4, (100, 260)), (120, 130, 4, (120, 130)), (0, 130, 5, (0, 130)), (0, 200, 4, (0, 200)), (77, 130, 5, (100, 130))):
+    got = ticker_pi.clean_cfg(dict(c, refresh=was, pwm_lsb=lsb, cfgv=v))
+    assert (got["refresh"], got["pwm_lsb"]) == now and got["cfgv"] == 5, (was, lsb, v, got["refresh"], got["pwm_lsb"])
 a2.apply({"refresh": 150})
-assert a2.cfg["refresh"] == 150 and "refresh" in ticker_pi.KEEP and tp_draw.REFRESH == ticker_pi.REFRESH
+assert a2.cfg["refresh"] == 150 and "refresh" in ticker_pi.KEEP and "pwm_lsb" in ticker_pi.KEEP
 a2.apply({"refresh": 33})
 assert a2.cfg["refresh"] == 150
-a2.apply({"refresh": 0})
-print("the panel's real redraw rate is measured (usual and slowest), and can be held steady from the phone page")
+a2.apply({"refresh": 100})
+real_m = a2.panel.m
+a2.panel.m = object()                                        # a real panel, held at 100 redraws a second
+for sp, (every, rate) in {1: (4, 25), 2: (3, 100 / 3), 3: (2, 50)}.items():
+    a2.apply({"speed": sp})
+    a2.creep_t, a2.scroll, now, steps = 0.0, 0, 100.0, []
+    for _ in range(200):                                     # the swap lets the picture up on every `every`-th redraw: 10 ms each
+        before = int(a2.scroll)
+        wait = a2.creep(now)
+        steps.append(int(a2.scroll) - before)
+        assert a2.beat == every and abs(wait - every / 100) < 1e-9, (sp, a2.beat, wait)
+        now += every / 100
+    assert set(steps[5:]) == {1} and abs(a2.scroll / (now - 100.0) - rate) < 1, (sp, set(steps), a2.scroll)
+a2.panel.m = real_m
+a2.apply({"speed": 2})
+root = tempfile.mkdtemp(prefix="sbt-calm-")
+for f in ("sys/devices/system/cpu/cpufreq/policy0/scaling_governor", "sys/devices/virtual/workqueue/cpumask", "proc/irq/default_smp_affinity",
+          "proc/irq/17/smp_affinity", "proc/irq/56/smp_affinity"):
+    os.makedirs(os.path.dirname(os.path.join(root, f)), exist_ok=True)
+    open(os.path.join(root, f), "w").write("f\n")
+os.makedirs(os.path.join(root, "proc/irq/99"))               # an interrupt that cannot be moved: no file to write
+done = tp_draw.calm(root + "/")
+if (os.cpu_count() or 1) >= 4:
+    assert open(os.path.join(root, "sys/devices/system/cpu/cpufreq/policy0/scaling_governor")).read() == "performance"
+    assert open(os.path.join(root, "proc/irq/17/smp_affinity")).read() == "7" and open(os.path.join(root, "sys/devices/virtual/workqueue/cpumask")).read() == "7"
+    assert len(done) == 3 and "2 interrupts" in done[2], done
+assert tp_draw.calm(os.path.join(root, "nothing-here") + "/") == [], "a system without those files is left alone, quietly"
+print("the panel is held at a steady rate (as bright as before), a moving line keeps step with it, the LED core is kept quiet; all measured")
 a2.apply({"speed": 2})
 print("bottom line: slow, normal and fast; always whole dots and the same step every picture, also on a Pi that cannot keep up")
 errs = []

@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.12"
+VERSION = "3.13"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
@@ -37,9 +37,9 @@ MODES = ("mix", "sports", "weather", "trivia", "news", "stocks")
 BOTS = ("scores", "live", "weather", "stocks", "news", "clock", "off")
 LINE_PARTS = ("live", "scores", "weather", "news", "stocks", "clock")   # what the bottom line can carry, in this order
 MAPPINGS = ("auto", "adafruit-hat-pwm", "adafruit-hat", "regular")   # how the panel is connected ("auto": a bonnet, wire or not)
-REFRESH = (0, 100, 120, 150, 200)        # the panel redrawn as fast as the Pi can (0), or held steady at so many times a second
+REFRESH = (100, 120, 150, 0)             # the panel held steady at so many redraws a second, or (0) as fast as the Pi can
 SHOW = ("mine", "live", "close", "next", "done")          # which games take turns on the big screen
-SPEEDS = {1: 28, 2: 42, 3: 60}           # how fast the bottom line goes by, in dots a second: slow, normal, fast
+SPEEDS = {1: 25, 2: 33, 3: 50}           # how fast the bottom line goes by, in dots a second: slow, normal, fast
 LAYOUTS = ("line", "full")              # with a bottom line where a screen has room for it, or every screen full
 # The same settings as the small board (board/main.py), so a friend's settings carry straight over ...
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
@@ -55,7 +55,7 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            # ... and the new ones, for what only the Pi can do
            # (the extras start off: a friend's ticker is about their teams, last night's games, weather and trivia)
            "grid": False, "college_all": False, "detail": False, "cards": True, "standings": False, "rankings": False,
-           "news": False, "anim": True, "cfgv": 4,
+           "news": False, "anim": True, "cfgv": 5,
            # stocks and news headlines (3.3): both take a turn in Mix, and either can run along the bottom line
            "stocks_on": True, "stocks": ["^GSPC", "^DJI", "^IXIC"], "headlines": True, "topics": ["top"], "zone": "", "hw": "", "last_ip": "",
            "live": "line", "pick": None,
@@ -65,7 +65,7 @@ DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat
            # 3.9: which games take turns: my teams', live, close, coming up, finished
            "show": ["mine", "live", "next", "done"],
            "speed": 2,                  # 3.12: the bottom line's speed (SPEEDS)
-           "mapping": "auto", "slowdown": 2, "pwm_bits": 8, "pwm_lsb": 130, "refresh": 0}
+           "mapping": "auto", "slowdown": 2, "pwm_bits": 8, "pwm_lsb": 260, "refresh": 100}
 SWITCHES = ("stocks_on", "headlines", "logos", "alerts", "bot_all", "hold", "upsets", "close", "bigplays", "wxwarn", "auto_update", "setup_lock", "welcomed",
             "grid", "college_all", "detail", "cards", "standings", "rankings", "news", "anim")
 KEEP = ("order", "panel", "ap_key", "mapping", "slowdown", "pwm_bits", "pwm_lsb", "refresh", "amps", "hw")   # belong to the parts, not the owner
@@ -114,7 +114,10 @@ def clean_cfg(d):
             c["live"] = "full" if c["hold"] else "line"
         if not isinstance(d.get("cfgv"), int) or d["cfgv"] < 4:      # 3.10: seen on the first real panel, 9 and 11 shades flicker
             c["pwm_bits"] = min(c["pwm_bits"], 8)                    # on a Pi 3; 8 is what the bar ticker runs (steady)
-        c["cfgv"] = 4
+        if not isinstance(d.get("cfgv"), int) or d["cfgv"] < 5:      # 3.13: a Pi 3 cannot keep its interrupts off the core that
+            if c["refresh"] in (0, 200) and c["pwm_lsb"] == 130:     # drives the LEDs, and each one showed as a flicker: the panel
+                c["refresh"], c["pwm_lsb"] = 100, 260                # is held at 100 redraws a second, with pulses twice as long
+        c["cfgv"] = 5                                                # so the picture stays as bright as it was
     if c["live"] not in LIVES:
         c["live"] = "line"
     if isinstance(d, dict) and d and not isinstance(d.get("bots"), list):   # from before 3.4, or a small board: one thing
@@ -125,7 +128,7 @@ def clean_cfg(d):
     if c["speed"] not in SPEEDS:
         c["speed"] = 2
     if c["refresh"] not in REFRESH:
-        c["refresh"] = 0
+        c["refresh"] = 100
     if c["layout"] not in LAYOUTS:
         c["layout"] = "line"
     if c["mapping"] not in MAPPINGS:
@@ -252,6 +255,7 @@ class App:
         self.gen = 0
         self.strip, self.strip_dirty, self.scroll = None, True, 0.0
         self.hz_due, self.draw_t = time.monotonic() + 20, 0.0
+        self.beat = 1                                                 # this picture goes up on every so-many-th redraw of the panel
         self.hop, self.hop_dt, self.creep_t = 1, 1 / 42, 0.0          # the bottom line: dots a picture, time a picture takes, the last one
         self.accent = None
         self.rot = self.laps = self.gridi = self.cardi = self.tabi = self.newsi = self.deti = self.hist_i = self.fieldi = 0
@@ -1581,6 +1585,7 @@ class App:
         """The picture for this moment, and how long it may stay up (seconds)."""
         s, c = self.scr, self.cfg
         self.logos.on = c["logos"]
+        self.beat = 1
         if now < self.test_until:
             return s.panel_test(self, 24 - (self.test_until - now)), .05
         if self.setup:
@@ -1638,6 +1643,9 @@ class App:
         It moves a whole number of dots, the same number every picture: letters that jump one dot, then two, then
         one shimmer and are hard to read.  A Pi that cannot draw as fast as the speed asks takes two dots a picture."""
         rate = SPEEDS.get(self.cfg["speed"], SPEEDS[2])
+        if self.cfg["refresh"] and self.panel.m is not None:  # the panel is held at a steady rate: move in step with it,
+            self.beat = max(1, round(self.cfg["refresh"] / rate))     # on every 2nd, 3rd or 4th redraw, so each step
+            rate = self.cfg["refresh"] / self.beat                    # lasts exactly as long as the one before
         dt, self.creep_t = now - self.creep_t, now
         if not 0 < dt < .3:                                   # the line was not on the last picture: start evenly again
             self.hop, self.hop_dt = 1, 1 / rate
@@ -1652,14 +1660,14 @@ class App:
 
     def show(self, im):
         c = self.cfg
-        self.panel.show(im, 8 if self.asleep() and c["night"] == "dim" else c["bright"], c["tone"], c["amps"])
+        self.panel.show(im, 8 if self.asleep() and c["night"] == "dim" else c["bright"], c["tone"], c["amps"], self.beat)
 
     def gauge(self, now):
         """Keeps note of how long a picture takes to draw and, now and then, how fast the panel is really redrawn."""
         self.draw_t += (time.monotonic() - now - self.draw_t) * .05
         if time.monotonic() > self.hz_due:
-            self.hz_due = time.monotonic() + (20 if self.panel.hz is None else 120)
-            self.panel.measure()
+            self.hz_due = time.monotonic() + (20 if self.panel.hz is None else 600)
+            self.panel.measure(15)
             self.creep_t = 0.0                                # the bottom line starts evenly again after the pause
 
     def render_loop(self):
