@@ -90,7 +90,7 @@ typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stan
   a Pi 3B+ with Trixie, and not proven to be what the eye sees. Test first on any Pi 3B+ (no panel needed: compare the CPU3 column of
   `/proc/interrupts` before and after), keep wired Ethernet working if a cable is in, and add an automatic undo. Do not send it blind.
 
-**3.14 (Dec 22, about 10:30 PM), by the chat with the key: what interrupts the LED core is counted, and a switch (OFF unless turned on) for a Pi 3's
+**3.14 (Dec 22, about 10:10 PM), by the chat with the key: what interrupts the LED core is counted, and a switch (OFF unless turned on) for a Pi 3's
 USB side.** Andrew, 9:47 PM: no spare Pi 3B+ to test on, and no Pi 4. So the idea above could only be tried on the gifts themselves, and it went out in a
 form that changes nothing on a panel by itself. **None of this has run on a real Pi 3B+.**
 - **Status has a new line:** "The panel's core is interrupted N times a second (USB n, mmc1 n, timer n)." The last column of `/proc/interrupts`, over
