@@ -73,6 +73,23 @@ Pi 2 (`scoreboxpi2`) still unknown ("not loading up"). The Interstate at 192.168
 Walk notes that are NOT bugs: the to-do card is hidden from the start because a new ticker already has the five Michigan teams and the ZIP
 typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stand-in's team names read "The Lions".
 
+**THE TWO PI TICKERS WERE GIVEN OUT Dec 22, about 9:15 PM. Nobody can re-flash them, SSH to them, or watch their panels. Read this before releasing.**
+- Not known: whether either took 3.13 before it left, and whether 3.13 cures the flicker. Nightly update was ON on both when last read, so they take
+  whatever is signed on main the first night they are on a friend's Wi-Fi. The only evidence we can get is a friend's screenshot of Settings > Status
+  ("Panel redrawn N times a second (slowest M)").
+- **Never change the boot files or the kernel from an update** (`cmdline.txt`, `config.txt`, kernel, modules). The program runs as root and the boot
+  partition is writable, so it could; a bad write leaves a ticker that does not start, with nobody able to fix it. Andrew was told this will not be done.
+- Only ship what is proven in the rig AND cannot make the picture worse. An unproven idea goes out switched off, or not at all.
+- Read from the kernel source (raspberrypi/linux rpi-6.12.y, `irq-bcm2836.c` / `irq-bcm2835.c`), Dec 22: on the stock 64-bit kernel EVERY interrupt that
+  comes through the GPU (USB, Wi-Fi, SD card) moves the routing to the next ACTIVE core (`armctrl_ack_irq` -> `bcm2836_arm_irqchip_spin_gpu_irq`, test is
+  `cpu_active`). isolcpus, irqaffinity and `calm()` do not affect it and there is no runtime switch; the library's patched kernel is the only real cure.
+- `install.sh` already turns off audio, Bluetooth, hciuart, ModemManager, triggerhappy, swap, the apt timers, and keeps the journal in RAM. Nothing left there.
+- **One untested idea that stays inside the running program:** the 3B+'s USB hub + Ethernet chip (not used; the tickers are on Wi-Fi) keeps the USB
+  controller interrupting, reported at 1,000 to 8,000 a second on these boards, a quarter of which land on the LED core. Unbinding it while the program
+  runs (`echo 1-1 > /sys/bus/usb/drivers/usb/unbind`, back with `bind`, gone after a restart) should remove most of what reaches that core. NOT tried on
+  a Pi 3B+ with Trixie, and not proven to be what the eye sees. Test first on any Pi 3B+ (no panel needed: compare the CPU3 column of
+  `/proc/interrupts` before and after), keep wired Ethernet working if a cable is in, and add an automatic undo. Do not send it blind.
+
 **3.13 (Dec 22, about 8:50 PM), by the chat with the key: THE FLICKER, with its cause.** Andrew, 8:20 PM, both tickers on 3.12: "still flickering".
 - **Measured** on 192.168.4.84 (3.12, wire found, 8 shades, 130 ns): panel redrawn 202 times a second, one redraw in 30 took twice as long;
   a picture takes 12 ms to draw. So not a slow Pi and not the settings.
