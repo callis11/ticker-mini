@@ -107,6 +107,10 @@ form that changes nothing on a panel by itself. **None of this has run on a real
   `hush` for that run and nothing else. A program restart with the sockets already off just carries on.
 - Checked: new section in `run_tests.py` (a made-up `/proc`, `/sys` and kernel) and the phone page tapped in a browser (saves, says so, no page
   errors). ALL PI CHECKS PASSED; the new-user walk passes.
+- Release gate, both ways a gift can arrive at it: installed with the 3.13 updater AND with the 3.12 updater (3 files downloaded, 18 copied), 66
+  screens drawn from each installed copy with no missing letter files, each run by `boot.py` as 3.14 with the switch off and the sockets untouched;
+  a 3.12 card (redraws 0, pulse 130) comes out at redraws 100, pulse 260. The gate is now a script idea worth keeping: previous commit, its
+  version, the new version, a scratch card, a port, the old settings.
 - **What to do with a friend's Status line:** USB in the hundreds or thousands -> ask them to turn the switch on and send Status again a few minutes
   later. USB small or missing -> the switch will not help; the next lever is the rate and slack (`refresh`, `pwm_lsb`), which need their redraw line.
 
