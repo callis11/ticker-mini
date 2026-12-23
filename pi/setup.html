@@ -12,11 +12,11 @@ button{background:#f5b93a;color:#16130a;border:0;font-weight:700;margin-top:22px
 <label for="pw">Wi-Fi password</label><input id="pw" type="text" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">
 <p class="note">Capital letters count. The name and password are exactly as on your router (often on a sticker on it).</p>
 <label for="place">ZIP code for weather (you can skip this)</label><input id="place" inputmode="numeric">
-<label for="pin">Pick a 4-digit PIN for the ticker's phone page</label><input id="pin" inputmode="numeric" maxlength="4" autocomplete="off">
-<p class="note">You'll use this PIN to open the ticker's page on your phone. Anyone on your Wi-Fi who wants to change the ticker will need it. Forget it later? Unplug the ticker and plug it back in: it shows on the screen for the first 30 seconds.</p>
+<label for="pin">A 4-digit PIN for the ticker's phone page (you can skip this)</label><input id="pin" inputmode="numeric" maxlength="4" autocomplete="off">
+<p class="note">With a PIN, anyone on your Wi-Fi who wants to change the ticker needs it. Leave this empty and the ticker's page opens for anyone on your Wi-Fi. Forget your PIN later? Unplug the ticker and plug it back in: it shows on the screen for the first 30 seconds.</p>
 <button id="go">Save and connect</button><p class="note" id="msg"></p></div>
 <div id="done" hidden><h1>Saved</h1><p>The ticker is joining your Wi-Fi. Put your phone back on your home Wi-Fi.</p>
-<p>In about a minute the ticker shows a QR code and a short address (numbers like 192.168.1.50). Scan the code with your phone's camera, or type the address, then enter your PIN to pick teams and more.</p>
+<p>In about a minute the ticker shows a QR code and a short address (numbers like 192.168.1.50). Scan the code with your phone's camera, or type the address (and your PIN, if you picked one) to choose teams and more.</p>
 <p class="note">If the ticker comes back to this setup screen, the Wi-Fi name or password was not right. Just do this step again.</p></div>
 </main><script>
 function $(i){return document.getElementById(i)}
@@ -27,7 +27,7 @@ fetch('/scan').then(function(r){return r.json()}).then(function(a){a.forEach(fun
 // While someone is typing, tell the ticker now and then, so it does not go off to try its old Wi-Fi again meanwhile.
 var kp=0;['input','change','focusin','touchstart'].forEach(function(e){document.addEventListener(e,function(){var n=Date.now();if(n-kp>20000){kp=n;fetch('/scan').catch(function(){})}})});
 $('go').onclick=function(){var n=$('ssid').value||$('other').value;if(!n){$('msg').textContent='Pick or type your Wi-Fi name.';return}
- var p=$('pin').value.trim();if(!/^[0-9]{4}$/.test(p)){$('msg').textContent='The PIN has to be 4 digits.';return}
+ var p=$('pin').value.trim();if(p&&!/^[0-9]{4}$/.test(p)){$('msg').textContent='A PIN is 4 digits. Or leave it empty for no PIN.';return}
  if($('pw').value&&$('pw').value.length<8){$('msg').textContent='Wi-Fi passwords have at least 8 characters. Check the password.';return}
  fetch('/wifi',{method:'POST',body:JSON.stringify({ssid:n,pw:$('pw').value,place:$('place').value,pin:p,tz:-new Date().getTimezoneOffset()*60,zone:zone()})}).then(function(r){return r.json()}).then(function(j){
   if(j.ok){$('form').hidden=true;$('done').hidden=false}else $('msg').textContent='That did not save. Try again.'}).catch(function(){$('msg').textContent='Could not reach the ticker. Stay on the ScoreBoxTicker-Setup Wi-Fi and try again.'})};

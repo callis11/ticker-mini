@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import tp_data                                                                                # noqa: E402
 from tp_data import TEAM_LEAGUES, LEAGUE_ORDER, FIELD, team_rgb                              # noqa: E402
 
-VERSION = "3.19"
+VERSION = "3.20"
 BOARD = os.path.join(os.path.dirname(HERE), "board")
 DATA = os.environ.get("SBT_DATA", "/var/lib/scoreboxticker")
 BOOT = os.environ.get("SBT_BOOT", "/boot/firmware")
@@ -651,8 +651,8 @@ class App:
         ssid = raw if raw in self.nets else raw.strip()      # a name picked from the list stays exactly as it is
         pin = str(d.get("pin", "")).strip()
         pw = str(d.get("pw", ""))[:64]
-        if not ssid or not re.fullmatch(r"[0-9]{4}", pin) or (pw and len(pw) < 8):
-            return False
+        if not ssid or not re.fullmatch(r"([0-9]{4})?", pin) or (pw and len(pw) < 8):
+            return False                 # (3.20: a PIN is theirs to choose.  None given: no PIN, and an earlier owner's PIN goes)
         with self.lock:
             self.cfg.update(ssid=ssid, pw=pw, pin=pin)
             if str(d.get("place", "")).strip():

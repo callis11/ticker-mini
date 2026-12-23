@@ -90,6 +90,18 @@ typed at setup; after "Move to a new Wi-Fi" the friend picks a new PIN; the stan
   a Pi 3B+ with Trixie, and not proven to be what the eye sees. Test first on any Pi 3B+ (no panel needed: compare the CPU3 column of
   `/proc/interrupts` before and after), keep wired Ethernet working if a cable is in, and add an automatic undo. Do not send it blind.
 
+**3.20 (Dec 23, about 1:50 AM), by the chat with the key: the PIN on the Wi-Fi setup page is optional.** Andrew: "give the option to put a
+pin in, not mandate a pin". `save_wifi` takes an empty PIN (and then CLEARS any PIN already on the card, so a card that came from another
+house does not lock its new owner out); `setup.html` says "(you can skip this)", checks four digits only if something was typed, and the
+"Saved" words no longer assume a PIN. Checked in a browser against the stand-in Wi-Fi: saved with no PIN, joined, the phone page opened with no
+PIN box.
+- **Read from the real ticker at 1:32 AM (8 GB card, by then on 3.18):** Fox News as the outlet with "No download problems": the real Fox
+  feed parses. Sockets off straight after the update's restart (carried over, as designed). "Panel redrawn 93 times a second (slowest 89)".
+- 1:40 AM: he put the ticker's own 64 GB card back in ("blinking or flickering": it is still on an old version, told to update from the phone).
+  Whether the 8 GB card got 3.19 and "Move to a new Wi-Fi" before it came out is NOT known; he offered to put it in the PC's reader so the
+  settings file can be read off its `bootfs` drive (`scoreboxticker.img`, an ext4 image: `debugfs -R "cat /config.json"`). Do not show its
+  Wi-Fi password if it is still there; only say whether it is.
+
 **3.19 (Dec 23, about 1:25 AM), by the chat with the key: three things Andrew decided with the ticker in front of him.**
 - **A team with nothing left to play is left off** ("football for msu is done.. we dont need to see it until august unless they are in a
   bowl"): `App.in_season(t)` = playing now, or a game within 35 days, or one in the last 4 days. Its card, its NEXT UP list and its row in MY

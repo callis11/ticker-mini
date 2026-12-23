@@ -1020,6 +1020,15 @@ a2.nets = ["Smith Family ", "Other"]
 a2.restart_soon = lambda **k: None
 assert a2.save_wifi({"ssid": "Smith Family ", "pw": "", "pin": "1234"}) and a2.cfg["ssid"] == "Smith Family ", "a name from the list stays exact"
 assert a2.save_wifi({"ssid": " Typed Name ", "pw": "", "pin": "1234"}) and a2.cfg["ssid"] == "Typed Name"
+# 3.20: a PIN is theirs to choose ("give the option to put a pin in, not mandate a pin").  None typed: no PIN, and a PIN from
+# an earlier owner (the card came from another house) goes with it
+assert a2.cfg["pin"] == "1234"
+assert a2.save_wifi({"ssid": "Typed Name", "pw": "", "pin": ""}) and a2.cfg["pin"] == "", "left empty: no PIN"
+assert a2.save_wifi({"ssid": "Typed Name", "pw": "", "pin": "9876"}) and a2.cfg["pin"] == "9876"
+assert a2.save_wifi({"ssid": "Typed Name", "pw": ""}) and a2.cfg["pin"] == "", "not sent at all: no PIN"
+for bad in ("12", "12345", "abcd", "12 4", "1234 5"):
+    assert not a2.save_wifi({"ssid": "Typed Name", "pw": "", "pin": bad}) and a2.cfg["pin"] == "", bad
+assert a2.save_wifi({"ssid": "Typed Name", "pw": "", "pin": " 4821 "}) and a2.cfg["pin"] == "4821"
 print("old settings, half-written files, junk, 30 teams, saves at once, a stuck restart, no internet, version proven: ok")
 
 # ---------------------------------------------------------------- 6
