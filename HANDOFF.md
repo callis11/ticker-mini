@@ -448,6 +448,13 @@ control app: shows, alerts editor, karaoke, ParlayLabs, five looks; far too much
     in a new version's first two minutes (prev/ is still there then). `tk_update.make_room` clears logos before a
     download if the files would not fit. **A board that is ALREADY too full to download 2.16 cannot be helped by it:**
     ask Andrew what his own Interstate's Status line says ("N logos saved") and whether it reached 2.16.
+  - **New file `board/tk_more.py`, on purpose.** in_season / teams_now / check_close / fs_free / tidy_logos /
+    room_for_logo live there (App has one-line methods that call them). main.py is the biggest file the board compiles
+    when it starts and that is when memory is tightest. Smallest memory the program starts in, 64-bit desk build
+    (about twice the board's numbers), test order / the board's own order: 2.15 370 / 368 KB; 2.16 with everything in
+    main.py 398 / 377 KB; 2.16 as released 381 / 372 KB. Found because the release check below failed at the rig's
+    400 KB with the first cut. KEEP main.py FROM GROWING: put new things in tk_more.py (or another small file).
+    If 2.16 could not start on a board, `tk_boot` puts 2.15 back after 3 tries and never installs 2.16 again.
   - Tests: new `test/t_216.py` (stage 2i) covers all of it; whole `test/run.sh` passes; new screens on
     `out/sheet_screens_e.png`. Desk-build memory in use at its highest: 268 KB against 254 KB before (64-bit; about half
     of that difference on the board).
@@ -873,6 +880,7 @@ control app: shows, alerts editor, karaoke, ParlayLabs, five looks; far too much
 | `tk_json.py` | `Walker`: streaming JSON reader. Fed bytes as they download; keeps only wanted paths. ESPN pages are 300 KB+, the board has ~520 KB RAM total, so pages are never held whole |
 | `tk_net.py` | Wi-Fi, setup access point + catch-all DNS, async HTTP(S) GET (chunked + content-length), NTP. One download at a time (`_lock`) |
 | `tk_data.py` | ESPN scoreboard / team page / team list, Open-Meteo weather + town lookup, trivia file, colours, time text |
+| `tk_more.py` | 2.16's additions, kept out of main.py for memory at start: teams in season, close-game alerts, storage (`fs_free`, `tidy_logos`, `room_for_logo`) |
 | `tk_gfx.py` | `Gfx`: PicoGraphics wrapper, whole-frame brightness (viper loop over the frame buffer), PNG logos |
 | `tk_screens.py` | One function per screen: sports, strip, weather, trivia, alert, clock, setup, link |
 | `tk_web.py` | Phone page server: `/`, `/s`, `/set`, `/teams?lg=`, `/do`; in setup mode `/scan`, `/wifi`, everything else redirects (captive portal) |
