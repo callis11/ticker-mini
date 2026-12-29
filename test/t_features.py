@@ -44,7 +44,9 @@ app.tstats = {"CFB127": ("4-8", "15th in Big Ten"), "CBB127": ("10-1", "1st in B
               "NFL8": ("10-4", "5th in National Football Conference"),
               "MLB6": ("86-76", "2nd in AL Central"), "NBA8": ("21-5", "1st in Central Division"),
               "NHL5": ("14-17-3", "16th in Eastern Conference")}      # what ESPN sent Andrew's board, Dec 2026
+app.in_season = lambda t: True                    # (which teams are in season has its own checks: t_216.py)
 S.teams(g, app); snap('36_my_teams')
+del app.in_season
 
 # team page facts reach tstats (record and standing are read from ESPN's team page)
 raw = json.dumps({"team": {"id": "8", "abbreviation": "DET", "standingSummary": "1st in NFC North",

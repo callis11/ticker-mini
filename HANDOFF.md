@@ -412,6 +412,51 @@ control app: shows, alerts editor, karaoke, ParlayLabs, five looks; far too much
    alike, everything else passes. Probably that older MicroPython; not proven. Run it once with the build named in that file.
 
 ## WHERE THINGS STAND (Dec 18, 2026) -- read this first
+- **v2.16 (Dec 29, 2026): what could come over from the Pi version, and the board's storage is kept from filling up.**
+  Andrew asked "how far we can take the interstate for updates from pi and image quality", was given three groups
+  (comes over easily / needs testing for memory / stays Pi-only) and said yes to the first, "for interstate only"
+  (`pi/` untouched). In it:
+  - **No PIN unless they pick one** ("No, I dont want a pin"): `save_wifi` takes an empty PIN and clears an earlier one;
+    a PIN that is not 4 digits saves nothing at all. `setup.html` says "(you can skip this)".
+  - **Who won** (as Pi 3.17): big logos = an arrow in its team's colour beside each stacked score (`Gfx.arrow`), the
+    scores sit 5 dots towards their team (three figures now use h14: d18 is 29 wide and there are 27), the bar for the
+    team with the ball moved with them; once final the loser's logo is dimmed to a third (`Gfx.fade`, viper) at both
+    logo sizes. `tk_screens.lost(game)`. The demo site draws the same (`demo.src.html` g.fade / g.arrow; still 15 of
+    15 scenes dot for dot).
+  - **Medium logos, so the bottom line runs under the games, is the usual look** (as Pi 3.19): `DEFAULT["logo"] = 40`,
+    new `cfgv` 1, and ONCE on a board with saved settings (`load_cfg`, `MOVED`): logo 48 with a bottom line on -> 40.
+    Big picked again afterwards stays. No bottom line: big logos stay. NOTE: on the Interstate Andrew chose 48 on
+    Dec 19 for the look of the logos; he was told plainly that every Interstate changes to medium with this update and
+    that "Big (full screen)" on the phone page brings it back. Every team's logo is fetched again in the 40 size.
+  - **A team out of season is left off My Teams** (as Pi 3.19): `App.in_season(t)` = playing, a game within 35 days,
+    or one in the last 4 days (its own page's game, or its last result); `teams_now()`; no My Teams screen with nobody on it.
+  - **Looks for an update right after a new Wi-Fi** (as Pi 3.20): `save_wifi` leaves `upd_check` = "wifi", which the
+    existing `update_at_start` acts on after the next successful join (not when automatic updates are off).
+  - **Close-game alerts** (as the Pi's): `tk_data.late_close(lg, detail, margin)` reads ESPN's short line
+    ("4:32 - 4th", "45.3 - 4th", "3:21 - 2nd Half", "Bot 9th"); `check_close` flashes CLOSE GAME once for someone else's
+    game in its last minutes within one score (colleges: a ranked team in it), only games first seen before they got
+    close. Setting `close` (default on), switch on the phone page under the upset alerts.
+  - **STORAGE, found while doing the above and the most important part.** Until now every logo ever fetched stayed on the
+    board for good. The board's filesystem is 2 MB (Pimoroni's i75w_rp2350 image: firmware to 0x1013b000, filesystem from
+    0x10200000, read from the .uf2), a saved logo takes 8 KB of it at either size, and an update downloads the new files
+    next to the old ones (about 260 KB). So after roughly 150 logos a board could no longer take an update, and a full one
+    cannot save its settings either; six leagues with college basketball get there in a few weeks. Nothing could have
+    fixed that from here afterwards. Now: `fs_free()` (os.statvfs, kept 10 minutes; "Storage free N KB." in the Status
+    line), `tidy_logos()` clears logos not needed by any game held now (the other logo size first) when less than 420 KB
+    is free, up to 520; never today's logos; with only today's left and under 320 KB no more are fetched for 10 minutes
+    (a badge stands in); never more than 170 logos whatever the board reports; 120 if the free room cannot be read; not
+    in a new version's first two minutes (prev/ is still there then). `tk_update.make_room` clears logos before a
+    download if the files would not fit. **A board that is ALREADY too full to download 2.16 cannot be helped by it:**
+    ask Andrew what his own Interstate's Status line says ("N logos saved") and whether it reached 2.16.
+  - Tests: new `test/t_216.py` (stage 2i) covers all of it; whole `test/run.sh` passes; new screens on
+    `out/sheet_screens_e.png`. Desk-build memory in use at its highest: 268 KB against 254 KB before (64-bit; about half
+    of that difference on the board).
+  - NOT seen on a real board: any of it. In particular `os.statvfs("/")` on the board (if it fails the count rules take
+    over), the look of the dimmed logo and arrows on the P2 panels, and how long the 40-size logos take to come back.
+  - The other two groups (bottom line taking turns, several games a screen, stocks, news, team schedules; and what
+    stays Pi-only) were NOT done: each needs memory testing on a real board. Image quality: the software side already
+    matches the Pi (same dot letters, same logo trimming and shrinking, 10-bit driver); the rest is the panel (two P2
+    64x64 with a seam against one P2.5) and the 3 A plug. Suggested test, not yet done: an Interstate on a P2.5 panel.
 - **v2.15 (Dec 22, 2026): game states between the logos are whole words.** Found in the new-user walk-through (see Pi 3.8
   above): the board cut words where the Pi wrote over logos: "2ND HAL" in every college basketball game, "HALFTI" at every
   halftime with big logos, "1ST&GO", "4TH&INC", "INTERMI", "BOTTO", "POSTPO"; medium logos lost the inning ("BOTTOM ").

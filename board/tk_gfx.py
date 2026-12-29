@@ -36,6 +36,21 @@ def _dim(buf: ptr8, n: int, lr: int, lg: int, lb: int):
         i += 4
 
 
+@micropython.viper
+def _fade(buf: ptr8, fw: int, x0: int, y0: int, x1: int, y1: int, k: int):
+    # That part of the picture, dimmed (k out of 256).
+    y = y0
+    while y < y1:
+        i = (y * fw + x0) * 4
+        e = (y * fw + x1) * 4
+        while i < e:
+            buf[i] = (buf[i] * k) >> 8
+            buf[i + 1] = (buf[i + 1] * k) >> 8
+            buf[i + 2] = (buf[i + 2] * k) >> 8
+            i += 4
+        y += 1
+
+
 # Power limiter. Two 64x64 panels showing full white draw about 8 A; a USB-C charger gives 3 A or less, and when the
 # panels ask for more the voltage sags and the picture flickers. So, just before each picture goes out, the light it
 # will make is added up the way the panel driver turns colour values into on-time (its 2.2 gamma curve). If that is
@@ -116,6 +131,17 @@ class Gfx:
     def rect(self, x, y, w, h, c):
         self.d.set_pen(self.pen(c))
         self.d.rectangle(x, y, w, h)
+
+    def fade(self, x, y, w, h, k=82):
+        """Dim a box of what has been drawn so far (k out of 256: 82 leaves about a third)."""
+        x0, y0, x1, y1 = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
+        if x0 < x1 and y0 < y1:
+            _fade(self.fb, W, x0, y0, x1, y1, k)
+
+    def arrow(self, x, y, left, c):
+        """A small arrowhead, 4 dots wide and 7 tall, pointing left or right."""
+        for i in range(4):
+            self.rect(x + (3 - i if left else i), y + i, 1, 7 - 2 * i, c)
 
     def circle(self, x, y, r, c):
         self.d.set_pen(self.pen(c))

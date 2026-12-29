@@ -88,7 +88,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <h2 style="margin-top:6px">What to show</h2>
 <div class="grid" id="modes"></div><p class="note" id="mhelp"></p>
 <h2>Brightness</h2><input type="range" id="br" min="5" max="100" step="5">
-<h2>Logo size</h2><p class="note">48: biggest logos, games fill the screen. 40: a bit smaller, and other scores keep scrolling under the games. No logos: team names in their colours.</p><select id="logo"><option value="48">Big (48)</option><option value="40">Medium (40)</option><option value="0">No logos (team names)</option></select>
+<h2>Logo size</h2><p class="note">Medium: room for the bottom line under every game. Big: games fill the screen, and the bottom line runs under the weather and trivia only. No logos: team names in their colours.</p><select id="logo"><option value="40">Medium</option><option value="48">Big (full screen)</option><option value="0">No logos (team names)</option></select>
 <h2>Colour</h2><p class="note">LED panels lean blue. Natural suits most rooms; pick the one that looks best to you.</p><select id="tone"><option value="0">Cool (the panel's own colours)</option><option value="1">Natural</option><option value="2">Warm</option></select>
 </section>
 <section id="p_teams" hidden>
@@ -101,6 +101,7 @@ details summary{color:#a9adb8;font-size:15px;padding:8px 0}[hidden]{display:none
 <h2>During my teams' games</h2>
 <label class="row"><b>Flash when my team scores</b><input class="sw" type="checkbox" id="alerts"></label>
 <label class="row"><b>Upset alerts<small>Flash when a ranked college team is losing late, and if it loses.</small></b><input class="sw" type="checkbox" id="upsets"></label>
+<label class="row"><b>Close-game alerts<small>Flash when someone else's game is within one score in its last minutes.</small></b><input class="sw" type="checkbox" id="close"></label>
 <label class="row"><b>Show my team's game on the whole screen while they play<small>With every play, down and distance. Nothing else takes a turn until it ends.</small></b><input class="sw" type="checkbox" id="hold"></label>
 <h2>TV delay</h2><p class="note">Streaming and cable TV run behind the real game. Hold the ticker back so a score never shows before you see it: <b id="delayV"></b></p>
 <input type="range" id="delay" min="0" max="120" step="5">
@@ -196,6 +197,9 @@ var g={
  line:function(x1,y1,x2,y2,c){this.pen(c);var dx=Math.abs(x2-x1),dy=-Math.abs(y2-y1),sx=x1<x2?1:-1,sy=y1<y2?1:-1,err=dx+dy;
   for(;;){bx.fillRect(x1,y1,1,1);if(x1===x2&&y1===y2)break;var e2=2*err;if(e2>=dy){err+=dy;x1+=sx}if(e2<=dx){err+=dx;y1+=sy}}},
  frame:function(c,t){this.rect(0,0,W,t,c);this.rect(0,H-t,W,t,c);this.rect(0,0,t,H,c);this.rect(W-t,0,t,H,c)},
+ fade:function(x,y,w,h,k){k=k||82;var x0=Math.max(0,x),y0=Math.max(0,y),x1=Math.min(W,x+w),y1=Math.min(H,y+h);if(x0>=x1||y0>=y1)return;
+  var im=bx.getImageData(x0,y0,x1-x0,y1-y0),d=im.data;for(var i=0;i<d.length;i+=4){d[i]=(d[i]*k)>>8;d[i+1]=(d[i+1]*k)>>8;d[i+2]=(d[i+2]*k)>>8}bx.putImageData(im,x0,y0)},
+ arrow:function(x,y,left,c){for(var i=0;i<4;i++)this.rect(x+(left?3-i:i),y+i,1,7-2*i,c)},
  lines:function(s,width,scale,small){var out=[],cur='',me=this;s.split(' ').forEach(function(word){var trial=cur?cur+' '+word:word;
    if(cur&&me.width(trial,scale,small)>width){out.push(cur);cur=word}else cur=trial});if(cur)out.push(cur);return out},
  ftext:function(t,x,y,c,k){var f=FONTS[k||'h10'];this.pen(c);y-=f.cap;for(var i=0;i<t.length;i++){var n=t.charCodeAt(i)-32;if(n<0||n>94)n=31;
@@ -243,14 +247,16 @@ var S={
   if(game.state==='pre'&&game.when){var day=dayWord(game.when,app.now);g.frtext((day?day+' ':'')+clockText(new Date(game.when)),W-2,0,GOLD)}
   else g.frtext(clockText(new Date(app.now)),W-2,0,GREY);
   this.side(app,game,a,0);this.side(app,game,h,W-48);
+  var la=false,lh=false;if(game.state==='post'){la=+a.score<+h.score;lh=+h.score<+a.score}
+  if(la||lh)g.fade(la?0:W-48,10,48,48);
   if(game.state==='pre'){var rows=[['AT',GREY]];
    if(game.odds){var parts=game.odds.toUpperCase().split(' ');if(parts.length===2&&g.fwidth(game.odds,'h8')>room)rows.push([parts[0],WHITE],[parts[1],WHITE]);else rows.push([game.odds.toUpperCase(),WHITE])}
    if(game.ou)rows.push(['O/U',GREY],[game.ou,WHITE]);if(game.tv)rows.push([game.tv.toUpperCase(),ICE]);if(!game.when)rows.push([game.detail.toUpperCase(),GOLD]);
    rows=rows.slice(0,6);y=12+(6-rows.length)*4;rows.forEach(function(r){g.fctext(g.ffit(r[0],room,'h8'),y,r[1],'h8',MX0,MX1);y+=8});return}
-  var la=false,lh=false;if(game.state==='post'){la=+a.score<+h.score;lh=+h.score<+a.score}
-  var sa=String(a.score),sh=String(h.score),k='d18';if(g.fwidth(sa,k)>room||g.fwidth(sh,k)>room)k='h14';
-  g.fctext(sa,11,la?GREY:WHITE,k,MX0,MX1);g.fctext(sh,28,lh?GREY:WHITE,k,MX0,MX1);
-  if(game.state==='in'&&game.poss)[[a,25],[h,42]].forEach(function(p){if(game.poss===p[0].id)g.rect(W/2-4,p[1],9,1,GOLD)});
+  var sa=String(a.score),sh=String(h.score),k='d18';if(g.fwidth(sa,k)>room-5||g.fwidth(sh,k)>room-5)k='h14';var ah=k==='d18'?13:10;
+  g.fctext(sa,11,la?GREY:WHITE,k,MX0+5,MX1);g.fctext(sh,28,lh?GREY:WHITE,k,MX0,MX1-5);
+  g.arrow(MX0+1,11+Math.floor(ah/2)-3,true,teamRgb(a.color,a.alt));g.arrow(MX1-5,28+Math.floor(ah/2)-3,false,teamRgb(h.color,h.alt));
+  if(game.state==='in'&&game.poss)[[a,25,W/2+2],[h,42,W/2-3]].forEach(function(p){if(game.poss===p[0].id)g.rect(p[2]-4,p[1],9,1,GOLD)});
   if(game.state==='in'){var d=game.detail.toUpperCase().replace(' - ',' '),sp=d.indexOf(' '),clock=sp<0?d:d.slice(0,sp),per=sp<0?'':d.slice(sp+1),pc=GREEN;
    if(game.down&&(Math.floor(app.ms/2500))&1){per=game.down.toUpperCase();if(g.fwidth(per,'h8')>room+4)per=per.replace(' & ','&');pc=game.rz?RED:GOLD}
    g.fctext(g.ffit(clock,room,'h8'),46,GREEN,'h8',MX0,MX1);g.fctext(g.ffit(per,room+4,'h8'),55,pc,'h8',MX0-2,MX1+2);if((Math.floor(app.ms/600))&1)g.rect(MX0+1,47,3,3,RED)}
@@ -400,7 +406,7 @@ function townFor(p){return TOWNS[p]||(/^\d+$/.test(p)?'ZIP '+p:p.split(',')[0].r
 function wxFor(p){if(!p||p===app.cfg.places[0][0])return app.wx;var h=0;for(var i=0;i<p.length;i++)h=(h*31+p.charCodeAt(i))%9973;
  var d=(h%15)-7,codes=[0,2,3,61,73,71,1,80],c=codes[h%codes.length],b=app.wx;
  return{temp:b.temp+d,feels:b.feels+d-2,code:c,days:b.days.map(function(x,j){return[x[0],codes[(h+j*3)%codes.length],x[2]+d,x[3]+d]})}}
-function state(){var c=app.cfg;return{v:'1.4 demo',name:c.name,mode:c.mode,bright:c.bright,logos:c.logos,alerts:c.alerts,bot:c.bot,bot_all:c.bot_all,hold:c.hold,delay:c.delay,place:c.place,town:c.town,places:c.places,welcomed:c.welcomed,
+function state(){var c=app.cfg;return{v:'1.4 demo',logo:48,name:c.name,mode:c.mode,bright:c.bright,logos:c.logos,alerts:c.alerts,bot:c.bot,bot_all:c.bot_all,hold:c.hold,delay:c.delay,place:c.place,town:c.town,places:c.places,welcomed:c.welcomed,
  teams:c.teams,leagues:c.leagues,all:LEAGUE_ORDER,cats:demo.cats,cats_off:c.cats_off,sleep:c.sleep,order:c.order,ip:'192.168.1.50',busy:[]}}
 function apply(d){var c=app.cfg;
  if(MODES.indexOf(d.mode)>=0){c.mode=d.mode;app.replan=true}
@@ -493,7 +499,7 @@ function draw(){
  todo.forEach(function(x){var b=el('button','todo');b.appendChild(el('span',x[0]?'done':'',x[0]?'✓':'○'));b.appendChild(el('b','',x[1]));b.appendChild(el('span','note','›'));b.onclick=function(){go(x[2],x[3])};td.appendChild(b)});
  $('setup').hidden=todo.every(function(x){return x[0]});
  var m=$('modes');m.innerHTML='';M.forEach(function(x){var b=el('button','big'+(S.mode==x[0]?' on':''));b.appendChild(el('span','',x[1]));b.appendChild(document.createTextNode(x[2]));b.onclick=function(){send({mode:x[0]})};m.appendChild(b);if(S.mode==x[0])$('mhelp').textContent=x[3]});
- $('br').value=S.bright;$('tone').value=S.tone==null?1:S.tone;$('logo').value=S.logo==null?48:S.logo;$('amps').value=S.amps==null?3:S.amps;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('setup_lock').checked=!!S.setup_lock;$('upsets').checked=S.upsets!==false;$('wxwarn').checked=S.wxwarn!==false;$('night').checked=S.night=='dim';$('auto_update').checked=S.auto_update!==false;$('upd').textContent=S.update||'';$('status').textContent=S.status||'';
+ $('br').value=S.bright;$('tone').value=S.tone==null?1:S.tone;$('logo').value=S.logo==null?40:S.logo;$('amps').value=S.amps==null?3:S.amps;$('logos').checked=S.logos;$('alerts').checked=S.alerts;$('bot_all').checked=S.bot_all;$('setup_lock').checked=!!S.setup_lock;$('upsets').checked=S.upsets!==false;$('close').checked=S.close!==false;$('wxwarn').checked=S.wxwarn!==false;$('night').checked=S.night=='dim';$('auto_update').checked=S.auto_update!==false;$('upd').textContent=S.update||'';$('status').textContent=S.status||'';
  if(document.activeElement!=$('note')&&document.activeElement!=$('ndays'))$('note').value=S.note||'';$('nnow').textContent=S.note?(S.note_until?'Showing until '+new Date(S.note_until*1000).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'}):'Showing until you clear it'):'';$('hold').checked=S.hold;if(document.activeElement!=$('delay'))$('delay').value=S.delay||0;$('delayV').textContent=S.delay?S.delay+' seconds':'Off';
  var bb=$('bots');bb.innerHTML='';[['scores','Other games'],['weather','Weather'],['clock','Date and time'],['off','Nothing']].forEach(function(x){var b=el('button','chip'+(S.bot==x[0]?' on':''),x[1]);b.onclick=function(){send({bot:x[0]})};bb.appendChild(b)});
  var t=$('teams');t.innerHTML='';S.teams.forEach(function(x,i){var r=el('div','row');var d=el('span','dot');d.style.background=dc(x[4],x[5]);r.appendChild(d);var n=el('b','',x[3]);n.appendChild(el('small','',LG[x[0]]||x[0]));r.appendChild(n);var b=el('button','x','✕');b.setAttribute('aria-label','Remove '+x[3]);b.onclick=function(){var a=S.teams.slice();a.splice(i,1);send({teams:a}).then(function(){msg('Removed '+x[3]+'.')})};r.appendChild(b);t.appendChild(r)});
@@ -517,7 +523,7 @@ $('place').onchange=function(){var f=this,v=f.value.trim(),a=PL().map(function(y
  if(a.some(function(y){return y.toLowerCase()==v.toLowerCase()})){msg('That town is already on the list.');return}
  send({places:a.concat([v])}).then(function(){msg('Added. Looking up the weather…');setTimeout(load,6000);setTimeout(load,15000)})};
 $('place').onkeydown=function(e){if(e.key=='Enter')this.blur()};
-$('upsets').onchange=function(){send({upsets:this.checked})};$('wxwarn').onchange=function(){send({wxwarn:this.checked})};$('auto_update').onchange=function(){send({auto_update:this.checked})};
+$('upsets').onchange=function(){send({upsets:this.checked})};$('close').onchange=function(){send({close:this.checked})};$('wxwarn').onchange=function(){send({wxwarn:this.checked})};$('auto_update').onchange=function(){send({auto_update:this.checked})};
 $('night').onchange=function(){send({night:this.checked?'dim':'off'})};
 $('nsave').onclick=function(){send({note:$('note').value,note_days:+$('ndays').value})};$('nclear').onclick=function(){$('note').value='';send({note:''})};
 $('s0').onchange=$('s1').onchange=function(){send({sleep:[+$('s0').value,+$('s1').value]})};

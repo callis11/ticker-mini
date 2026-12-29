@@ -95,6 +95,8 @@ async def check(app, version):
         os.mkdir("upd")
     except OSError:
         pass
+    _clean()                                         # anything a stopped download left behind
+    make_room(app, files)
     for name, (size, sha) in files.items():         # download everything first; nothing changes until all check out
         h = hashlib.sha256()
         got = [0]
@@ -112,6 +114,21 @@ async def check(app, version):
     app.upd_state = "installed %s, restarting" % v
     import machine
     machine.reset()
+
+
+def make_room(app, files):
+    """2.16: the new files are downloaded next to the old ones, so there has to be room for them.  If saved logos have
+    used it up, enough of them go (they are fetched again when their teams next play).  True if any were cleared."""
+    try:
+        need = sum(files[n][0] for n in files) // 1024 + 120
+        free = app.fs_free(True)
+        if free is not None and free < need:
+            return app.tidy_logos(need + 60) > 0
+    except AttributeError:
+        pass                                         # (a stand-in without storage, in the tests)
+    except Exception as e:
+        print("update: could not make room", repr(e))
+    return False
 
 
 def _clean():

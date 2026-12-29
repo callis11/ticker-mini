@@ -110,6 +110,17 @@ def badge(g, s, cx, cy, col, r=22):
     g.fctext(t, cy - 4, (0, 0, 0) if light else WHITE, "h10", cx - r, cx + r + 1)
 
 
+def lost(game):
+    """(the away team lost, the home team lost): both False until the game is over, and for a tie."""
+    if game.state == "post":
+        try:
+            a, h = int(game.a.score), int(game.h.score)
+            return a < h, h < a
+        except ValueError:
+            pass
+    return False, False
+
+
 def _side(g, app, game, s, x0):
     """One team's logo, from the second line down."""
     if not (app.cfg["logos"] and g.logo(logo_path(game.lg, s), x0, 10)):
@@ -138,6 +149,9 @@ def sports(g, app, game, full=True):
     MX0, MX1 = 48, W - 48      # the column between the two logos (each logo fully on the panel)
     _side(g, app, game, a, 0)
     _side(g, app, game, h, W - LOGO)
+    la, lh = lost(game)
+    if la or lh:               # 2.16: once it is over the loser's logo goes dim, so who won shows at a glance
+        g.fade(0 if la else W - LOGO, 10, LOGO, LOGO)
     room = MX1 - MX0
     if game.state == "pre":
         rows = [("AT", GREY)]
@@ -159,23 +173,21 @@ def sports(g, app, game, full=True):
             g.fctext(g.ffit(t, room, "h8"), y, c, "h8", MX0, MX1)
             y += 8
         return
-    la = lh = False
-    if game.state == "post":
-        try:
-            la = int(a.score) < int(h.score)
-            lh = int(h.score) < int(a.score)
-        except ValueError:
-            pass
-    # the away team's score on top (it is the logo on the left), the home team's under it
+    # the away team's score on top (it is the logo on the left), the home team's under it.  Big logos leave room for
+    # the scores only one above the other, and nothing said which was whose (Andrew: "you stack scores and hard to know
+    # who won"): each has a small arrow in its team's colour pointing at its team, and sits a little that way
     k = "d18"
-    if g.fwidth(a.score, k) > room or g.fwidth(h.score, k) > room:
+    if g.fwidth(a.score, k) > room - 5 or g.fwidth(h.score, k) > room - 5:
         k = "h14"
-    g.fctext(a.score, 11, GREY if la else WHITE, k, MX0, MX1)
-    g.fctext(h.score, 28, GREY if lh else WHITE, k, MX0, MX1)
+    ah = 13 if k == "d18" else 10                      # how tall those digits are
+    g.fctext(a.score, 11, GREY if la else WHITE, k, MX0 + 5, MX1)
+    g.fctext(h.score, 28, GREY if lh else WHITE, k, MX0, MX1 - 5)
+    g.arrow(MX0 + 1, 11 + ah // 2 - 3, True, tk_data.team_rgb(a.color, a.alt))
+    g.arrow(MX1 - 5, 28 + ah // 2 - 3, False, tk_data.team_rgb(h.color, h.alt))
     if game.state == "in" and game.poss:
-        for s, y in ((a, 25), (h, 42)):
+        for s, y, cx in ((a, 25, W // 2 + 2), (h, 42, W // 2 - 3)):
             if game.poss == s.id:
-                g.rect(W // 2 - 4, y, 9, 1, GOLD)      # a gold bar under the score of the team with the ball
+                g.rect(cx - 4, y, 9, 1, GOLD)          # a gold bar under the score of the team with the ball
     if game.state == "in":
         d = game.detail.upper().replace(" - ", " ").replace("END OF ", "END ")
         clock, _, per = d.partition(" ")
@@ -204,6 +216,9 @@ def _sports40(g, app, game, now):
     room = MX1 - MX0
     _side(g, app, game, a, 0)
     _side(g, app, game, h, W - 40)
+    la, lh = lost(game)
+    if la or lh:
+        g.fade(0 if la else W - 40, 10, 40, 40)     # the loser's logo goes dim
     if game.state == "pre":
         rows = [("AT", GREY)]
         if game.odds:
@@ -219,13 +234,6 @@ def _sports40(g, app, game, now):
             g.fctext(g.ffit(t, room, "h8"), y, c, "h8", MX0, MX1)
             y += 8
         return
-    la = lh = False
-    if game.state == "post":
-        try:
-            la = int(a.score) < int(h.score)
-            lh = int(h.score) < int(a.score)
-        except ValueError:
-            pass
     mid = W // 2
     k = "d18" if len(a.score) + len(h.score) <= 4 else "h14"     # 102-99 needs the smaller digits
     g.frtext(a.score, mid - 3, 14, GREY if la else WHITE, k)
@@ -254,13 +262,7 @@ def _sports_text(g, app, game, now):
     a = game.a
     h = game.h
     half = W // 2
-    la = lh = False
-    if game.state == "post":
-        try:
-            la = int(a.score) < int(h.score)
-            lh = int(h.score) < int(a.score)
-        except ValueError:
-            pass
+    la, lh = lost(game)
     for s, x0, lose in ((a, 0, la), (h, half, lh)):
         col = tk_data.team_rgb(s.color, s.alt)
         nm = (("#%d " % s.rank) if s.rank <= 25 else "") + s.abbr
@@ -665,9 +667,10 @@ def teams(g, app):
     g.ftext("MY TEAMS", 2, 0, GOLD)
     names = [t[3] for t in app.cfg["teams"]]
     rows = []
+    season = getattr(app, "in_season", None)
     for t in app.cfg["teams"]:
         st = app.tstats.get(t[0] + t[1])
-        if not st:
+        if not st or (season and not season(t)):     # 2.16: a team whose season is over is left off until it plays again
             continue
         last = t[3].split()[-1] if t[3] else ""
         nm = (t[3] if len(t[3]) <= 8 else last if 4 <= len(last) <= 8 else t[2]).upper()

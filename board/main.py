@@ -15,19 +15,19 @@ import tk_web
 import tk_logo
 from tk_gfx import WHITE, GREY, GOLD, RED, exists
 
-VERSION = "2.15"
+VERSION = "2.16"
 CFG = "config.json"
 AP_NAME = "ScoreBoxTicker-Setup"
 MODES = ("mix", "sports", "weather", "trivia")
 BOTS = ("scores", "weather", "clock", "off")       # what the bottom line can show
 DEFAULT = {"ssid": "", "pw": "", "name": "ticker", "place": "", "town": "", "lat": None, "lon": None, "off": 0,
-           "mode": "mix", "bright": 75, "amps": 3, "tone": 1, "logo": 48, "logos": True, "alerts": True,
+           "mode": "mix", "bright": 75, "amps": 3, "tone": 1, "logo": 40, "logos": True, "alerts": True,
            "teams": [["CFB","127","MSU","Michigan St","18453b","ffffff"],["CBB","127","MSU","Michigan St","18453b","ffffff"],["NFL","8","DET","Lions","0076b6","bbbbbb"],["MLB","6","DET","Tigers","0c2340","fa4616"],["NBA","8","DET","Pistons","c8102e","1d42ba"]],  # Spartans (football and basketball), Lions, Tigers, Pistons; changeable on the phone page
            "bot": "scores", "bot_all": False, "hold": False, "delay": 0,
            "leagues": ["NFL", "NBA", "NHL", "MLB", "CFB", "CBB"], "cats_off": [], "sleep": None,
            "order": "RGB", "panel": "generic", "pin": "", "ap_key": "", "places": [], "welcomed": False,
            "setup_lock": False, "night": "off", "note": "", "note_until": 0, "upsets": True, "wxwarn": True,
-           "auto_update": True}
+           "auto_update": True, "close": True, "cfgv": 1}
 KEEP = ("order", "panel", "ap_key")     # belong to the panels and the board, not the owner: Erase everything keeps them
 
 
@@ -35,13 +35,26 @@ def load_default():
     return json.loads(json.dumps(DEFAULT))       # a deep copy, so lists in DEFAULT are never shared
 
 
+MOVED = [False]         # settings from an older version were brought up to date on this start: save them
+
+
 def load_cfg():
     c = load_default()
+    old = None
     try:
         with open(CFG) as f:
-            c.update(json.load(f))
-    except (OSError, ValueError):
-        pass
+            old = json.load(f)
+        c.update(old)
+    except (OSError, ValueError, TypeError):
+        old = None
+    if old is not None and not old.get("cfgv"):
+        # 2.16, once: medium logos, so the bottom line runs under the games too (Andrew wants that as the usual look, as on
+        # the Pi tickers).  Only where a bottom line is on; with none, big logos on a full screen are right.  Whoever picks
+        # Big again afterwards keeps it
+        if c.get("logo") == 48 and c.get("bot") != "off":
+            c["logo"] = 40
+        c["cfgv"] = 1
+        MOVED[0] = True
     if not c.get("places") and c.get("place"):            # settings saved before there could be 3 towns
         c["places"] = [[c["place"], c["town"], c["lat"], c["lon"]]]
     return c
@@ -73,6 +86,9 @@ class App:
         self.last = {}              # "NFL8" -> that team's last finished game (last night's or last week's)
         self.tstats = {}            # "NFL8" -> (record, standing) from the team's own page
         self.useen = {}             # college game id -> how far its upset alerts have gone
+        self.cseen = {}             # game id -> how far its close-game alert has gone
+        self.fs_kb = None           # storage free on the board, in KB (measured now and then: see fs_free)
+        self.fs_t = 0
         self.warns = []             # weather service warnings for the first town: (event, until)
         self.warn_seen = set()
         self.accent = None          # a team colour on days one of "my" teams plays
@@ -117,7 +133,8 @@ class App:
         self.mem = gc.mem_free()        # memory free, measured just after a tidy-up (what the Status line shows)
         self.logo_tried = set()
         self.logo_fails = {}        # team picture -> times the download itself failed (Wi-Fi or memory), retried
-        self.dirty = 0
+        self.dirty = time.time() + 5 if MOVED[0] else 0
+        MOVED[0] = False
         self.port = 80
         self.web = tk_web.Web(self)
         tk_net.before = self.free_pictures
@@ -147,15 +164,16 @@ class App:
 
     def state(self):
         c = self.cfg
-        return {"v": VERSION, "name": c["name"], "mode": c["mode"], "bright": c["bright"], "tone": c.get("tone", 1), "amps": c.get("amps", 3), "logo": c.get("logo", 48), "logos": c["logos"],
+        return {"v": VERSION, "name": c["name"], "mode": c["mode"], "bright": c["bright"], "tone": c.get("tone", 1), "amps": c.get("amps", 3), "logo": c.get("logo", 40), "logos": c["logos"],
                 "alerts": c["alerts"], "bot": c["bot"], "bot_all": c["bot_all"], "hold": c["hold"], "delay": c["delay"], "places": [[p[0], p[1]] for p in c["places"]],
                 "welcomed": c["welcomed"], "setup_lock": c["setup_lock"], "place": c["place"], "town": c["town"], "teams": c["teams"],
                 "leagues": c["leagues"], "all": list(tk_data.LEAGUE_ORDER), "cats": self.trivia.cats,
                 "cats_off": c["cats_off"], "sleep": c["sleep"], "order": c["order"], "ip": self.ip,
                 "busy": list(self.lists), "night": c["night"], "note": c["note"], "note_until": c["note_until"],
-                "upsets": c["upsets"], "wxwarn": c["wxwarn"], "auto_update": c["auto_update"],
-                "status": "Memory free %d KB. %d of %d teams' records loaded. %d logos saved, %s. %s%s" % (
-                    self.mem // 1024, min(len(self.tstats), len(c["teams"])), len(c["teams"]), self.logo_count(),
+                "upsets": c["upsets"], "wxwarn": c["wxwarn"], "auto_update": c["auto_update"], "close": c.get("close", True),
+                "status": "Memory free %d KB. %s%d of %d teams' records loaded. %d logos saved, %s. %s%s" % (
+                    self.mem // 1024, ("Storage free %d KB. " % self.fs_kb) if self.fs_kb is not None else "",
+                    min(len(self.tstats), len(c["teams"])), len(c["teams"]), self.logo_count(),
                     "every game today and tomorrow has its logos" if not self.logos_missing()
                     else "%d still to get for today and tomorrow" % self.logos_missing(),
                     ("Recent download problems: " + "; ".join(tk_net.errors)) if tk_net.errors else "No download problems.",
@@ -172,7 +190,7 @@ class App:
             if "bright" in d:
                 c["bright"] = max(5, min(100, int(d["bright"])))
                 self.set_bright()
-            if d.get("logo") in (0, 40, 48) and d["logo"] != c.get("logo", 48):
+            if d.get("logo") in (0, 40, 48) and d["logo"] != c.get("logo", 40):
                 c["logo"] = d["logo"]
                 c["logos"] = d["logo"] != 0           # "no logos" also stops fetching them
                 self.set_bright()
@@ -185,7 +203,7 @@ class App:
             if d.get("amps") in (0, 2, 3, 4):
                 c["amps"] = d["amps"]
                 self.set_bright()
-            for k in ("logos", "alerts", "bot_all", "hold", "upsets", "wxwarn", "auto_update"):
+            for k in ("logos", "alerts", "bot_all", "hold", "upsets", "wxwarn", "auto_update", "close"):
                 if k in d:
                     c[k] = bool(d[k])
                     self.replan = True
@@ -314,10 +332,10 @@ class App:
         ssid = str(d.get("ssid", "")).strip()[:32]
         if not ssid:
             return False
-        self.cfg["ssid"] = ssid
         pin = str(d.get("pin", "")).strip()
-        if len(pin) != 4 or not pin.isdigit():
-            return False
+        if pin and (len(pin) != 4 or not pin.isdigit()):
+            return False                 # 2.16: a PIN is theirs to choose.  None typed: no PIN, and an earlier owner's goes
+        self.cfg["ssid"] = ssid
         self.cfg["pw"] = str(d.get("pw", ""))[:64]
         self.cfg["pin"] = pin
         place = str(d.get("place", "")).strip()[:40]
@@ -325,6 +343,14 @@ class App:
             self.apply({"place": place})
         self.apply({"tz": d.get("tz")})
         save_cfg(self.cfg)
+        if self.cfg["auto_update"]:
+            # 2.16: a ticker that has just been given a Wi-Fi looks for an update as soon as it has joined (see
+            # update_at_start), not at 3 in the morning: one that sat in a drawer is current within minutes
+            try:
+                with open("upd_check", "w") as f:
+                    f.write("wifi")
+            except OSError:
+                pass
         asyncio.create_task(self.restart_soon())
         return True
 
@@ -349,6 +375,27 @@ class App:
             if gm.side(t[1]) is not None:
                 return gm
         return self.team_games.get(t[0] + t[1])
+
+    def in_season(self, t, now=None):
+        """Is this one of 'my' teams worth a line on the My Teams screen just now: playing, a game within five weeks, or
+        one in the last four days.  A team whose season is over is left off until it has a game again (Andrew, of
+        Michigan State football with no bowl: "we dont need to see it until august unless they are in a bowl").  Five
+        weeks, not "any game": next season's opener can be on the schedule months ahead."""
+        now = now or time.time()
+        gm = self.my_game(t)
+        if gm is not None:
+            if gm.state == "in":
+                return True
+            if gm.state == "pre" and (not gm.when or now - 3 * 3600 < gm.when < now + 35 * 86400):
+                return True
+            if gm.state == "post" and 0 <= now - gm.when < 4 * 86400:
+                return True
+        la = self.last.get(t[0] + t[1])
+        return bool(la) and 0 <= now - la.when < 4 * 86400
+
+    def teams_now(self):
+        """'My' teams that have a record to show and are in season: the lines of the My Teams screen."""
+        return [t for t in self.cfg["teams"] if self.tstats.get(t[0] + t[1]) and self.in_season(t)]
 
     def relevant(self, gm, now, mine):
         if gm.state == "in" or not gm.when:
@@ -488,6 +535,7 @@ class App:
                     won = False
                 self.alerts.append(("FINAL", name + " WIN" if won else name, line, col if won else GREY))
         self.check_upsets()
+        self.check_close()
         if len(self.seen) > 40:
             self.seen = {}
         if len(self.alerts) > 4:
@@ -526,6 +574,35 @@ class App:
         if len(self.useen) > 60:
             self.useen = {}
 
+    def check_close(self):
+        """2.16: someone else's game in its last minutes and within one score flashes CLOSE GAME, once.  (My teams' games
+        have their own alerts.)  College: games with a ranked team only.  Only games first seen before they got close, so
+        switching on mid-evening floods nothing."""
+        c = self.cfg
+        if not (c.get("close", True) and c["alerts"]):
+            return
+        mine = set(t[0] + t[1] for t in c["teams"])
+        for lg in c["leagues"]:
+            for gm in self.boards.get(lg) or ():
+                if gm.state != "in" or lg + gm.a.id in mine or lg + gm.h.id in mine:
+                    continue
+                try:
+                    m = abs(int(gm.a.score) - int(gm.h.score))
+                except ValueError:
+                    continue
+                late = tk_data.late_close(lg, gm.detail, m)
+                if late and lg in ("CFB", "CBB") and min(gm.a.rank, gm.h.rank) > 25:
+                    late = False
+                step = self.cseen.get(gm.id)
+                if step is None:
+                    self.cseen[gm.id] = 2 if late else 1          # already close when first seen: leave it
+                elif step == 1 and late:
+                    self.cseen[gm.id] = 2
+                    self.alerts.append(("CLOSE GAME", gm.detail.upper().replace(" - ", " ")[:20],
+                                        "%s %s  %s %s" % (gm.a.abbr, gm.a.score, gm.h.abbr, gm.h.score), GOLD))
+        if len(self.cseen) > 60:
+            self.cseen = {}
+
     # ------------------------------------------------------------ what goes on the screen next
     def note_on(self):
         c = self.cfg
@@ -563,7 +640,7 @@ class App:
             if m == "sports":
                 for gm in mine + self.lasts() + rest:
                     plan.append(("sports", gm, 7000))
-                if self.tstats:
+                if self.teams_now():
                     plan.append(("teams", None, 8000))
                 if not plan:
                     plan.append(("clock", "NO GAMES RIGHT NOW", 8000))
@@ -574,7 +651,7 @@ class App:
                 if self.laps & 1 == 0:              # every other time round: how my teams did last time
                     for gm in self.lasts():
                         plan.append(("sports", gm, 5000))
-                    if self.tstats:
+                    if self.teams_now():
                         plan.append(("teams", None, 8000))
                 n = min(2, len(rest))
                 for i in range(n):
@@ -944,6 +1021,9 @@ class App:
         if self._due("clock", now):
             self.due["clock"] = now + 86400
             tk_net.set_clock()
+        if self.confirmed and self._due("fs", now):            # how much storage is free: for the Status line
+            self.due["fs"] = now + 3600
+            self.fs_free(True)
         # each of "my" teams has its own small page (works for any team, ranked or not)
         for t in c["teams"]:
             key = t[0] + t[1]
@@ -1092,6 +1172,72 @@ class App:
     def logo_count(self):
         return len(self.logos_have())
 
+    # The board's storage is 2 MB and a saved logo takes 8 KB of it.  Until 2.16 every logo ever fetched stayed for good:
+    # after some weeks of six leagues (college basketball above all) the storage would have filled, and a full board can
+    # neither save its settings nor take an update (the new files are downloaded next to the old ones first: about
+    # 260 KB).  So room is kept: when it gets short, logos nobody needs today are cleared away before another is fetched.
+    FS_LOW = 420            # KB: with less than this free, tidy up before fetching another logo
+    FS_ROOM = 520           # KB: tidy up until this much is free
+    FS_MANY = 170           # and never more saved logos than this, whatever the board says is free (belt and braces:
+                            # 170 of them are 1.4 MB, which still leaves an update its room on a 2 MB board)
+
+    def fs_free(self, fresh=False):
+        """Storage free on the board in KB, or None if it cannot be told.  Measuring means the board reads through its
+        whole storage, so the answer is kept for 10 minutes unless a fresh one is asked for."""
+        now = time.time()
+        if fresh or self.fs_kb is None or not 0 <= now - self.fs_t < 600:
+            try:
+                st = os.statvfs("/")
+                kb = st[0] * st[3] // 1024
+                self.fs_kb = kb if st[0] > 0 and st[2] > 0 else None
+            except Exception:
+                self.fs_kb = None
+            self.fs_t = now
+        return self.fs_kb
+
+    def tidy_logos(self, want=None):
+        """Clear saved logos away until `want` KB are free (FS_ROOM if not given): first the ones in the other logo size,
+        then those of teams in none of the games held now.  Logos of today's games are never touched.  Returns how many
+        went.  If the free room cannot be told, the count is kept under 120 logos instead; and past FS_MANY logos, 20 go
+        whatever the room."""
+        want = want or self.FS_ROOM
+        free = self.fs_free(True)
+        have = self.logos_have()
+        if free is None:
+            over = len(have) - 120
+            if over <= 0:
+                return 0
+            free = want - over * 8                        # as if every logo over 120 were 8 KB too many
+        elif len(have) > self.FS_MANY:
+            free = min(free, want - (len(have) - self.FS_MANY + 20) * 8)
+        if free >= want:
+            return 0
+        tail = "_%d.lg" % scr.LOGO
+        need = set()
+        for gm in self.logo_order():
+            need.add(scr.logo_path(gm.lg, gm.a))
+            need.add(scr.logo_path(gm.lg, gm.h))
+        gone = 0
+        for other in (True, False):
+            for p in [p for p in have if p not in need and p.endswith(tail) != other]:
+                if free >= want:
+                    break
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+                have.discard(p)
+                self.g.lgs.pop(p, None)
+                self.g.no_logo.pop(p, None)
+                self.logo_tried.discard(p)
+                self.logo_tried.discard(p + "+")
+                free += 8
+                gone += 1
+        if gone:
+            print("storage: cleared", gone, "logos not needed today")
+            self.fs_free(True)
+        return gone
+
     def new_logo_style(self):
         """Logos saved by an older version were drawn a different way (soft edges, then hard edges with lifted colours): clear them
         out once, so they are fetched again and redrawn the new way."""
@@ -1158,6 +1304,18 @@ class App:
                 mark = path + ("+" if s.logo else "")       # tried again once ESPN's page names the picture itself
                 if mark in self.logo_tried or self.have_logo(path):
                     continue
+                if self.confirmed and len(self.logos_have()) >= 40:
+                    # (not with only a few logos saved: nothing worth clearing.  Not in a new version's first two minutes:
+                    # the old version's files are still kept then, in case it will not start, and they go by themselves)
+                    free = self.fs_free()
+                    if free is None or free < self.FS_LOW or len(self.logos_have()) > self.FS_MANY:
+                        self.tidy_logos()
+                        free = self.fs_free()
+                        if free is not None and free < self.FS_LOW - 100:
+                            # still short with only today's logos left: no more for now (a badge stands in), so the next
+                            # update always has room.  Looked at again in 10 minutes
+                            self.due["logo"] = time.time() + 600
+                            return False
                 self.logo_tried.add(mark)
                 d, key = scr.logo_key(gm.lg, s)
                 tries = ["%s/500-dark/%s.png" % (d, key)]
@@ -1194,6 +1352,8 @@ class App:
                         if done:
                             self.g.no_logo.pop(path, None)
                             self.logos_have().add(path)
+                            if self.fs_kb is not None:
+                                self.fs_kb = max(0, self.fs_kb - 8)   # (kept in step between measurements)
                             os.remove("logo.part")
                             return True
                 try:

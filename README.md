@@ -94,12 +94,13 @@ Unplug and plug back in. The program starts by itself and the screen says **WI-F
 1. On a phone, join the Wi-Fi called **ScoreBoxTicker-Setup** (no password). If you'd rather lock it, the phone page has
    a switch under Settings; the screen then shows a 4-digit code to type twice (Wi-Fi needs 8 characters).
 2. A setup page should pop up. If it does not, open a browser and go to **192.168.4.1**.
-3. Pick the home Wi-Fi, type its password, add a ZIP code for weather, pick a **4-digit PIN** for the phone
-   page, press **Save and connect**.
+3. Pick the home Wi-Fi, type its password, add a ZIP code for weather, and a **4-digit PIN** for the phone
+   page if you want one (it can be left empty), press **Save and connect**.
 4. Put the phone back on the home Wi-Fi.
 
 The ticker restarts, joins the Wi-Fi and shows a short address (numbers like 192.168.1.50) for 12 seconds.
-Open that address on the phone and enter the PIN. That page is the remote control; add it to the home screen.
+Open that address on the phone (and enter the PIN, if you picked one). That page is the remote control; add it to
+the home screen. If a newer version is out, the ticker installs it first: that adds a few minutes.
 Forgot the PIN? Press **BOOT** on the back of the ticker: the screen shows the address and the PIN.
 
 Lost the page, or the ticker was unplugged? Every time it starts it shows its address and QR code for 30
@@ -143,7 +144,7 @@ slow to start), but never while someone is using the setup page.
 
 - The setup Wi-Fi is open (no password) and only exists during setup; it can be locked with a code on the
   phone page.
-- The phone page needs the PIN. After 10 wrong tries it locks for 5 minutes. "Change Wi-Fi" and "Restart" ask
+- The phone page needs the PIN, if one was picked at setup. After 10 wrong tries it locks for 5 minutes. "Change Wi-Fi" and "Restart" ask
   first.
 - Nothing can reach it from the internet; it only fetches scores, weather and updates.
 - Scores, logos and weather are fetched over a plain connection (ESPN and the weather service allow it). A

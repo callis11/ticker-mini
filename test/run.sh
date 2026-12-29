@@ -25,6 +25,7 @@ echo "== 2g. updates over Wi-Fi (signed)";    python3 "$RIG/make_release.py"; ec
 python3 "$RIG/fake_server.py" > "$RIG/out/server_upd.log" 2>&1 & USRV=$!; sleep 2
 rm -rf "$RIG/out/updwork"; mkdir -p "$RIG/out/updwork"; cp "$MINI"/* "$RIG/out/updwork/"
 (cd "$RIG/out/updwork" && "$MP" "$RIG/t_update.py"); kill $USRV 2>/dev/null || true; sleep 1
+echo "== 2i. 2.16: from the Pi version, and room on the storage"; rm -f config.json upd_check; "$MP" "$RIG/t_216.py"; rm -rf logos; mkdir -p logos
 echo "== 2h. looks after itself (self-restart)"; rm -f config.json heal.txt; "$MP" "$RIG/t_heal.py"
 echo "== 2b. top and bottom choices";       rm -f config.json; "$MP" "$RIG/t_plan.py"
 echo "== 3. panel test file";                 rm -f config.json; "$MP" "$RIG/t_panel.py" || true
@@ -46,4 +47,5 @@ if command -v node >/dev/null && node -e "require('playwright')" 2>/dev/null; th
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_a.png" 1_ 2_ 3_ 4_ 5_ 6_ 7_ 8_ 9_ 10_
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_b.png" 11_ 12_ 13_ 14_ 15_ 16_ 17_ 18_
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_c.png" 19_ 20_ 21_ 22_ 23_ 24_
+python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_e.png" 45_ 46_ 47_ 48_ 49_
 python3 "$RIG/sheet.py" "$RIG/out/screens" "$RIG/out/sheet_screens_d.png" 25_ 26_ 27_ 28_ 29_ 30_ 31_ 32_ 33_ 34_ 35_ 36_ 37_ 38_ 39_ 40_

@@ -68,6 +68,38 @@ class Game:
         return None
 
 
+def late_close(lg, detail, margin):
+    """Is a game being played in its last minutes and within one score?  detail is ESPN's short line for it
+    ("4:32 - 4th", "45.3 - 4th", "3:21 - 2nd Half", "End of 3rd", "Halftime", "0:45 - OT", "Bot 9th")."""
+    d = detail.upper()
+    clock, sep, per = d.partition(" - ")
+    if not sep:
+        per, clock = clock, ""
+    n = 0
+    for ch in per:                                   # the first number in "4TH", "2ND HALF", "BOT 10TH"
+        if "0" <= ch <= "9":
+            n = n * 10 + ord(ch) - 48
+        elif n:
+            break
+    if lg == "MLB":
+        return n >= 8 and margin <= 1
+    secs = None
+    try:
+        if ":" in clock:
+            m, _, sc = clock.partition(":")
+            secs = int(m) * 60 + int(float(sc))
+        elif clock:
+            secs = int(float(clock))                 # under a minute ESPN shows "45.3"
+    except ValueError:
+        secs = None
+    over = "OT" in per or "SO" in per.split()        # overtime (or a shootout): late whatever the clock says
+    last, left, by = {"NFL": (4, 300, 8), "CFB": (4, 300, 8), "NBA": (4, 180, 5), "CBB": (2, 180, 5),
+                      "NHL": (3, 300, 1)}.get(lg, (99, 0, 0))
+    if margin > by:
+        return False
+    return over or n > last or (n == last and secs is not None and secs <= left)
+
+
 class _Sink:
     """Collects games out of a score page as the reader walks through it."""
 
