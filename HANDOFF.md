@@ -455,6 +455,14 @@ control app: shows, alerts editor, karaoke, ParlayLabs, five looks; far too much
     main.py 398 / 377 KB; 2.16 as released 381 / 372 KB. Found because the release check below failed at the rig's
     400 KB with the first cut. KEEP main.py FROM GROWING: put new things in tk_more.py (or another small file).
     If 2.16 could not start on a board, `tk_boot` puts 2.15 back after 3 tries and never installs 2.16 again.
+  - **Released Dec 29, 3:15 PM:** code `8cbe060`, signed manifest `e879b68` (23 files, 239 KB). Release check, the Pi
+    way, new for the board: 2.15's own files from git (`4697ca0`) in a scratch folder with a 2.15 board's settings
+    (logo 48, PIN, teams); ITS updater, with the real public key, against the stand-in GitHub (`test/out/rel/real`,
+    `which` = real) serving the really-signed manifest: "installed 2.16, restarting", tk_more.py listed as added. The
+    installed copy then ran 150 s at the rig's 400 KB: no error, logo 40 / cfgv 1 / close on, PIN, teams, town and
+    brightness kept, old files and start counter gone after two minutes. Then GitHub asked the way a ticker asks:
+    2.16, signature matches the key in tk_update.py, all 23 files at the commit match their fingerprints.
+    (A stand-in server left running from this check made one whole-suite run end "exit 1": kill it before run.sh.)
   - Tests: new `test/t_216.py` (stage 2i) covers all of it; whole `test/run.sh` passes; new screens on
     `out/sheet_screens_e.png`. Desk-build memory in use at its highest: 268 KB against 254 KB before (64-bit; about half
     of that difference on the board).
